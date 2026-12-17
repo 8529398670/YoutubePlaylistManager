@@ -6,6 +6,9 @@
   const LOOK_EVERY_MS = 3000;
   // Scrolling gives up after this long with nothing new while in view.
   const PATIENCE_MS = 30000;
+  // The page draws its first videos before its "load more" marker, so the end
+  // is only the end once the marker has been gone this long.
+  const END_MS = 5000;
   const sent = new Map();
   let importing = false;
 
@@ -64,16 +67,18 @@
     button.textContent = "Stop";
     button.onclick = () => { stopped = true; };
     let newsAt = Date.now();
+    let moreAt = Date.now();
     let problem = "";
     try {
       while ( !stopped && here() && Date.now() - newsAt < PATIENCE_MS ) {
         // A page out of view is not drawn, so nothing more loads. Wait for it.
-        if ( document.hidden ) newsAt = Date.now();
+        if ( document.hidden ) newsAt = moreAt = Date.now();
         if ( await collect() > 0 ) newsAt = Date.now();
         words.textContent = "Importing your watch history: " + sent.size + " videos so far. Keep this tab in view.";
         const more = document.querySelector( "ytd-browse ytd-continuation-item-renderer" );
-        if ( !more && sent.size > 0 ) break;
+        if ( !more && sent.size > 0 && Date.now() - moreAt > END_MS ) break;
         if ( more ) {
+          moreAt = Date.now();
           // Away and back, or a second look at the same place loads nothing.
           window.scrollBy( 0 , -400 );
           more.scrollIntoView();
@@ -91,7 +96,9 @@
   }
 
   chrome.runtime.onMessage.addListener( ( message , sender , answer ) => {
-    if ( message.type !== "import" || !here() ) return false;
+    // Until the page has a body there is nowhere to show the progress. No
+    // answer makes background.js ask again.
+    if ( message.type !== "import" || !here() || !document.body ) return false;
     importAll();
     answer( true );
     return false;
