@@ -49,10 +49,10 @@ An error reply is a JSON object whose `error` says what went wrong.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| GET | [`/api/admin/youtube/allowances`](#get-apiadminyoutubeallowances) | Everyone's YouTube allowance | browser session or API key, admins |
-| POST | [`/api/admin/youtube/allowances/default`](#post-apiadminyoutubeallowancesdefault) | Set the default allowance | browser session or API key, admins |
-| POST | [`/api/admin/youtube/allowances/{user_id}`](#post-apiadminyoutubeallowancesuser_id) | Set one person's allowance | browser session or API key, admins |
-| POST | [`/api/admin/youtube/client`](#post-apiadminyoutubeclient) | Set the Google client | browser session only, admins |
+| GET | [`/api/owner/youtube`](#get-apiowneryoutube) | YouTube setup | browser session only, the owner |
+| POST | [`/api/owner/youtube/allowances/default`](#post-apiowneryoutubeallowancesdefault) | Set the default allowance | browser session only, the owner |
+| POST | [`/api/owner/youtube/allowances/{iid}/{user_id}`](#post-apiowneryoutubeallowancesiiduser_id) | Set one person's allowance | browser session only, the owner |
+| POST | [`/api/owner/youtube/client`](#post-apiowneryoutubeclient) | Set the Google client | browser session only, the owner |
 | GET | [`/api/youtube`](#get-apiyoutube) | YouTube connection | browser session or API key, anyone signed in |
 | GET | [`/api/youtube/allowance`](#get-apiyoutubeallowance) | Today's YouTube allowance | browser session or API key, anyone signed in |
 | POST | [`/api/youtube/connect`](#post-apiyoutubeconnect) | Start connecting YouTube | browser session only, anyone signed in |
@@ -60,43 +60,48 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/youtube/disconnect`](#post-apiyoutubedisconnect) | Disconnect YouTube | browser session only, anyone signed in |
 | POST | [`/api/youtube/sync`](#post-apiyoutubesync) | Sync now | browser session or API key, anyone signed in |
 
-### GET /api/admin/youtube/allowances
+### GET /api/owner/youtube
 
-Everyone's YouTube allowance
+YouTube setup
 
-The default daily limit, and each connected person's own limit and what they used today.
+The Google client every instance uses, today's units, the default daily limit, and everyone who connected YouTube.
 
 |  |  |
 |---|---|
-| Who may call | browser session or API key, admins |
-| MCP tool | [`admin_youtube_allowances`](mcp.md#admin_youtube_allowances) |
-| Errors | 401, 403, 429, 503 |
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `client_id` | string | yes |  | The Google client in use, or empty. |
+| `google_limit` | integer | yes |  |  |
+| `google_used` | integer | yes |  |  |
 | `mode` | string | yes | one of `unlimited`, `split`, `fixed` |  |
 | `people` | array of object | yes |  |  |
 | `people[].channel` | string | yes |  |  |
 | `people[].display_name` | string | yes |  |  |
+| `people[].iid` | string | yes |  |  |
+| `people[].instance` | string | yes |  | The name of the instance they are in. |
 | `people[].limit` | integer or null | yes |  |  |
 | `people[].own` | boolean | yes |  | Has a limit of their own rather than the default. |
 | `people[].used` | integer | yes |  |  |
 | `people[].user_id` | integer | yes |  |  |
+| `redirect_uri` | string | yes |  | The address to allow in Google Cloud. |
+| `resets_at` | string (date-time) | yes |  |  |
 | `units` | integer | yes |  |  |
 
-### POST /api/admin/youtube/allowances/default
+### POST /api/owner/youtube/allowances/default
 
 Set the default allowance
 
-The daily limit for everyone without one of their own.
+The daily limit for everyone, in every instance, without one of their own.
 
 |  |  |
 |---|---|
-| Who may call | browser session or API key, admins |
-| MCP tool | [`admin_set_default_allowance`](mcp.md#admin_set_default_allowance) |
-| Errors | 400, 401, 403, 429, 503 |
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
 
 **Request body**
 
@@ -112,7 +117,7 @@ The daily limit for everyone without one of their own.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
-### POST /api/admin/youtube/allowances/{user_id}
+### POST /api/owner/youtube/allowances/{iid}/{user_id}
 
 Set one person's allowance
 
@@ -120,14 +125,14 @@ Give one person a daily limit of their own, no limit, or the default again.
 
 |  |  |
 |---|---|
-| Who may call | browser session or API key, admins |
-| MCP tool | [`admin_set_person_allowance`](mcp.md#admin_set_person_allowance) |
-| Errors | 400, 401, 403, 404, 429, 503 |
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 410, 429, 503 |
 
 **Parameters**
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
+| `iid` | path | string | yes |  |  |
 | `user_id` | path | integer | yes |  |  |
 
 **Request body**
@@ -144,16 +149,16 @@ Give one person a daily limit of their own, no limit, or the default again.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
-### POST /api/admin/youtube/client
+### POST /api/owner/youtube/client
 
 Set the Google client
 
-The Google Cloud OAuth client everyone connects YouTube with. The secret is stored encrypted and never shown again.
+The Google Cloud OAuth client everyone, in every instance, connects YouTube with. The secret is stored encrypted and never shown again.
 
 |  |  |
 |---|---|
-| Who may call | browser session only, admins |
-| Errors | 400, 401, 403, 429, 503 |
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
 
 **Request body**
 
@@ -186,10 +191,8 @@ Which YouTube channel is connected, when it was last synced, and how much is in 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `channel` | [`ConnectedChannel`](#connectedchannel) or null | yes |  |  |
-| `client_id` | string | yes |  |  |
-| `google_ready` | boolean | yes |  | An admin has set the Google client, so people can connect. |
+| `google_ready` | boolean | yes |  | The owner has set the Google client, so people can connect. |
 | `playlists` | integer | yes |  |  |
-| `redirect_uri` | string | yes |  | The address to allow in Google Cloud. |
 | `subscriptions` | integer | yes |  |  |
 | `videos` | integer | yes |  |  |
 | `waiting` | integer | yes |  | Videos whose length and details are still to be fetched. |

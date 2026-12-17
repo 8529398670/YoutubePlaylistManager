@@ -1447,42 +1447,6 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
-        "title": "Set the default allowance (admin)"
-      },
-      "description": "The daily limit for everyone without one of their own.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "mode": {
-            "description": "unlimited: no limit of ours. split: Google's daily units shared evenly. fixed: units each.",
-            "enum": [
-              "unlimited",
-              "split",
-              "fixed"
-            ],
-            "type": "string"
-          },
-          "units": {
-            "maximum": 10000,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "mode"
-        ],
-        "type": "object"
-      },
-      "name": "admin_set_default_allowance",
-      "route": "POST /api/admin/youtube/allowances/default",
-      "title": "Set the default allowance (admin)"
-    },
-    {
-      "adminOnly": true,
-      "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false,
         "title": "Change an invite link's places and expiry (admin)"
       },
       "description": "Set how many people the link may take in (never fewer than have joined) and, when days is given, a new expiry counted from now. The link then counts as this key's: revoking the key switches it off.",
@@ -1518,46 +1482,6 @@
       "name": "admin_set_invite_link_limits",
       "route": "POST /api/admin/invite-links/{link_id}/limits",
       "title": "Change an invite link's places and expiry (admin)"
-    },
-    {
-      "adminOnly": true,
-      "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false,
-        "title": "Set one person's allowance (admin)"
-      },
-      "description": "Give one person a daily limit of their own, no limit, or the default again.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "mode": {
-            "description": "default: the same as everyone. unlimited: no limit of ours. fixed: units.",
-            "enum": [
-              "default",
-              "unlimited",
-              "fixed"
-            ],
-            "type": "string"
-          },
-          "units": {
-            "maximum": 10000,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "user_id": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "mode",
-          "user_id"
-        ],
-        "type": "object"
-      },
-      "name": "admin_set_person_allowance",
-      "route": "POST /api/admin/youtube/allowances/{user_id}",
-      "title": "Set one person's allowance (admin)"
     },
     {
       "adminOnly": true,
@@ -2316,24 +2240,6 @@
       "name": "admin_sync_mirror",
       "route": "POST /api/admin/mirrors/{mirror_id}/sync",
       "title": "Bring a mirror up to date now (admin)"
-    },
-    {
-      "adminOnly": true,
-      "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Everyone's YouTube allowance (admin)"
-      },
-      "description": "The default daily limit, and each connected person's own limit and what they used today.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "name": "admin_youtube_allowances",
-      "route": "GET /api/admin/youtube/allowances",
-      "title": "Everyone's YouTube allowance (admin)"
     },
     {
       "adminOnly": false,

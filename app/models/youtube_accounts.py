@@ -1,5 +1,9 @@
-"""The Google client this instance signs in with, and each person's connected
+"""The Google client everyone signs in with, and each person's connected
 YouTube channel.
+
+There is one Google client for the whole server, set by the owner and kept in
+control.db; the functions about it take that store. Everything else here is in
+the person's own instance.
 
 Both secrets (the client secret and each refresh token) are sealed with their
 own subkey on top of the record's encryption, so they stay sealed with
@@ -40,19 +44,19 @@ class Client:
     client_secret: str
 
 
-def get_client( store: Store ) -> Client | None:
-    record = store.get( BUCKET_YT_CLIENT , CLIENT_KEY )
+def get_client( control: Store ) -> Client | None:
+    record = control.get( BUCKET_YT_CLIENT , CLIENT_KEY )
     if record is None:
         return None
-    return Client( record[ "client_id" ] , _open( store , record[ "secret" ] ) )
+    return Client( record[ "client_id" ] , _open( control , record[ "secret" ] ) )
 
 
-def client_id( store: Store ) -> str:
-    return ( store.get( BUCKET_YT_CLIENT , CLIENT_KEY ) or {} ).get( "client_id" , "" )
+def client_id( control: Store ) -> str:
+    return ( control.get( BUCKET_YT_CLIENT , CLIENT_KEY ) or {} ).get( "client_id" , "" )
 
 
-def set_client( store: Store , client_id: str , client_secret: str ) -> None:
-    store.put( BUCKET_YT_CLIENT , CLIENT_KEY , { "client_id": client_id , "secret": _seal( store , client_secret ) , "set_at": to_iso( utc_now() ) } )
+def set_client( control: Store , client_id: str , client_secret: str ) -> None:
+    control.put( BUCKET_YT_CLIENT , CLIENT_KEY , { "client_id": client_id , "secret": _seal( control , client_secret ) , "set_at": to_iso( utc_now() ) } )
 
 
 # -- sign-ins under way -----------------------------------------------------

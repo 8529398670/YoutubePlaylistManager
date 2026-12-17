@@ -44,8 +44,11 @@ def forget_token( scope: str , user_id: int ) -> None:
 
 
 class YouTube:
-    def __init__( self , store: Store , user_id: int , background: bool = False , send: Callable[ ... , web.Reply ] = web.request ) -> None:
-        self.store , self.user_id , self.background = store , user_id , background
+    """control holds the Google client and the ledger, which every instance
+    shares; store is the person's own instance."""
+
+    def __init__( self , control: Store , store: Store , user_id: int , background: bool = False , send: Callable[ ... , web.Reply ] = web.request ) -> None:
+        self.control , self.store , self.user_id , self.background = control , store , user_id , background
         self._send = send
 
     def _token( self ) -> str:
@@ -54,7 +57,7 @@ class YouTube:
         if held is not None and held[ 1 ] > time.monotonic():
             return held[ 0 ]
         account = youtube_accounts.get_account( self.store , self.user_id )
-        client = youtube_accounts.get_client( self.store )
+        client = youtube_accounts.get_client( self.control )
         if account is None or client is None:
             raise NotConnectedError()
         try:
@@ -69,9 +72,9 @@ class YouTube:
         for attempt in ( 1 , 2 ):
             token = self._token()
             if path == "search":
-                quota.charge_search( self.store )
+                quota.charge_search( self.control )
             else:
-                quota.charge( self.store , self.user_id , units , self.background )
+                quota.charge( self.control , quota.person_key( self.store.scope , self.user_id ) , units , self.background )
             reply = self._send( method , API + path , query=query , body=body , token=token )
             if reply.status in ( 200 , 204 ):
                 return reply.json()
@@ -80,7 +83,7 @@ class YouTube:
                 continue
             if reply.reason() in QUOTA_REASONS:
                 if path != "search":
-                    quota.mark_exhausted( self.store )
+                    quota.mark_exhausted( self.control )
                 raise quota.GoogleLimitError()
             raise ApiError( reply.status , reply.reason() )
         raise ApiError( 401 , "unauthorized" )

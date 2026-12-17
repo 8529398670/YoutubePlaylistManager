@@ -1,7 +1,8 @@
 """Connecting YouTube, and the daily allowance.
 
-The Google client is the instance's, set by an admin. Each person connects
-their own channel, from a browser session only: an API key must not be able to
+The Google client and the daily count are the whole server's, kept in control.db
+and set by the owner (app/routes/owner_youtube.py). Each person connects their
+own channel, from a browser session only: an API key must not be able to
 attach a YouTube account, or let go of one. Neither secret is ever answered.
 """
 from __future__ import annotations
@@ -11,14 +12,15 @@ from typing import Annotated , ClassVar , Literal
 from msgspec import Meta
 from starlette.requests import Request
 
-from app.apidocs import ADMIN , PATH , SESSION_ONLY , Reply , route
+from app.apidocs import SESSION_ONLY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN
-from app.core.security import actor_from , scope_from
+from app.core.db import Store
+from app.core.security import actor_from , manager_from , scope_from
 from app.library import owned
 from app.library.catalog import Catalog
 from app.library.sync import JOB_NAME , TOPIC
-from app.models import to_iso , users , youtube_accounts
+from app.models import to_iso , youtube_accounts
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Refused , get_config , get_store
 from app.routes.logs import audit
@@ -30,6 +32,10 @@ TAG = "YouTube"
 
 def _me( request: Request ) -> int:
     return actor_from( request ).user.id
+
+
+def _control( request: Request ) -> Store:
+    return manager_from( request ).control
 
 
 def _tell( request: Request ) -> None:
@@ -70,9 +76,7 @@ class Channel( Reply ):
 
 
 class YouTubeStatus( Reply ):
-    google_ready: Annotated[ bool , Meta( description="An admin has set the Google client, so people can connect." ) ]
-    client_id: str
-    redirect_uri: Annotated[ str , Meta( description="The address to allow in Google Cloud." ) ]
+    google_ready: Annotated[ bool , Meta( description="The owner has set the Google client, so people can connect." ) ]
     channel: Channel | None
     subscriptions: int
     playlists: int
@@ -91,31 +95,13 @@ def youtube_status( request: Request ) -> YouTubeStatus:
     subscribed = owned.subscriptions( store , user_id )
     counts = Catalog( store ).counts( list( subscribed ) )
     return YouTubeStatus(
-        google_ready=bool( youtube_accounts.client_id( store ) ) ,
-        client_id=youtube_accounts.client_id( store ) ,
-        redirect_uri=oauth.redirect_uri( get_config( request ).url ) ,
+        google_ready=bool( youtube_accounts.client_id( _control( request ) ) ) ,
         channel=None if account is None else Channel(
             channel_id=account.channel_id , title=account.title , thumbnail=account.thumbnail , status=account.status ,  # type: ignore[arg-type]
             connected_at=to_iso( account.connected_at ) , synced_at=to_iso( account.synced_at ) , syncing=account.sync_wanted , sync_error=account.sync_error ,
         ) ,
         subscriptions=len( subscribed ) , playlists=len( owned.playlists( store , user_id ) ) , videos=counts[ "videos" ] , waiting=counts[ "waiting" ] ,
     )
-
-
-class SetClient( RequestType ):
-    client_id: Annotated[ str , Meta( pattern=r"^[0-9a-zA-Z._-]{10,200}\.apps\.googleusercontent\.com$" , extra={ "error": "that is not a Google client ID: it ends in .apps.googleusercontent.com" } ) ]
-    client_secret: Annotated[ str , Meta( min_length=10 , max_length=200 , extra={ "error": "enter the client secret Google showed" } ) ]
-
-
-@route(
-    "POST /api/admin/youtube/client" , summary="Set the Google client" ,
-    tag=TAG , role=ADMIN , access=SESSION_ONLY ,
-    description="The Google Cloud OAuth client everyone connects YouTube with. The secret is stored encrypted and never shown again." ,
-)
-def set_client( request: Request , body: SetClient ) -> OkReply:
-    youtube_accounts.set_client( get_store( request ) , body.client_id.strip() , body.client_secret.strip() )
-    audit( request , KIND_ADMIN , "google client set" , { "client_id": body.client_id } )
-    return OkReply( ok=True )
 
 
 class ConnectReply( Reply ):
@@ -129,9 +115,9 @@ class ConnectReply( Reply ):
 )
 def connect( request: Request ) -> ConnectReply:
     store = get_store( request )
-    client_id = youtube_accounts.client_id( store )
+    client_id = youtube_accounts.client_id( _control( request ) )
     if not client_id:
-        raise Refused( 409 , "an admin has to set the Google client first" )
+        raise Refused( 409 , "the owner has to set the Google client first" )
     verifier = oauth.new_verifier()
     state = youtube_accounts.start_state( store , _me( request ) , verifier )
     return ConnectReply( url=oauth.consent_url( client_id , get_config( request ).url , state , verifier ) )
@@ -149,14 +135,14 @@ class FinishConnect( RequestType ):
 )
 def finish_connect( request: Request , body: FinishConnect ) -> OkReply:
     store , user_id = get_store( request ) , _me( request )
-    client = youtube_accounts.get_client( store )
+    client = youtube_accounts.get_client( _control( request ) )
     verifier = youtube_accounts.take_state( store , user_id , body.state )
     if client is None or verifier is None:
         raise Refused( 400 , "this sign-in has expired; start again" )
     try:
         refresh_token , token , seconds = oauth.exchange( client , get_config( request ).url , body.code , verifier )
         remember_token( store.scope , user_id , token , seconds )
-        channel = YouTube( store , user_id ).me()
+        channel = YouTube( _control( request ) , store , user_id ).me()
     except ( oauth.SignInError , ApiError , web.WebError , quota.QuotaError ) as error:
         forget_token( store.scope , user_id )
         raise Refused( 409 , str( error ) ) from None
@@ -228,84 +214,10 @@ class Allowance( Reply ):
     mcp="youtube_allowance" , read_only=True ,
 )
 def allowance( request: Request ) -> Allowance:
-    store , user_id = get_store( request ) , _me( request )
-    day = quota.today( store )
+    control , person = _control( request ) , quota.person_key( get_store( request ).scope , _me( request ) )
+    day = quota.today( control )
     return Allowance(
-        used=day.by_user.get( str( user_id ) , 0 ) , limit=quota.limits( store ).for_user( user_id , quota.people( store ) ) ,
+        used=day.by_user.get( person , 0 ) , limit=quota.limits( control ).for_person( person , quota.people( control ) ) ,
         google_used=quota.DAILY_UNITS if day.exhausted else day.units , google_limit=quota.DAILY_UNITS ,
         searches_used=day.searches , searches_limit=quota.DAILY_SEARCHES , resets_at=to_iso( quota.resets_at() ) ,
     )
-
-
-class PersonAllowance( Reply ):
-    user_id: int
-    display_name: str
-    channel: str
-    used: int
-    own: Annotated[ bool , Meta( description="Has a limit of their own rather than the default." ) ]
-    limit: int | None
-
-
-class AllowancesReply( Reply ):
-    mode: Literal[ "unlimited" , "split" , "fixed" ]
-    units: int
-    people: list[ PersonAllowance ]
-
-
-@route(
-    "GET /api/admin/youtube/allowances" , summary="Everyone's YouTube allowance" ,
-    tag=TAG , role=ADMIN , description="The default daily limit, and each connected person's own limit and what they used today." ,
-    mcp="admin_youtube_allowances" , read_only=True ,
-)
-def allowances( request: Request ) -> AllowancesReply:
-    store = get_store( request )
-    found , day = quota.limits( store ) , quota.today( store )
-    names = { user.id: user.display_name for user in users.list_users( store ) }
-    connected = youtube_accounts.list_accounts( store )
-    return AllowancesReply( mode=found.mode , units=found.units , people=[  # type: ignore[arg-type]
-        PersonAllowance(
-            user_id=account.user_id , display_name=names.get( account.user_id , "" ) , channel=account.title , used=day.by_user.get( str( account.user_id ) , 0 ) ,
-            own=str( account.user_id ) in found.own , limit=found.for_user( account.user_id , len( connected ) ) ,
-        ) for account in connected
-    ] )
-
-
-Units = Annotated[ int , Meta( ge=0 , le=quota.DAILY_UNITS , extra={ "error": "units must be 0-10000" } ) ]
-
-
-class SetDefaultAllowance( RequestType ):
-    mode: Annotated[ Literal[ "unlimited" , "split" , "fixed" ] , Meta( description="unlimited: no limit of ours. split: Google's daily units shared evenly. fixed: units each." ) ]
-    units: Units = 0
-
-
-@route(
-    "POST /api/admin/youtube/allowances/default" , summary="Set the default allowance" ,
-    tag=TAG , role=ADMIN , description="The daily limit for everyone without one of their own." ,
-    mcp="admin_set_default_allowance" ,
-)
-def set_default_allowance( request: Request , body: SetDefaultAllowance ) -> OkReply:
-    quota.set_default( get_store( request ) , body.mode , body.units )
-    audit( request , KIND_ADMIN , "youtube default allowance set" , { "mode": body.mode , "units": body.units } )
-    _tell( request )
-    return OkReply( ok=True )
-
-
-class SetPersonAllowance( RequestType , kw_only=True ):
-    user_id: Annotated[ int , PATH ]
-    mode: Annotated[ Literal[ "default" , "unlimited" , "fixed" ] , Meta( description="default: the same as everyone. unlimited: no limit of ours. fixed: units." ) ]
-    units: Units = 0
-
-
-@route(
-    "POST /api/admin/youtube/allowances/{user_id}" , summary="Set one person's allowance" ,
-    tag=TAG , role=ADMIN , errors=( 404 , ) , description="Give one person a daily limit of their own, no limit, or the default again." ,
-    mcp="admin_set_person_allowance" ,
-)
-def set_person_allowance( request: Request , body: SetPersonAllowance ) -> OkReply:
-    store = get_store( request )
-    if users.get_user( store , body.user_id ) is None:
-        raise Refused( 404 , "no such user" )
-    quota.set_own( store , body.user_id , None if body.mode == "unlimited" else body.units , clear=body.mode == "default" )
-    audit( request , KIND_ADMIN , "youtube allowance set" , { "user_id": body.user_id , "mode": body.mode , "units": body.units } )
-    _tell( request )
-    return OkReply( ok=True )

@@ -12,7 +12,7 @@ from unittest import mock
 from app.core import backup
 from app.library import owned , sync
 from app.library.catalog import Catalog , Filter , match_query , seconds_of
-from app.models import youtube_accounts
+from app.models import users , youtube_accounts
 from app.tests.route_support import RoutesTestCase
 from app.youtube import client , feeds , oauth , quota , web
 
@@ -78,7 +78,7 @@ class SyncTest( RoutesTestCase ):
             self.addCleanup( patched.stop )
 
     def calls( self , store: Any , user_id: int ) -> client.YouTube:
-        return client.YouTube( store , user_id , background=True , send=self.fake.send )
+        return client.YouTube( self.control , store , user_id , background=True , send=self.fake.send )
 
     def sync( self ) -> tuple[ int , int , list[ str ] ]:
         return sync.sync_instance( self.store , self.calls )
@@ -100,17 +100,22 @@ class SyncTest( RoutesTestCase ):
 
     def test_every_call_is_paid_for( self ) -> None:
         self.sync()
-        self.assertEqual( quota.today( self.store ).units , len( self.fake.calls ) )
+        self.assertEqual( quota.today( self.control ).units , len( self.fake.calls ) )
 
     def test_out_of_units_stops_quietly_and_goes_on_later( self ) -> None:
         self.fake.refuse = "quotaExceeded"
         _ , _ , errors = self.sync()
         self.assertEqual( errors , [] )
-        self.assertEqual( quota.today( self.store ).left() , 0 )
+        self.assertEqual( quota.today( self.control ).left() , 0 )
         made = len( self.fake.calls )
         youtube_accounts.want_sync( self.store , self.user.id )
         self.sync()
         self.assertEqual( len( self.fake.calls ) , made )
+
+    def test_old_videos_stop_at_their_share( self ) -> None:
+        quota.charge( self.control , "other:1" , quota.BACKFILL_UNITS , background=True )
+        self.sync()
+        self.assertEqual( Catalog( self.store ).search( Filter( channels=[ "UCa" , "UCb" ] , limit=100 ) )[ 1 ] , 3 )
 
     def test_a_deleted_video_is_marked_gone_and_keeps_its_title( self ) -> None:
         self.sync()
@@ -163,21 +168,92 @@ class SyncTest( RoutesTestCase ):
 
 
 class AllowanceTest( RoutesTestCase ):
+    def setUp( self ) -> None:
+        super().setUp()
+        self.person = quota.person_key( self.iid , self.user.id )
+
     def test_a_persons_limit_holds_and_no_limit_ends_at_googles( self ) -> None:
-        quota.set_default( self.store , quota.MODE_FIXED , 100 )
-        quota.charge( self.store , self.user.id , 100 )
+        quota.set_default( self.control , quota.MODE_FIXED , 100 )
+        quota.charge( self.control , self.person , 100 )
         with self.assertRaises( quota.PersonLimitError ):
-            quota.charge( self.store , self.user.id , 1 )
-        quota.set_own( self.store , self.user.id , None )
-        quota.charge( self.store , self.user.id , quota.DAILY_UNITS - 100 )
+            quota.charge( self.control , self.person , 1 )
+        quota.set_own( self.control , self.person , None )
+        quota.charge( self.control , self.person , quota.DAILY_UNITS - 100 )
         with self.assertRaises( quota.GoogleLimitError ):
-            quota.charge( self.store , self.user.id , 1 )
+            quota.charge( self.control , self.person , 1 )
 
     def test_syncing_leaves_units_for_changes( self ) -> None:
-        quota.charge( self.store , self.user.id , quota.BACKGROUND_UNITS , background=True )
+        quota.charge( self.control , self.person , quota.BACKGROUND_UNITS , background=True )
         with self.assertRaises( quota.BackgroundLimitError ):
-            quota.charge( self.store , self.user.id , 1 , background=True )
-        quota.charge( self.store , self.user.id , quota.WRITE )
+            quota.charge( self.control , self.person , 1 , background=True )
+        quota.charge( self.control , self.person , quota.WRITE )
+
+    def test_an_even_split_counts_everyone_connected( self ) -> None:
+        quota.set_default( self.control , quota.MODE_SPLIT , 0 )
+        quota.set_people( self.control , [ self.person , "other:1" ] )
+        _ , found = self.call( "GET" , "/api/youtube/allowance" , cookie=self.user_cookie )
+        self.assertEqual( found[ "limit" ] , quota.DAILY_UNITS // 2 )
+
+
+class SharedSetupTest( RoutesTestCase ):
+    """One Google client and one ledger for every instance, the owner's alone."""
+
+    CLIENT = { "client_id": "1234567890-abc.apps.googleusercontent.com" , "client_secret": "a-pretend-secret" }
+
+    def post( self , path: str , cookie: str , **body: Any ) -> tuple[ int , Any ]:
+        return self.call( "POST" , path , cookie=cookie , body={ **body , "csrf_token": self.csrf( cookie ) } )
+
+    def test_set_once_it_is_ready_in_every_instance( self ) -> None:
+        _ , other , _ = self.second_instance()
+        person = users.create_user( other , "Someone" , users.ROLE_USER )
+        status , reply = self.post( "/api/owner/youtube/client" , self.control_cookie , **self.CLIENT )
+        self.assertEqual( status , 200 , reply )
+        for cookie in ( self.user_cookie , self.session( person.id , other ) ):
+            self.assertTrue( self.call( "GET" , "/api/youtube" , cookie=cookie )[ 1 ][ "google_ready" ] )
+            status , reply = self.post( "/api/youtube/connect" , cookie )
+            self.assertEqual( status , 200 )
+            self.assertIn( self.CLIENT[ "client_id" ] , reply[ "url" ] )
+        shown = self.call( "GET" , "/api/owner/youtube" , cookie=self.control_cookie )[ 1 ]
+        self.assertNotIn( self.CLIENT[ "client_secret" ] , json.dumps( shown ) )
+
+    def test_instances_spend_from_one_ledger( self ) -> None:
+        instance , other , _ = self.second_instance()
+        youtube_accounts.set_client( self.control , **self.CLIENT )
+        fake = FakeYouTube()
+        for store , user_id in ( ( self.store , self.user.id ) , ( other , 2 ) ):
+            client.remember_token( store.scope , user_id , "token" , 3600 )
+            client.YouTube( self.control , store , user_id , send=fake.send ).call( "GET" , "subscriptions" , {} )
+        day = quota.today( self.control )
+        self.assertEqual( day.units , 2 )
+        self.assertEqual( day.by_user , { f"{self.iid}:{self.user.id}": 1 , f"{instance.iid}:2": 1 } )
+        self.assertEqual( quota.today( self.store ).units , 0 )
+
+    def test_the_same_user_id_in_two_instances_is_two_people( self ) -> None:
+        instance , other , _ = self.second_instance()
+        person = users.create_user( other , "Same id" , users.ROLE_USER )
+        youtube_accounts.connect( self.store , person.id , "UCa" , "A" , "" , "refresh" )
+        youtube_accounts.connect( other , person.id , "UCb" , "B" , "" , "refresh" )
+        path = f"/api/owner/youtube/allowances/{instance.iid}/{person.id}"
+        self.assertEqual( self.post( path , self.control_cookie , mode="fixed" , units=500 )[ 0 ] , 200 )
+        people = self.call( "GET" , "/api/owner/youtube" , cookie=self.control_cookie )[ 1 ][ "people" ]
+        self.assertEqual( { row[ "iid" ]: row[ "limit" ] for row in people } , { self.iid: None , instance.iid: 500 } )
+        self.assertEqual( self.post( f"/api/owner/youtube/allowances/{instance.iid}/999" , self.control_cookie , mode="default" )[ 0 ] , 404 )
+
+    def test_no_one_inside_an_instance_reaches_it( self ) -> None:
+        for cookie in ( self.owner_cookie , self.instance_admin_cookie , self.admin_cookie , self.user_cookie ):
+            # Whichever guard answers first, it is a refusal and nothing is set.
+            self.assertIn( self.call( "GET" , "/api/owner/youtube" , cookie=cookie )[ 0 ] , ( 403 , 404 ) )
+            self.assertIn( self.post( "/api/owner/youtube/client" , cookie , **self.CLIENT )[ 0 ] , ( 403 , 404 ) )
+            self.assertIn( self.post( "/api/owner/youtube/allowances/default" , cookie , mode="fixed" , units=1 )[ 0 ] , ( 403 , 404 ) )
+        self.assertEqual( self.call( "GET" , "/api/owner/youtube" , key=self.admin_key )[ 0 ] , 404 )
+        self.assertEqual( youtube_accounts.client_id( self.control ) , "" )
+        self.assertEqual( quota.limits( self.control ).mode , quota.MODE_UNLIMITED )
+
+    def test_the_job_counts_the_people_connected( self ) -> None:
+        youtube_accounts.connect( self.store , self.user.id , "UCme" , "Me" , "" , "refresh" )
+        with mock.patch.object( sync , "sync_instance" , return_value=( 0 , 0 , [] ) ):
+            sync.job( self.manager , self.holder , mock.Mock() )()
+        self.assertEqual( quota.people( self.control ) , 1 )
 
 
 class SignInTest( RoutesTestCase ):
@@ -188,11 +264,11 @@ class SignInTest( RoutesTestCase ):
         self.assertIsNone( youtube_accounts.take_state( self.store , self.user.id , state ) )
 
     def test_the_secrets_are_sealed( self ) -> None:
-        youtube_accounts.set_client( self.store , "id.apps.googleusercontent.com" , "the-secret" )
+        youtube_accounts.set_client( self.control , "id.apps.googleusercontent.com" , "the-secret" )
         account = youtube_accounts.connect( self.store , self.user.id , "UCme" , "Me" , "" , "the-token" )
         self.assertNotIn( "the-token" , json.dumps( account.to_record() ) )
         self.assertEqual( youtube_accounts.refresh_token( self.store , account ) , "the-token" )
-        self.assertEqual( youtube_accounts.get_client( self.store ).client_secret , "the-secret" )
+        self.assertEqual( youtube_accounts.get_client( self.control ).client_secret , "the-secret" )
 
     def test_the_pkce_challenge( self ) -> None:
         # RFC 7636, appendix B.

@@ -45,9 +45,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_revoke_user_session`](#admin_revoke_user_session) | [`POST /api/admin/users/{user_id}/sessions/{session_id}/revoke`](api.md#post-apiadminusersuser_idsessionssession_idrevoke) | admin keys | Sign out one of an account's devices (admin) |
 | [`admin_revoke_user_session_bulk`](#admin_revoke_user_session_bulk) | [`POST /api/bulk/admin/users/sessions/revoke`](api.md#post-apibulkadminuserssessionsrevoke) | admin keys | Sign out one of an account's devices, for many at once (admin) |
 | [`admin_revoke_view_link`](#admin_revoke_view_link) | [`POST /api/admin/users/{user_id}/view-links/{link_id}/revoke`](api.md#post-apiadminusersuser_idview-linkslink_idrevoke) | admin keys | Stop an account's view link (admin) |
-| [`admin_set_default_allowance`](#admin_set_default_allowance) | [`POST /api/admin/youtube/allowances/default`](api.md#post-apiadminyoutubeallowancesdefault) | admin keys | Set the default allowance (admin) |
 | [`admin_set_invite_link_limits`](#admin_set_invite_link_limits) | [`POST /api/admin/invite-links/{link_id}/limits`](api.md#post-apiadmininvite-linkslink_idlimits) | admin keys | Change an invite link's places and expiry (admin) |
-| [`admin_set_person_allowance`](#admin_set_person_allowance) | [`POST /api/admin/youtube/allowances/{user_id}`](api.md#post-apiadminyoutubeallowancesuser_id) | admin keys | Set one person's allowance (admin) |
 | [`admin_set_theme_defaults`](#admin_set_theme_defaults) | [`POST /api/admin/theme-defaults`](api.md#post-apiadmintheme-defaults) | admin keys | Replace the default themes (admin) |
 | [`admin_set_user_disabled`](#admin_set_user_disabled) | [`POST /api/admin/users/{user_id}/disabled`](api.md#post-apiadminusersuser_iddisabled) | admin keys | Disable or enable a user (admin) |
 | [`admin_set_user_disabled_bulk`](#admin_set_user_disabled_bulk) | [`POST /api/bulk/admin/users/disabled`](api.md#post-apibulkadminusersdisabled) | admin keys | Disable or enable a user, for many at once (admin) |
@@ -59,7 +57,6 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
-| [`admin_youtube_allowances`](#admin_youtube_allowances) | [`GET /api/admin/youtube/allowances`](api.md#get-apiadminyoutubeallowances) | admin keys | Everyone's YouTube allowance (admin) |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
@@ -682,23 +679,6 @@ The link stops working, and every view it has open ends. The owner rule applies.
 | `link_id` | string | yes | 1 to 64 characters | The link's id, from the list of the account's view links. |
 | `user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 
-## admin_set_default_allowance
-
-The daily limit for everyone without one of their own.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/admin/youtube/allowances/default`](api.md#post-apiadminyoutubeallowancesdefault) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `mode` | string | yes | one of `unlimited`, `split`, `fixed` | unlimited: no limit of ours. split: Google's daily units shared evenly. fixed: units each. |
-| `units` | integer | no | 0 to 10000 |  |
-
 ## admin_set_invite_link_limits
 
 Set how many people the link may take in (never fewer than have joined) and, when days is given, a new expiry counted from now. The link then counts as this key's: revoking the key switches it off.
@@ -716,24 +696,6 @@ Set how many people the link may take in (never fewer than have joined) and, whe
 | `days` | integer or null | no | 1 to 365 | Counted from now. Leave out to keep the expiry. |
 | `link_id` | string | yes |  | The link's id, from GET /api/admin/invite-links (admin_list_invite_links over MCP). |
 | `max_uses` | integer | yes | 1 to 1000 | Not fewer than have joined. |
-
-## admin_set_person_allowance
-
-Give one person a daily limit of their own, no limit, or the default again.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/admin/youtube/allowances/{user_id}`](api.md#post-apiadminyoutubeallowancesuser_id) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `mode` | string | yes | one of `default`, `unlimited`, `fixed` | default: the same as everyone. unlimited: no limit of ours. fixed: units. |
-| `units` | integer | no | 0 to 10000 |  |
-| `user_id` | integer | yes |  |  |
 
 ## admin_set_theme_defaults
 
@@ -974,21 +936,6 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `mirror_id` | integer | yes | at least 1 | The mirror's id, from GET /api/admin/mirrors (admin_list_mirrors over MCP). |
-
-## admin_youtube_allowances
-
-The default daily limit, and each connected person's own limit and what they used today.
-
-|  |  |
-|---|---|
-| Route | [`GET /api/admin/youtube/allowances`](api.md#get-apiadminyoutubeallowances) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
 
 ## cancel_my_login_link
 

@@ -9047,375 +9047,6 @@
         "x-required-role": "admin"
       }
     },
-    "/api/admin/youtube/allowances": {
-      "get": {
-        "description": "The default daily limit, and each connected person's own limit and what they used today.",
-        "operationId": "get_api_admin_youtube_allowances",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "mode": {
-                      "enum": [
-                        "unlimited",
-                        "split",
-                        "fixed"
-                      ],
-                      "type": "string"
-                    },
-                    "people": {
-                      "items": {
-                        "properties": {
-                          "channel": {
-                            "type": "string"
-                          },
-                          "display_name": {
-                            "type": "string"
-                          },
-                          "limit": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "own": {
-                            "description": "Has a limit of their own rather than the default.",
-                            "type": "boolean"
-                          },
-                          "used": {
-                            "type": "integer"
-                          },
-                          "user_id": {
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "channel",
-                          "display_name",
-                          "limit",
-                          "own",
-                          "used",
-                          "user_id"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "units": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "mode",
-                    "people",
-                    "units"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          },
-          {
-            "apiKey": []
-          }
-        ],
-        "summary": "Everyone's YouTube allowance",
-        "tags": [
-          "YouTube"
-        ],
-        "x-required-role": "admin"
-      }
-    },
-    "/api/admin/youtube/allowances/default": {
-      "post": {
-        "description": "The daily limit for everyone without one of their own.",
-        "operationId": "post_api_admin_youtube_allowances_default",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "csrf_token": {
-                    "description": "From GET /api/me. Browser sessions only.",
-                    "type": "string"
-                  },
-                  "mode": {
-                    "description": "unlimited: no limit of ours. split: Google's daily units shared evenly. fixed: units each.",
-                    "enum": [
-                      "unlimited",
-                      "split",
-                      "fixed"
-                    ],
-                    "type": "string"
-                  },
-                  "units": {
-                    "maximum": 10000,
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "mode"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          },
-          {
-            "apiKey": []
-          }
-        ],
-        "summary": "Set the default allowance",
-        "tags": [
-          "YouTube"
-        ],
-        "x-required-role": "admin"
-      }
-    },
-    "/api/admin/youtube/allowances/{user_id}": {
-      "post": {
-        "description": "Give one person a daily limit of their own, no limit, or the default again.",
-        "operationId": "post_api_admin_youtube_allowances_user_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "csrf_token": {
-                    "description": "From GET /api/me. Browser sessions only.",
-                    "type": "string"
-                  },
-                  "mode": {
-                    "description": "default: the same as everyone. unlimited: no limit of ours. fixed: units.",
-                    "enum": [
-                      "default",
-                      "unlimited",
-                      "fixed"
-                    ],
-                    "type": "string"
-                  },
-                  "units": {
-                    "maximum": 10000,
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "mode"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "404": {
-            "$ref": "#/components/responses/E404"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          },
-          {
-            "apiKey": []
-          }
-        ],
-        "summary": "Set one person's allowance",
-        "tags": [
-          "YouTube"
-        ],
-        "x-required-role": "admin"
-      }
-    },
-    "/api/admin/youtube/client": {
-      "post": {
-        "description": "The Google Cloud OAuth client everyone connects YouTube with. The secret is stored encrypted and never shown again.",
-        "operationId": "post_api_admin_youtube_client",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "client_id": {
-                    "pattern": "^[0-9a-zA-Z._-]{10,200}\\.apps\\.googleusercontent\\.com$",
-                    "type": "string"
-                  },
-                  "client_secret": {
-                    "maxLength": 200,
-                    "minLength": 10,
-                    "type": "string"
-                  },
-                  "csrf_token": {
-                    "description": "From GET /api/me. Browser sessions only.",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "client_id",
-                  "client_secret"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "summary": "Set the Google client",
-        "tags": [
-          "YouTube"
-        ],
-        "x-required-role": "admin"
-      }
-    },
     "/api/api.json": {
       "get": {
         "operationId": "get_api_api_json",
@@ -17628,6 +17259,404 @@
       },
       "x-feature": "webhooks"
     },
+    "/api/owner/youtube": {
+      "get": {
+        "description": "The Google client every instance uses, today's units, the default daily limit, and everyone who connected YouTube.",
+        "operationId": "get_api_owner_youtube",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "client_id": {
+                      "description": "The Google client in use, or empty.",
+                      "type": "string"
+                    },
+                    "google_limit": {
+                      "type": "integer"
+                    },
+                    "google_used": {
+                      "type": "integer"
+                    },
+                    "mode": {
+                      "enum": [
+                        "unlimited",
+                        "split",
+                        "fixed"
+                      ],
+                      "type": "string"
+                    },
+                    "people": {
+                      "items": {
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "display_name": {
+                            "type": "string"
+                          },
+                          "iid": {
+                            "type": "string"
+                          },
+                          "instance": {
+                            "description": "The name of the instance they are in.",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "own": {
+                            "description": "Has a limit of their own rather than the default.",
+                            "type": "boolean"
+                          },
+                          "used": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "display_name",
+                          "iid",
+                          "instance",
+                          "limit",
+                          "own",
+                          "used",
+                          "user_id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "redirect_uri": {
+                      "description": "The address to allow in Google Cloud.",
+                      "type": "string"
+                    },
+                    "resets_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "units": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "client_id",
+                    "google_limit",
+                    "google_used",
+                    "mode",
+                    "people",
+                    "redirect_uri",
+                    "resets_at",
+                    "units"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "YouTube setup",
+        "tags": [
+          "YouTube"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/youtube/allowances/default": {
+      "post": {
+        "description": "The daily limit for everyone, in every instance, without one of their own.",
+        "operationId": "post_api_owner_youtube_allowances_default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "unlimited: no limit of ours. split: Google's daily units shared evenly. fixed: units each.",
+                    "enum": [
+                      "unlimited",
+                      "split",
+                      "fixed"
+                    ],
+                    "type": "string"
+                  },
+                  "units": {
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set the default allowance",
+        "tags": [
+          "YouTube"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/youtube/allowances/{iid}/{user_id}": {
+      "post": {
+        "description": "Give one person a daily limit of their own, no limit, or the default again.",
+        "operationId": "post_api_owner_youtube_allowances_iid_user_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "iid",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "default: the same as everyone. unlimited: no limit of ours. fixed: units.",
+                    "enum": [
+                      "default",
+                      "unlimited",
+                      "fixed"
+                    ],
+                    "type": "string"
+                  },
+                  "units": {
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set one person's allowance",
+        "tags": [
+          "YouTube"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/youtube/client": {
+      "post": {
+        "description": "The Google Cloud OAuth client everyone, in every instance, connects YouTube with. The secret is stored encrypted and never shown again.",
+        "operationId": "post_api_owner_youtube_client",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "client_id": {
+                    "pattern": "^[0-9a-zA-Z._-]{10,200}\\.apps\\.googleusercontent\\.com$",
+                    "type": "string"
+                  },
+                  "client_secret": {
+                    "maxLength": 200,
+                    "minLength": 10,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "client_id",
+                  "client_secret"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set the Google client",
+        "tags": [
+          "YouTube"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/playlists": {
       "get": {
         "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here.",
@@ -18258,19 +18287,12 @@
                         }
                       ]
                     },
-                    "client_id": {
-                      "type": "string"
-                    },
                     "google_ready": {
-                      "description": "An admin has set the Google client, so people can connect.",
+                      "description": "The owner has set the Google client, so people can connect.",
                       "type": "boolean"
                     },
                     "playlists": {
                       "type": "integer"
-                    },
-                    "redirect_uri": {
-                      "description": "The address to allow in Google Cloud.",
-                      "type": "string"
                     },
                     "subscriptions": {
                       "type": "integer"
@@ -18285,10 +18307,8 @@
                   },
                   "required": [
                     "channel",
-                    "client_id",
                     "google_ready",
                     "playlists",
-                    "redirect_uri",
                     "subscriptions",
                     "videos",
                     "waiting"

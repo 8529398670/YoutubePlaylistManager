@@ -5,6 +5,10 @@ searches counted on their own, and starts again at midnight Pacific time. The
 app cannot raise either. What it can do is share them: the owner gives each
 person a daily limit, or none, and "none" still ends where Google's does.
 
+Every instance signs in with the same Google client, so there is one ledger for
+the whole server, in control.db: each function here takes that store, and names
+a person by instance and account (person_key).
+
 One record per Pacific day, so a restart forgets nothing. A charge is written
 before the call it pays for: Google counts a refused call too.
 """
@@ -27,9 +31,13 @@ WRITE = 50
 # Background syncing stops here, so a big first import cannot use up the units
 # a playlist change needs.
 BACKGROUND_UNITS = 5_000
+# Reading a channel's old videos stops sooner, so one instance's first import
+# leaves the others enough for their hourly sync.
+BACKFILL_UNITS = 3_000
 
 KEEP_DAYS = 60
 SETTINGS_KEY = "yt_limits"
+PEOPLE_KEY = "yt_people"
 
 # How a person's daily limit is worked out when they have none of their own.
 MODE_UNLIMITED = "unlimited"
@@ -55,6 +63,10 @@ class PersonLimitError( QuotaError ):
 class BackgroundLimitError( QuotaError ):
     def __init__( self ) -> None:
         super().__init__( "syncing has used its share of today's YouTube units; it goes on after midnight Pacific time" )
+
+
+def person_key( scope: str , user_id: int ) -> str:
+    return f"{scope}:{user_id}"
 
 
 def day_of( moment: datetime | None = None ) -> str:
@@ -98,7 +110,7 @@ class Day:
 class Limits:
     mode: str = MODE_UNLIMITED
     units: int = 0
-    # A person's own limit by user id; None is "no limit".
+    # A person's own limit by person_key; None is "no limit".
     own: dict[ str , int | None ] = field( default_factory=dict )
 
     def to_record( self ) -> Record:
@@ -109,10 +121,10 @@ class Limits:
         record = record or {}
         return cls( mode=record.get( "mode" , MODE_UNLIMITED ) , units=record.get( "units" , 0 ) , own=dict( record.get( "own" ) or {} ) )
 
-    def for_user( self , user_id: int , people: int ) -> int | None:
+    def for_person( self , person: str , people: int ) -> int | None:
         """The person's daily units, or None for no limit of ours."""
-        if str( user_id ) in self.own:
-            return self.own[ str( user_id ) ]
+        if person in self.own:
+            return self.own[ person ]
         if self.mode == MODE_SPLIT:
             return DAILY_UNITS // max( 1 , people )
         if self.mode == MODE_FIXED:
@@ -120,45 +132,51 @@ class Limits:
         return None
 
 
-def limits( store: Store ) -> Limits:
-    return Limits.from_record( store.get( BUCKET_META , SETTINGS_KEY ) )
+def limits( control: Store ) -> Limits:
+    return Limits.from_record( control.get( BUCKET_META , SETTINGS_KEY ) )
 
 
-def set_default( store: Store , mode: str , units: int ) -> None:
-    with store.transaction() as tx:
+def set_default( control: Store , mode: str , units: int ) -> None:
+    with control.transaction() as tx:
         found = Limits.from_record( tx.get( BUCKET_META , SETTINGS_KEY ) )
         found.mode , found.units = mode , units
         tx.put( BUCKET_META , SETTINGS_KEY , found.to_record() )
 
 
-def set_own( store: Store , user_id: int , units: int | None , clear: bool = False ) -> None:
+def set_own( control: Store , person: str , units: int | None , clear: bool = False ) -> None:
     """Give one person a limit of their own: a number, or None for no limit.
     clear puts them back on the default."""
-    with store.transaction() as tx:
+    with control.transaction() as tx:
         found = Limits.from_record( tx.get( BUCKET_META , SETTINGS_KEY ) )
         if clear:
-            found.own.pop( str( user_id ) , None )
+            found.own.pop( person , None )
         else:
-            found.own[ str( user_id ) ] = units
+            found.own[ person ] = units
         tx.put( BUCKET_META , SETTINGS_KEY , found.to_record() )
 
 
-def today( store: Store ) -> Day:
-    return Day.from_record( store.get( BUCKET_YT_QUOTA , day_of() ) )
+def today( control: Store ) -> Day:
+    return Day.from_record( control.get( BUCKET_YT_QUOTA , day_of() ) )
 
 
-def people( store: Store ) -> int:
-    """How many share the allowance: everyone with a YouTube account connected."""
-    from app.models import youtube_accounts  # here: it imports the store's neighbours
+def people( control: Store ) -> int:
+    """How many share the allowance: everyone with a YouTube account connected,
+    in every instance, as of the last sync job."""
+    return len( ( control.get( BUCKET_META , PEOPLE_KEY ) or {} ).get( "people" , [] ) )
 
-    return len( youtube_accounts.list_accounts( store ) )
+
+def set_people( control: Store , found: list[ str ] ) -> None:
+    """Kept here by the sync job, which opens every instance anyway."""
+    record = { "people": sorted( found ) }
+    if control.get( BUCKET_META , PEOPLE_KEY ) != record:
+        control.put( BUCKET_META , PEOPLE_KEY , record )
 
 
-def charge( store: Store , user_id: int , units: int , background: bool = False ) -> None:
+def charge( control: Store , person: str , units: int , background: bool = False ) -> None:
     """Pay for a call before making it, or raise a QuotaError. Background work
     counts toward Google's limit but not toward the person's own."""
-    sharing = people( store )
-    with store.transaction() as tx:
+    sharing = people( control )
+    with control.transaction() as tx:
         day = Day.from_record( tx.get( BUCKET_YT_QUOTA , day_of() ) )
         if day.exhausted or day.units + units > DAILY_UNITS:
             raise GoogleLimitError()
@@ -167,17 +185,17 @@ def charge( store: Store , user_id: int , units: int , background: bool = False 
                 raise BackgroundLimitError()
             day.background += units
         else:
-            limit = Limits.from_record( tx.get( BUCKET_META , SETTINGS_KEY ) ).for_user( user_id , sharing )
-            spent = day.by_user.get( str( user_id ) , 0 )
+            limit = Limits.from_record( tx.get( BUCKET_META , SETTINGS_KEY ) ).for_person( person , sharing )
+            spent = day.by_user.get( person , 0 )
             if limit is not None and spent + units > limit:
                 raise PersonLimitError()
-            day.by_user[ str( user_id ) ] = spent + units
+            day.by_user[ person ] = spent + units
         day.units += units
         tx.put( BUCKET_YT_QUOTA , day_of() , day.to_record() )
 
 
-def charge_search( store: Store ) -> None:
-    with store.transaction() as tx:
+def charge_search( control: Store ) -> None:
+    with control.transaction() as tx:
         day = Day.from_record( tx.get( BUCKET_YT_QUOTA , day_of() ) )
         if day.searches + 1 > DAILY_SEARCHES:
             raise GoogleLimitError()
@@ -185,13 +203,13 @@ def charge_search( store: Store ) -> None:
         tx.put( BUCKET_YT_QUOTA , day_of() , day.to_record() )
 
 
-def mark_exhausted( store: Store ) -> None:
-    with store.transaction() as tx:
+def mark_exhausted( control: Store ) -> None:
+    with control.transaction() as tx:
         day = Day.from_record( tx.get( BUCKET_YT_QUOTA , day_of() ) )
         day.exhausted = True
         tx.put( BUCKET_YT_QUOTA , day_of() , day.to_record() )
 
 
-def purge( store: Store ) -> int:
+def purge( control: Store ) -> int:
     oldest = day_of( utc_now() - timedelta( days=KEEP_DAYS ) )
-    return store.delete_where( BUCKET_YT_QUOTA , lambda key , _: str( key ) < oldest )
+    return control.delete_where( BUCKET_YT_QUOTA , lambda key , _: str( key ) < oldest )

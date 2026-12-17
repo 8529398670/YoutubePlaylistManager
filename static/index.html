@@ -90,6 +90,7 @@
           <div class="sidebar-group" hidden>
             <h3 class="sidebar-heading" data-i18n="nav.owner_heading"></h3>
             <a class="nav-link" href="/owner/instances" data-nav="instances"><i class="bi bi-building" aria-hidden="true"></i><span data-i18n="nav.instances"></span></a>
+            <a class="nav-link" href="/owner/youtube" data-nav="youtube-setup"><i class="bi bi-youtube" aria-hidden="true"></i><span data-i18n="nav.youtube_setup"></span></a>
           </div>
           <!-- The owner, inside an instance: the way back to Instances (js/instances.js). -->
           <button type="button" id="back-to-control" class="btn btn-outline-secondary btn-sm mt-3" hidden>
@@ -415,69 +416,6 @@
               <p id="allowance-mine"></p>
               <progress id="allowance-bar" class="w-100" max="1" value="0" aria-labelledby="allowance-google"></progress>
               <p id="allowance-google" class="small text-body-secondary mb-0"></p>
-            </div>
-          </section>
-
-          <section class="card" id="allowances-card" hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="connections.people_heading"></h3>
-              <p data-i18n="connections.people_description"></p>
-              <form id="allowance-form" class="row g-2 align-items-end" data-write>
-                <div class="col-sm-5">
-                  <label for="allowance-mode" class="form-label" data-i18n="connections.mode_label"></label>
-                  <select id="allowance-mode" class="form-select">
-                    <option value="unlimited" data-i18n="connections.mode_unlimited"></option>
-                    <option value="split" data-i18n="connections.mode_split"></option>
-                    <option value="fixed" data-i18n="connections.mode_fixed"></option>
-                  </select>
-                </div>
-                <div class="col-sm-4" id="allowance-units-field" hidden>
-                  <label for="allowance-units" class="form-label" data-i18n="connections.units_label"></label>
-                  <input id="allowance-units" class="form-control" type="number" min="0" max="10000" step="50" />
-                </div>
-                <div class="col-auto"><button type="submit" class="btn btn-primary" data-i18n="connections.allowance_button"></button></div>
-              </form>
-              <div class="table-responsive mt-3">
-                <table id="allowances-table" class="table table-hover align-middle mb-0" data-empty="connections.people_empty">
-                  <thead>
-                    <tr>
-                      <th scope="col" data-i18n="connections.table_person"></th>
-                      <th scope="col" data-i18n="connections.table_used"></th>
-                      <th scope="col" data-i18n="connections.table_limit"></th>
-                    </tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <section class="card" id="google-client-card" data-no-track hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="connections.client_heading"></h3>
-              <p data-i18n="connections.client_description"></p>
-              <p id="google-client-state" class="text-break"></p>
-              <p class="mb-1" data-i18n="connections.redirect_label"></p>
-              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <code id="google-redirect" class="text-break"></code>
-                <button id="google-redirect-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="connections.copy_button"></button>
-              </div>
-              <form id="google-client-form" autocomplete="off" data-write>
-                <div class="mb-3">
-                  <label for="google-client-file" class="form-label" data-i18n="connections.client_file_label"></label>
-                  <input id="google-client-file" class="form-control" type="file" accept=".json,application/json" aria-describedby="google-client-file-help" />
-                  <div id="google-client-file-help" class="form-text" data-i18n="connections.client_file_help"></div>
-                </div>
-                <div class="mb-3">
-                  <label for="google-client-id" class="form-label" data-i18n="connections.client_id_label"></label>
-                  <input id="google-client-id" class="form-control" type="text" maxlength="230" spellcheck="false" autocomplete="off" required />
-                </div>
-                <div class="mb-3">
-                  <label for="google-client-secret" class="form-label" data-i18n="connections.client_secret_label"></label>
-                  <input id="google-client-secret" class="form-control" type="password" maxlength="200" autocomplete="new-password" required />
-                </div>
-                <button type="submit" class="btn btn-primary" data-i18n="connections.client_button"></button>
-              </form>
             </div>
           </section>
         </section>
@@ -1477,6 +1415,78 @@
           </section>
         </section>
 
+        <!-- The owner's control session only: the Google client and the daily
+             allowance every instance shares. See js/youtube_setup.js. -->
+        <section class="view" data-view="youtube-setup" data-path="/owner/youtube" id="youtube-setup-panel" hidden>
+          <h2 class="view-title" data-i18n="youtube_setup.heading"></h2>
+          <p class="view-description" data-i18n="youtube_setup.description"></p>
+
+          <section class="card" id="google-client-card" data-no-track>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="youtube_setup.client_heading"></h3>
+              <p data-i18n="youtube_setup.client_description"></p>
+              <p id="google-client-state" class="text-break"></p>
+              <p class="mb-1" data-i18n="youtube_setup.redirect_label"></p>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <code id="google-redirect" class="text-break"></code>
+                <button id="google-redirect-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="youtube_setup.copy_button"></button>
+              </div>
+              <form id="google-client-form" autocomplete="off" data-write>
+                <div class="mb-3">
+                  <label for="google-client-file" class="form-label" data-i18n="youtube_setup.client_file_label"></label>
+                  <input id="google-client-file" class="form-control" type="file" accept=".json,application/json" aria-describedby="google-client-file-help" />
+                  <div id="google-client-file-help" class="form-text" data-i18n="youtube_setup.client_file_help"></div>
+                </div>
+                <div class="mb-3">
+                  <label for="google-client-id" class="form-label" data-i18n="youtube_setup.client_id_label"></label>
+                  <input id="google-client-id" class="form-control" type="text" maxlength="230" spellcheck="false" autocomplete="off" required />
+                </div>
+                <div class="mb-3">
+                  <label for="google-client-secret" class="form-label" data-i18n="youtube_setup.client_secret_label"></label>
+                  <input id="google-client-secret" class="form-control" type="password" maxlength="200" autocomplete="new-password" required />
+                </div>
+                <button type="submit" class="btn btn-primary" data-i18n="youtube_setup.client_button"></button>
+              </form>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="youtube_setup.people_heading"></h3>
+              <p data-i18n="youtube_setup.people_description"></p>
+              <p id="google-used"></p>
+              <form id="allowance-form" class="row g-2 align-items-end" data-write>
+                <div class="col-sm-5">
+                  <label for="allowance-mode" class="form-label" data-i18n="youtube_setup.mode_label"></label>
+                  <select id="allowance-mode" class="form-select">
+                    <option value="unlimited" data-i18n="youtube_setup.mode_unlimited"></option>
+                    <option value="split" data-i18n="youtube_setup.mode_split"></option>
+                    <option value="fixed" data-i18n="youtube_setup.mode_fixed"></option>
+                  </select>
+                </div>
+                <div class="col-sm-4" id="allowance-units-field" hidden>
+                  <label for="allowance-units" class="form-label" data-i18n="youtube_setup.units_label"></label>
+                  <input id="allowance-units" class="form-control" type="number" min="0" max="10000" step="50" />
+                </div>
+                <div class="col-auto"><button type="submit" class="btn btn-primary" data-i18n="youtube_setup.allowance_button"></button></div>
+              </form>
+              <div class="table-responsive mt-3">
+                <table id="allowances-table" class="table table-hover align-middle mb-0" data-empty="youtube_setup.people_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="youtube_setup.table_person"></th>
+                      <th scope="col" data-i18n="youtube_setup.table_instance"></th>
+                      <th scope="col" data-i18n="youtube_setup.table_used"></th>
+                      <th scope="col" data-i18n="youtube_setup.table_limit"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
         <!-- The owner's control session only: every instance, and the way into
              each. See js/instances.js and spec 14-instances.md. -->
         <section class="view view-wide" data-view="instances" data-path="/owner/instances" id="instances-panel" hidden>
@@ -1715,6 +1725,7 @@
   <script src="/js/videos.js"></script>
   <script src="/js/library.js"></script>
   <script src="/js/connections.js"></script>
+  <script src="/js/youtube_setup.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

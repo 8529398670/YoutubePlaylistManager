@@ -58,6 +58,7 @@ nav:
   # The owner's control session: every instance.
   owner_heading: "Owner"
   instances: "Instances"
+  youtube_setup: "YouTube setup"
 
 # Short confirmations shown as a toast at the bottom of the screen.
 ui:
@@ -808,7 +809,7 @@ connections:
   description: "Your YouTube channel and how much of Google's daily allowance is used."
   youtube_heading: "YouTube"
   youtube_none: "No channel is connected."
-  not_ready: "An admin has to add the Google client before anyone can connect."
+  not_ready: "The app's owner has to finish the YouTube setup before anyone can connect."
   connect_button: "Connect YouTube"
   privacy_link: "Privacy: what this app reads and keeps"
   reconnect_button: "Connect again"
@@ -828,6 +829,13 @@ connections:
   allowance_mine: "You have used {used} of your {limit} units today."
   allowance_mine_open: "You have used {used} units today. You have no limit of your own."
   allowance_google: "The whole app: {used} of {limit}. Starts again at {when}."
+
+# The owner's control session only (static/js/youtube_setup.js): what every
+# instance shares. {placeholders} are filled in by the page.
+youtube_setup:
+  heading: "YouTube setup"
+  description: "One Google client and one daily allowance, shared by every instance."
+  google_used: "Used today, by everyone: {used} of {limit}. Starts again at {when}."
   people_heading: "Everyone's allowance"
   people_description: "With no limit, a person can use whatever is left of Google's daily units."
   people_empty: "No one has connected YouTube yet."
@@ -839,6 +847,7 @@ connections:
   allowance_button: "Save default"
   allowance_saved: "Default allowance saved."
   table_person: "Person"
+  table_instance: "Instance"
   table_used: "Used today"
   table_limit: "Daily limit"
   person_limit: "Daily limit for {name}"
@@ -846,7 +855,7 @@ connections:
   limit_none: "No limit"
   limit_units: "{units} units"
   client_heading: "Google client"
-  client_description: "The OAuth client from Google Cloud that everyone here connects YouTube with. The secret is stored encrypted and never shown again."
+  client_description: "The OAuth client from Google Cloud that everyone, in every instance, connects YouTube with. The secret is stored encrypted and never shown again."
   client_set: "Set: {id}"
   client_missing: "Not set yet."
   redirect_label: "Authorized redirect URI to enter in Google Cloud:"

@@ -34,8 +34,11 @@ TOPIC = "youtube"
 Calls = Callable[ [ Store , int ] , YouTube ]
 
 
-def background( store: Store , user_id: int ) -> YouTube:
-    return YouTube( store , user_id , background=True )
+def background( control: Store ) -> Calls:
+    def api( store: Store , user_id: int ) -> YouTube:
+        return YouTube( control , store , user_id , background=True )
+
+    return api
 
 
 def sync_person( store: Store , catalog: Catalog , api: YouTube , user_id: int ) -> None:
@@ -87,7 +90,7 @@ def backfill( catalog: Catalog , api: YouTube , channels: list[ str ] ) -> int:
     """Each channel's whole back catalog, 50 videos to a unit."""
     pages = added = 0
     for channel , uploads , token in catalog.to_backfill( channels ):
-        while pages < BACKFILL_PAGES:
+        while pages < BACKFILL_PAGES and quota.today( api.control ).background < quota.BACKFILL_UNITS:
             query = { "part": "snippet,contentDetails" , "playlistId": uploads , "maxResults": 50 , **( { "pageToken": token } if token else {} ) }
             try:
                 page = api.call( "GET" , "playlistItems" , query )
@@ -105,7 +108,7 @@ def backfill( catalog: Catalog , api: YouTube , channels: list[ str ] ) -> int:
             catalog.set_backfill( channel , token , done=not token )
             if not token:
                 break
-        if pages >= BACKFILL_PAGES:
+        if pages >= BACKFILL_PAGES or quota.today( api.control ).background >= quota.BACKFILL_UNITS:
             break
     return added
 
@@ -135,10 +138,9 @@ def find_shorts( catalog: Catalog ) -> None:
     catalog.set_short( { video: short for video , short in answers.items() if short is not None } )
 
 
-def sync_instance( store: Store , calls: Calls = background ) -> tuple[ int , int , list[ str ] ]:
+def sync_instance( store: Store , calls: Calls ) -> tuple[ int , int , list[ str ] ]:
     """(people synced, new videos, what went wrong)."""
     youtube_accounts.sweep( store )
-    quota.purge( store )
     catalog = Catalog( store )
     now = utc_now()
     active = { user.id for user in users.list_users( store ) if not user.disabled }
@@ -181,17 +183,22 @@ def job( manager: instances.Manager , settings: config_live.Holder , notifier: N
     def run() -> tuple[ str , str ]:
         people = videos = 0
         errors: list[ str ] = []
+        connected: list[ str ] = []
+        calls = background( manager.control )
+        quota.purge( manager.control )
 
         def visit( instance: instances.Instance , store: Store ) -> None:
             nonlocal people , videos
-            synced , new , wrong = sync_instance( store )
+            synced , new , wrong = sync_instance( store , calls )
             people , videos = people + synced , videos + new
             errors.extend( f"{instance.iid}: {each}" for each in wrong )
+            connected.extend( quota.person_key( instance.iid , account.user_id ) for account in youtube_accounts.list_accounts( store ) )
             if synced or new:
                 notifier.tell( instance.iid , TOPIC )
 
         for iid , failure in manager.each( visit ).items():
             errors.append( f"{iid}: {failure or type( failure ).__name__}" )
+        quota.set_people( manager.control , connected )
         return f"synced {people} people, {videos} new videos" , "; ".join( errors )
 
     return run
