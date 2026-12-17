@@ -1,0 +1,181 @@
+"""Reading the library: videos, subscriptions and playlists. Everyone sees only
+what their own channel is subscribed to or holds in its playlists."""
+from __future__ import annotations
+
+from typing import Annotated , Any , ClassVar , Literal
+
+from msgspec import Meta
+from starlette.requests import Request
+
+from app.apidocs import PATH , QUERY , Reply , route
+from app.apidocs import Request as RequestType
+from app.core.security import actor_from
+from app.library import owned
+from app.library.catalog import Catalog , Filter
+from app.models import to_iso
+from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
+
+TAG = "Library"
+
+
+class Video( Reply ):
+    """A video, as YouTube describes it."""
+
+    api_name: ClassVar[ str ] = "Video"
+    id: str
+    title: str
+    channel_id: str
+    channel_title: str
+    published_at: str
+    duration: Annotated[ int | None , Meta( description="Seconds, or null until the details are in." ) ]
+    kind: Literal[ "video" , "short" , "live" , "upcoming" ]
+    language: str
+    views: int | None
+    likes: int | None
+    thumbnail: str
+    gone: Annotated[ bool , Meta( description="It went private or was deleted." ) ]
+
+
+def video_row( row: dict[ str , Any ] ) -> Video:
+    return Video(
+        id=row[ "id" ] , title=row[ "title" ] , channel_id=row[ "channel_id" ] , channel_title=row[ "channel_title" ] or "" , published_at=row[ "published_at" ] ,
+        duration=row[ "duration" ] , kind=row[ "kind" ] , language=row[ "language" ] , views=row[ "views" ] , likes=row[ "likes" ] ,
+        thumbnail=f"https://i.ytimg.com/vi/{row['id']}/mqdefault.jpg" , gone=row[ "gone_at" ] is not None ,
+    )
+
+
+class ListVideos( RequestType ):
+    q: Annotated[ str , QUERY , Meta( max_length=200 , description="Words in the title or description." ) ] = ""
+    channel_id: Annotated[ str , QUERY , Meta( description="Only this channel." ) ] = ""
+    kind: Annotated[ Literal[ "" , "video" , "short" , "live" , "upcoming" ] , QUERY , Meta( description="Only this kind. Empty is everything but Shorts." ) ] = ""
+    min_seconds: Annotated[ int , QUERY , Meta( ge=0 , description="At least this long. 0 is any length." ) ] = 0
+    max_seconds: Annotated[ int , QUERY , Meta( ge=0 , description="At most this long. 0 is any length." ) ] = 0
+    since: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Published on or after this date, as 2026-12-31." , extra={ "error": "since must be a date like 2026-12-31" } ) ] = ""
+    sort: Annotated[ Literal[ "published_at" , "duration" , "title" , "views" ] , QUERY ] = "published_at"
+    dir: Annotated[ Literal[ "asc" , "desc" ] , QUERY , Meta( description="Default desc." , extra={ "error": "dir must be asc or desc" } ) ] = "desc"
+    limit: Limit = 50
+    offset: Offset = 0
+
+
+class VideosReply( Paged ):
+    videos: list[ Video ]
+
+
+@route(
+    "GET /api/library/videos" , summary="List videos" ,
+    tag=TAG , description="Videos from every channel you subscribe to, newest first, a page at a time. Search covers titles and descriptions." ,
+    mcp="list_videos" , read_only=True ,
+)
+def list_videos( request: Request , body: ListVideos ) -> VideosReply:
+    store = get_store( request )
+    rows , total = Catalog( store ).search( Filter(
+        text=body.q , channels=list( owned.subscriptions( store , actor_from( request ).user.id ) ) , channel=body.channel_id ,
+        kinds=( body.kind , ) if body.kind else ( "video" , "live" , "upcoming" ) ,
+        shortest=body.min_seconds or None , longest=body.max_seconds or None , since=body.since ,
+        sort=body.sort , descending=body.dir == "desc" , limit=body.limit , offset=body.offset ,
+    ) )
+    end = body.offset + len( rows )
+    return VideosReply( videos=[ video_row( row ) for row in rows ] , next=end if end < total else None , total=total )
+
+
+class Subscription( Reply ):
+    """A channel you subscribe to."""
+
+    api_name: ClassVar[ str ] = "Subscription"
+    channel_id: str
+    title: str
+    handle: str
+    thumbnail: str
+    since: str
+    subscribers: int | None
+    video_count: int | None
+    known: Annotated[ int , Meta( description="How many of its videos are in the library so far." ) ]
+    newest: Annotated[ str , Meta( description="When its newest video came out." ) ]
+
+
+class ListSubscriptions( Page ):
+    q: Annotated[ str , QUERY , Meta( description="Keep channels whose name contains this, in any case." ) ] = ""
+    sort: Annotated[ Literal[ "title" , "since" , "known" , "newest" ] , QUERY , Meta( description="Field to sort the whole list by. Rows without it go last." ) ] = "title"
+    dir: Dir = ""  # type: ignore[assignment]
+
+
+class SubscriptionsReply( Paged ):
+    subscriptions: list[ Subscription ]
+
+
+@route(
+    "GET /api/subscriptions" , summary="List subscriptions" ,
+    tag=TAG , description="Every channel you subscribe to, a page at a time, with its newest upload and how many of its videos are in the library." ,
+    mcp="list_subscriptions" , read_only=True ,
+)
+def list_subscriptions( request: Request , body: ListSubscriptions ) -> SubscriptionsReply:
+    store = get_store( request )
+    subscribed = owned.subscriptions( store , actor_from( request ).user.id )
+    rows = [
+        Subscription(
+            channel_id=channel , title=row[ "title" ] , handle=row[ "handle" ] , thumbnail=row[ "thumbnail" ] , since=subscribed[ channel ][ "since" ] ,
+            subscribers=row[ "subscribers" ] , video_count=row[ "video_count" ] , known=row[ "known" ] , newest=row[ "newest" ] or "" ,
+        ) for channel , row in Catalog( store ).channels( subscribed ).items()
+    ]
+    page = sorted_page( match_rows( rows , body.q , "title" ) , body.sort , body.dir , body )
+    return SubscriptionsReply( subscriptions=page.pop( "rows" ) , **page )
+
+
+class PlaylistRow( Reply ):
+    """One of your YouTube playlists."""
+
+    api_name: ClassVar[ str ] = "Playlist"
+    id: str
+    title: str
+    description: str
+    privacy: str
+    thumbnail: str
+    count: int
+    synced_at: DateTime | None
+
+
+class PlaylistsReply( Paged ):
+    playlists: list[ PlaylistRow ]
+
+
+def playlist_row( found: owned.Playlist ) -> PlaylistRow:
+    return PlaylistRow(
+        id=found.id , title=found.title , description=found.description , privacy=found.privacy , thumbnail=found.thumbnail ,
+        count=len( found.items ) , synced_at=to_iso( found.synced_at ) ,
+    )
+
+
+@route(
+    "GET /api/playlists" , summary="List playlists" ,
+    tag=TAG , description="Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here." ,
+    mcp="list_playlists" , read_only=True ,
+)
+def list_playlists( request: Request , body: Page ) -> PlaylistsReply:
+    page = cut_page( [ playlist_row( found ) for found in owned.playlists( get_store( request ) , actor_from( request ).user.id ) ] , body )
+    return PlaylistsReply( playlists=page.pop( "rows" ) , **page )
+
+
+class PlaylistVideos( Page , kw_only=True ):
+    playlist_id: Annotated[ str , PATH , Meta( description="The playlist's id, from GET /api/playlists (list_playlists over MCP)." ) ]
+
+
+class PlaylistReply( Paged ):
+    playlist: PlaylistRow
+    seconds: Annotated[ int , Meta( description="How long the whole playlist is, counting videos whose length is known." ) ]
+    videos: list[ Video ]
+
+
+@route(
+    "GET /api/playlists/{playlist_id}" , summary="Show a playlist" ,
+    tag=TAG , errors=( 404 , ) , description="A playlist and its videos in order, a page at a time." ,
+    mcp="get_playlist" , read_only=True ,
+)
+def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
+    store = get_store( request )
+    found = owned.playlist( store , actor_from( request ).user.id , body.playlist_id )
+    if found is None:
+        raise Refused( 404 , "no such playlist" )
+    known = Catalog( store ).videos( item[ "video" ] for item in found.items )
+    rows = [ video_row( known[ item[ "video" ] ] ) for item in found.items if item[ "video" ] in known ]
+    page = cut_page( rows , body )
+    return PlaylistReply( playlist=playlist_row( found ) , seconds=sum( row.duration or 0 for row in rows ) , videos=page.pop( "rows" ) , **page )

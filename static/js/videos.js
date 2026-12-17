@@ -1,0 +1,62 @@
+// How a video and a channel are drawn, shared by every screen that lists them.
+const Videos = {
+  // 3723 seconds is "1:02:03".
+  length( seconds ) {
+    if ( seconds === null || seconds === undefined ) return "";
+    const parts = [ Math.floor( seconds / 3600 ) , Math.floor( seconds / 60 ) % 60 , seconds % 60 ];
+    if ( parts[ 0 ] === 0 ) parts.shift();
+    return parts.map( ( part , index ) => index === 0 ? String( part ) : String( part ).padStart( 2 , "0" ) ).join( ":" );
+  },
+
+  // 5400 seconds is "1 h 30 min": a total, where the seconds do not matter.
+  total( seconds ) {
+    const minutes = Math.round( seconds / 60 );
+    if ( minutes < 60 ) return I18n.get( "videos.minutes" ).replace( "{minutes}" , String( minutes ) );
+    return I18n.get( "videos.hours" ).replace( "{hours}" , Math.floor( minutes / 60 ).toLocaleString() ).replace( "{minutes}" , String( minutes % 60 ) );
+  },
+
+  count( value ) {
+    return value === null || value === undefined ? "" : value.toLocaleString();
+  },
+
+  url( id ) {
+    return "https://www.youtube.com/watch?v=" + encodeURIComponent( id );
+  },
+
+  // Only YouTube's own picture hosts load (the content policy), so anything
+  // else is left out rather than shown broken.
+  picture( src , className ) {
+    if ( !/^https:\/\/(i\.ytimg\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com)\//.test( src || "" ) ) {
+      return Dom.el( "span" , { class: className , attrs: { "aria-hidden": "true" } } );
+    }
+    return Dom.el( "img" , { class: className , attrs: { src: src , alt: "" , loading: "lazy" , decoding: "async" , referrerpolicy: "no-referrer" } } );
+  },
+
+  // The picture, the title as a link to YouTube, and a line under it.
+  cell( video , line ) {
+    const title = Dom.el( "a" , {
+      class: "video-title",
+      text: video.title || video.id,
+      attrs: { href: this.url( video.id ) , target: "_blank" , rel: "noopener noreferrer" },
+    } );
+    const under = [ line ];
+    if ( video.gone ) under.push( I18n.get( "videos.gone" ) );
+    else if ( video.kind !== "video" ) under.push( I18n.get( "videos.kind_" + video.kind ) );
+    return Dom.el( "div" , { class: "video" , children: [
+      this.picture( video.thumbnail , "video-picture" ),
+      Dom.el( "div" , { class: "video-words" , children: [
+        title,
+        Dom.el( "div" , { class: "small text-body-secondary" , text: under.filter( Boolean ).join( " · " ) } ),
+      ] } ),
+    ] } );
+  },
+
+  row( video ) {
+    return Dom.el( "tr" , { attrs: { "data-key": video.id } , children: [
+      Dom.el( "td" , { children: [ this.cell( video , video.channel_title ) ] } ),
+      Dom.el( "td" , { class: "text-nowrap" , text: this.length( video.duration ) } ),
+      Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( video.published_at ) ] } ),
+      Dom.el( "td" , { class: "text-nowrap" , text: this.count( video.views ) } ),
+    ] } );
+  },
+};

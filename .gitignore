@@ -72,3 +72,33 @@ $RECYCLE.BIN/
 .#*
 \#*\#
 *.sublime-workspace
+
+# SQLite side files.
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Written by the Dockerfile inside the image only (see app/core/layout.py).
+app/core/layout_pinned.py
+app/build_info.py
+
+# Python: bytecode, virtual environments, packaging and tool caches.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
