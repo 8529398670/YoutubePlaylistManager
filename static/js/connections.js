@@ -5,12 +5,16 @@
 // out of the address before anything else, then posted with this page's own
 // session: see the server's app/youtube/oauth.py for why it works this way.
 const Connections = {
-  async init() {
+  async init( me ) {
     Dom.show( Dom.get( "connections-panel" ) , true );
     Dom.onPress( Dom.get( "youtube-connect" ) , () => this.connect() );
     Dom.onPress( Dom.get( "youtube-reconnect" ) , () => this.connect() );
     Dom.onPress( Dom.get( "youtube-sync" ) , () => this.sync() );
     Dom.onPress( Dom.get( "youtube-disconnect" ) , () => this.disconnect() );
+    Dom.show( Dom.get( "watch-setup" ) , me.api_keys_enabled !== false );
+    Dom.onPress( Dom.get( "watch-code-button" ) , () => this.makeCode() );
+    Dom.onPress( Dom.get( "watch-code-copy" ) , () => Dom.copy( Dom.get( "watch-code-value" ) ) );
+    Dom.onPress( Dom.get( "watch-clear" ) , () => this.clearWatched() );
     const back = this.takeReturn();
     Changes.watch( "youtube" , { screen: "connections" , refresh: () => this.refresh() } );
     // The screen fills itself when it is opened (Changes), not here.
@@ -68,12 +72,42 @@ const Connections = {
 
   async refresh() {
     try {
-      const [ status , allowance ] = await Promise.all( [ Api.youtube() , Api.allowance() ] );
+      const [ status , allowance , watched ] = await Promise.all( [ Api.youtube() , Api.allowance() , Api.watched() ] );
       this.paintChannel( status );
       this.paintAllowance( allowance );
+      this.paintWatched( watched );
     } catch ( error ) {
       App.showError( error.message );
     }
+  },
+
+  // The code is this server's address and an API key of its own, so it is
+  // listed, and can be revoked, with the others on Account.
+  async makeCode() {
+    try {
+      const key = await Api.createKey( I18n.get( "connections.watch_key_name" ) , "user" , 365 );
+      Dom.text( Dom.get( "watch-code-value" ) , window.location.origin + "/#" + key.credential );
+      Dom.show( Dom.get( "watch-code-box" ) , true );
+    } catch ( error ) {
+      App.showError( error.message );
+    }
+  },
+
+  async clearWatched() {
+    if ( !await Dom.confirm( I18n.get( "connections.watch_clear_confirm" ) ) ) return;
+    try {
+      await Api.clearWatched();
+      await this.refresh();
+    } catch ( error ) {
+      App.showError( error.message );
+    }
+  },
+
+  paintWatched( watched ) {
+    const words = watched.videos === 0 ? I18n.get( "connections.watch_none" ) : I18n.get( "connections.watch_facts" )
+      .replace( "{time}" , Videos.total( watched.seconds ) ).replace( "{count}" , Videos.count( watched.videos ) ).replace( "{when}" , Dom.ago( new Date( watched.last_at ) ) );
+    Dom.text( Dom.get( "watch-facts" ) , words );
+    Dom.show( Dom.get( "watch-clear" ) , watched.videos > 0 );
   },
 
   paintChannel( status ) {

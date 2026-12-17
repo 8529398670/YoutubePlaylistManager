@@ -1,0 +1,9 @@
+body { width: 18rem; margin: 0; padding: 1rem; font: 14px/1.45 system-ui, sans-serif; }
+h1 { margin: 0 0 0.75rem; font-size: 1rem; }
+p { margin: 0.25rem 0 0.75rem; overflow-wrap: anywhere; }
+p:empty { display: none; }
+label { font-weight: 600; }
+label.check { display: block; margin-bottom: 0.75rem; font-weight: 400; }
+input[type="password"] { box-sizing: border-box; width: 100%; margin-bottom: 0.75rem; padding: 0.4rem; font: inherit; }
+button { padding: 0.4rem 0.9rem; font: inherit; cursor: pointer; }
+#problem { margin: 0.75rem 0 0; color: light-dark(#b3261e, #ffb4ab); }

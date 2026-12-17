@@ -2356,6 +2356,17 @@
               "integer",
               "null"
             ]
+          },
+          "watched": {
+            "description": "Null until the browser extension has seen you play it.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Watched"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2370,7 +2381,8 @@
           "published_at",
           "thumbnail",
           "title",
-          "views"
+          "views",
+          "watched"
         ],
         "type": "object"
       },
@@ -2451,6 +2463,31 @@
           "show_banner",
           "user_id",
           "uses"
+        ],
+        "type": "object"
+      },
+      "Watched": {
+        "properties": {
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "percent": {
+            "description": "How much of the video has been played at least once, 0 to 100. Null for a live stream.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "seconds": {
+            "description": "Seconds of the video played, counting a part again each time it is played again.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_at",
+          "percent",
+          "seconds"
         ],
         "type": "object"
       },
@@ -10551,6 +10588,49 @@
         ]
       }
     },
+    "/api/extension.zip": {
+      "get": {
+        "description": "The extension that records watch progress, for Chrome, Edge and other Chromium browsers.",
+        "operationId": "get_api_extension_zip",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "The browser extension",
+        "tags": [
+          "Watch progress"
+        ],
+        "x-mcp-http": "A browser extension, for a person to install."
+      }
+    },
     "/api/files": {
       "get": {
         "description": "Your uploaded files, a page at a time: id, name, type, size, state (always ready: a file still uploading is not listed) and when. next is the offset of the following page, or null on the last one.",
@@ -17812,6 +17892,10 @@
                         "$ref": "#/components/schemas/Video"
                       },
                       "type": "array"
+                    },
+                    "watched_seconds": {
+                      "description": "How much of that you have watched at least once.",
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -17819,7 +17903,8 @@
                     "playlist",
                     "seconds",
                     "total",
-                    "videos"
+                    "videos",
+                    "watched_seconds"
                   ],
                   "type": "object"
                 }
@@ -18269,6 +18354,272 @@
         "summary": "Open a view link",
         "tags": [
           "Sign-in"
+        ]
+      }
+    },
+    "/api/watched": {
+      "get": {
+        "description": "How many videos you have watched some of and for how long, since the browser extension was connected. Each video's own progress is in list_videos and get_playlist.",
+        "operationId": "get_api_watched",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "last_at": {
+                      "description": "When the extension last reported.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "seconds": {
+                      "description": "Seconds of video played in all, repeats included.",
+                      "type": "integer"
+                    },
+                    "videos": {
+                      "description": "How many videos have any progress.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "last_at",
+                    "seconds",
+                    "videos"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Watch time in all",
+        "tags": [
+          "Watch progress"
+        ]
+      },
+      "post": {
+        "description": "What the browser extension sends while a video plays. Each report holds its whole playing so far, so sending one twice counts once.",
+        "operationId": "post_api_watched",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "reports": {
+                    "description": "At most 50.",
+                    "items": {
+                      "properties": {
+                        "duration": {
+                          "description": "The video's length. 0 for a live stream.",
+                          "maximum": 10000000,
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "parts": {
+                          "description": "The parts played, as [start, end] in seconds.",
+                          "items": {
+                            "items": {},
+                            "maxItems": 2,
+                            "minItems": 2,
+                            "prefixItems": [
+                              {
+                                "maximum": 10000000,
+                                "minimum": 0,
+                                "type": "number"
+                              },
+                              {
+                                "maximum": 10000000,
+                                "minimum": 0,
+                                "type": "number"
+                              }
+                            ],
+                            "type": "array"
+                          },
+                          "maxItems": 200,
+                          "type": "array"
+                        },
+                        "run": {
+                          "description": "A random name for this playing. Sending the same one again replaces what it said before.",
+                          "pattern": "^[A-Za-z0-9-]{8,64}$",
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "description": "Seconds of the video played in this playing, repeats included.",
+                          "maximum": 10000000,
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "duration",
+                        "parts",
+                        "run",
+                        "seconds",
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "reports"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Report what was watched",
+        "tags": [
+          "Watch progress"
+        ],
+        "x-mcp-http": "Sent by the browser extension while a video plays."
+      }
+    },
+    "/api/watched/clear": {
+      "post": {
+        "description": "Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.",
+        "operationId": "post_api_watched_clear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete all watch progress",
+        "tags": [
+          "Watch progress"
         ]
       }
     },
@@ -18901,6 +19252,9 @@
     },
     {
       "name": "Instances"
+    },
+    {
+      "name": "Watch progress"
     }
   ]
 }

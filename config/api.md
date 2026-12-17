@@ -20,6 +20,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
 - [Instances](#instances)
+- [Watch progress](#watch-progress)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -416,6 +417,7 @@ A playlist and its videos in order, a page at a time.
 | `seconds` | integer | yes |  | How long the whole playlist is, counting videos whose length is known. |
 | `total` | integer | yes |  |  |
 | `videos` | array of [`Video`](#video) | yes |  |  |
+| `watched_seconds` | integer | yes |  | How much of that you have watched at least once. |
 
 ### GET /api/subscriptions
 
@@ -5170,6 +5172,105 @@ The disk, and each instance's share
 | `instances[].bytes` | integer | yes |  | Everything in the instance's folder: database, files and log. |
 | `instances[].iid` | string | yes |  |  |
 
+## Watch progress
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
+| GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
+| POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
+| POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete all watch progress | browser session or API key, anyone signed in |
+
+### GET /api/extension.zip
+
+The browser extension
+
+The extension that records watch progress, for Chrome, Edge and other Chromium browsers.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A browser extension, for a person to install. |
+| Errors | 401, 404, 429, 503 |
+
+**Reply 200**: Success
+
+Text, as `application/zip`.
+
+### GET /api/watched
+
+Watch time in all
+
+How many videos you have watched some of and for how long, since the browser extension was connected. Each video's own progress is in list_videos and get_playlist.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`watch_time`](mcp.md#watch_time) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `last_at` | string (date-time) or null | yes |  | When the extension last reported. |
+| `seconds` | integer | yes |  | Seconds of video played in all, repeats included. |
+| `videos` | integer | yes |  | How many videos have any progress. |
+
+### POST /api/watched
+
+Report what was watched
+
+What the browser extension sends while a video plays. Each report holds its whole playing so far, so sending one twice counts once.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the browser extension while a video plays. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `reports` | array of object | yes |  | At most 50. |
+| `reports[].duration` | number | yes | 0 to 10000000 | The video's length. 0 for a live stream. |
+| `reports[].parts` | array of array of any | yes |  | The parts played, as [start, end] in seconds. |
+| `reports[].run` | string | yes |  | A random name for this playing. Sending the same one again replaces what it said before. |
+| `reports[].seconds` | number | yes | 0 to 10000000 | Seconds of the video played in this playing, repeats included. |
+| `reports[].video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/watched/clear
+
+Delete all watch progress
+
+Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`clear_watch_time`](mcp.md#clear_watch_time) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ## Schemas
 
 The shapes the routes above refer to by name.
@@ -5748,6 +5849,7 @@ One of these:
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 | `views` | integer or null | yes |  |  |
+| `watched` | [`Watched`](#watched) or null | yes |  | Null until the browser extension has seen you play it. |
 
 ### ViewLink
 
@@ -5766,6 +5868,14 @@ One of these:
 | `show_banner` | boolean | yes |  | Whether the visitor sees a banner saying this is a read-only view. |
 | `user_id` | integer | yes |  |  |
 | `uses` | integer | yes |  | Visits so far. |
+
+### Watched
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `last_at` | string (date-time) | yes |  |  |
+| `percent` | integer or null | yes |  | How much of the video has been played at least once, 0 to 100. Null for a live stream. |
+| `seconds` | integer | yes |  | Seconds of the video played, counting a part again each time it is played again. |
 
 ### Webhook
 

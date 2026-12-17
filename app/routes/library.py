@@ -10,12 +10,21 @@ from starlette.requests import Request
 from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from
-from app.library import owned
+from app.library import owned , watched
 from app.library.catalog import Catalog , Filter
 from app.models import to_iso
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
 
 TAG = "Library"
+
+
+class Watched( Reply ):
+    """How much of a video you have watched, from the browser extension."""
+
+    api_name: ClassVar[ str ] = "Watched"
+    seconds: Annotated[ int , Meta( description="Seconds of the video played, counting a part again each time it is played again." ) ]
+    percent: Annotated[ int | None , Meta( description="How much of the video has been played at least once, 0 to 100. Null for a live stream." ) ]
+    last_at: DateTime
 
 
 class Video( Reply ):
@@ -34,13 +43,15 @@ class Video( Reply ):
     likes: int | None
     thumbnail: str
     gone: Annotated[ bool , Meta( description="It went private or was deleted." ) ]
+    watched: Annotated[ Watched | None , Meta( description="Null until the browser extension has seen you play it." ) ]
 
 
-def video_row( row: dict[ str , Any ] ) -> Video:
+def video_row( row: dict[ str , Any ] , progress: watched.Progress | None ) -> Video:
     return Video(
         id=row[ "id" ] , title=row[ "title" ] , channel_id=row[ "channel_id" ] , channel_title=row[ "channel_title" ] or "" , published_at=row[ "published_at" ] ,
         duration=row[ "duration" ] , kind=row[ "kind" ] , language=row[ "language" ] , views=row[ "views" ] , likes=row[ "likes" ] ,
         thumbnail=f"https://i.ytimg.com/vi/{row['id']}/mqdefault.jpg" , gone=row[ "gone_at" ] is not None ,
+        watched=None if progress is None else Watched( seconds=round( progress.seconds ) , percent=progress.percent , last_at=to_iso( progress.last_at ) ) ,
     )
 
 
@@ -67,15 +78,16 @@ class VideosReply( Paged ):
     mcp="list_videos" , read_only=True ,
 )
 def list_videos( request: Request , body: ListVideos ) -> VideosReply:
-    store = get_store( request )
+    store , user_id = get_store( request ) , actor_from( request ).user.id
     rows , total = Catalog( store ).search( Filter(
-        text=body.q , channels=list( owned.subscriptions( store , actor_from( request ).user.id ) ) , channel=body.channel_id ,
+        text=body.q , channels=list( owned.subscriptions( store , user_id ) ) , channel=body.channel_id ,
         kinds=( body.kind , ) if body.kind else ( "video" , "live" , "upcoming" ) ,
         shortest=body.min_seconds or None , longest=body.max_seconds or None , since=body.since ,
         sort=body.sort , descending=body.dir == "desc" , limit=body.limit , offset=body.offset ,
     ) )
     end = body.offset + len( rows )
-    return VideosReply( videos=[ video_row( row ) for row in rows ] , next=end if end < total else None , total=total )
+    seen = watched.of_videos( store , user_id , [ row[ "id" ] for row in rows ] )
+    return VideosReply( videos=[ video_row( row , seen.get( row[ "id" ] ) ) for row in rows ] , next=end if end < total else None , total=total )
 
 
 class Subscription( Reply ):
@@ -165,6 +177,7 @@ class PlaylistVideos( Page , kw_only=True ):
 class PlaylistReply( Paged ):
     playlist: PlaylistRow
     seconds: Annotated[ int , Meta( description="How long the whole playlist is, counting videos whose length is known." ) ]
+    watched_seconds: Annotated[ int , Meta( description="How much of that you have watched at least once." ) ]
     videos: list[ Video ]
 
 
@@ -174,12 +187,14 @@ class PlaylistReply( Paged ):
     mcp="get_playlist" , read_only=True ,
 )
 def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
-    store = get_store( request )
-    match = owned.playlist_called( store , actor_from( request ).user.id , body.playlist_id )
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    match = owned.playlist_called( store , user_id , body.playlist_id )
     if match is None:
         raise Refused( 404 , "no such playlist" )
     found , slug = match
     known = Catalog( store ).videos( item[ "video" ] for item in found.items )
-    rows = [ video_row( known[ item[ "video" ] ] ) for item in found.items if item[ "video" ] in known ]
+    seen = watched.of_videos( store , user_id , known )
+    rows = [ video_row( known[ item[ "video" ] ] , seen.get( item[ "video" ] ) ) for item in found.items if item[ "video" ] in known ]
     page = cut_page( rows , body )
-    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , videos=page.pop( "rows" ) , **page )
+    covered = sum( seen[ row.id ].covered for row in rows if row.id in seen )
+    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( covered ) , videos=page.pop( "rows" ) , **page )

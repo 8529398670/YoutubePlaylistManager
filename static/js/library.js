@@ -107,7 +107,11 @@ const Library = {
     if ( !page || Nav.current() !== "playlist" ) return;
     this.playlist.id = page.playlist.id;
     Dom.text( Dom.get( "playlist-title" ) , page.playlist.title );
-    Dom.text( Dom.get( "playlist-facts" ) , I18n.get( "playlists.facts" ).replace( "{count}" , page.total.toLocaleString() ).replace( "{length}" , Videos.total( page.seconds ) ) );
+    const facts = [ I18n.get( "playlists.facts" ).replace( "{count}" , page.total.toLocaleString() ).replace( "{length}" , Videos.total( page.seconds ) ) ];
+    if ( page.watched_seconds > 0 && page.seconds > 0 ) {
+      facts.push( I18n.get( "playlists.facts_watched" ).replace( "{time}" , Videos.total( page.watched_seconds ) ).replace( "{percent}" , String( Math.min( 100 , Math.round( 100 * page.watched_seconds / page.seconds ) ) ) ) );
+    }
+    Dom.text( Dom.get( "playlist-facts" ) , facts.join( " " ) );
     Nav.announce( "playlist" );
   },
 };

@@ -16,6 +16,10 @@
       "route": "GET /api/api.md"
     },
     {
+      "reason": "A browser extension, for a person to install.",
+      "route": "GET /api/extension.zip"
+    },
+    {
       "reason": "The MCP reference itself; tools/list gives the same list.",
       "route": "GET /api/mcp.json"
     },
@@ -86,6 +90,10 @@
     {
       "reason": "ProjectPortal's own call: a way in as the owner is never an agent's tool.",
       "route": "POST /api/portal/owner-login-link"
+    },
+    {
+      "reason": "Sent by the browser extension while a video plays.",
+      "route": "POST /api/watched"
     },
     {
       "reason": "The MCP endpoint itself.",
@@ -2262,6 +2270,24 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete all watch progress"
+      },
+      "description": "Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "clear_watch_time",
+      "route": "POST /api/watched/clear",
+      "title": "Delete all watch progress"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -3405,6 +3431,24 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Watch time in all"
+      },
+      "description": "How many videos you have watched some of and for how long, since the browser extension was connected. Each video's own progress is in list_videos and get_playlist.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "watch_time",
+      "route": "GET /api/watched",
+      "title": "Watch time in all"
     },
     {
       "adminOnly": false,

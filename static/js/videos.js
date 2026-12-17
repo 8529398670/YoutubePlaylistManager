@@ -51,10 +51,24 @@ const Videos = {
     ] } );
   },
 
+  // How long it was watched and how much of it was seen, or nothing.
+  watched( video ) {
+    const seen = video.watched;
+    if ( !seen ) return [];
+    const time = this.length( seen.seconds );
+    if ( seen.percent === null ) return [ Dom.el( "div" , { text: time } ) ];
+    const words = I18n.get( "videos.watched" ).replace( "{time}" , time ).replace( "{percent}" , String( seen.percent ) );
+    return [
+      Dom.el( "div" , { text: words } ),
+      Dom.el( "progress" , { class: "watched-bar" , attrs: { max: "100" , value: String( seen.percent ) , "aria-hidden": "true" } } ),
+    ];
+  },
+
   row( video ) {
     return Dom.el( "tr" , { attrs: { "data-key": video.id } , children: [
       Dom.el( "td" , { children: [ this.cell( video , video.channel_title ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , text: this.length( video.duration ) } ),
+      Dom.el( "td" , { class: "text-nowrap" , children: this.watched( video ) } ),
       Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( video.published_at ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , text: this.count( video.views ) } ),
     ] } );

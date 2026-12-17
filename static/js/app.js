@@ -325,7 +325,7 @@ const App = {
     const inControl = me.scope === "c";
     if ( !inControl ) {
       Library.init();
-      loading.push( Connections.init() );
+      loading.push( Connections.init( me ) );
       Mcp.init( me );
       loading.push( Files.init( me ) );
     }

@@ -38,6 +38,8 @@ WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY app ./app
 COPY static ./static
+# What GET /api/extension.zip packs.
+COPY extension ./extension
 # The language file and the defaults the app reads; never config.yaml or
 # secret.key, which .dockerignore keeps out of the build context entirely.
 COPY config/language.yaml config/defaults.yaml config/example_header.yaml ./config/

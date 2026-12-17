@@ -297,6 +297,7 @@
                     <tr>
                       <th scope="col" data-sort="title"><button type="button" class="th-sort" data-i18n="videos.table_title"></button></th>
                       <th scope="col" data-sort="duration"><button type="button" class="th-sort" data-i18n="videos.table_duration"></button></th>
+                      <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-sort="published_at"><button type="button" class="th-sort" data-i18n="videos.table_published_at"></button></th>
                       <th scope="col" data-sort="views"><button type="button" class="th-sort" data-i18n="videos.table_views"></button></th>
                     </tr>
@@ -369,6 +370,7 @@
                     <tr>
                       <th scope="col" data-i18n="videos.table_title"></th>
                       <th scope="col" data-i18n="videos.table_duration"></th>
+                      <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-i18n="videos.table_published_at"></th>
                       <th scope="col" data-i18n="videos.table_views"></th>
                     </tr>
@@ -417,6 +419,34 @@
               <p id="allowance-mine"></p>
               <progress id="allowance-bar" class="w-100" max="1" value="0" aria-labelledby="allowance-google"></progress>
               <p id="allowance-google" class="small text-body-secondary mb-0"></p>
+            </div>
+          </section>
+
+          <!-- The browser extension that reports what is watched: extension/. -->
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="connections.watch_heading"></h3>
+              <p data-i18n="connections.watch_description"></p>
+              <p id="watch-facts" role="status"></p>
+              <div id="watch-setup" data-write hidden>
+                <ol class="ps-3">
+                  <li class="mb-2"><a href="/api/extension.zip" download data-i18n="connections.watch_download"></a> <span data-i18n="connections.watch_unzip"></span></li>
+                  <li class="mb-2" data-i18n="connections.watch_load"></li>
+                  <li data-i18n="connections.watch_code"></li>
+                </ol>
+                <div class="d-flex flex-wrap gap-2">
+                  <button id="watch-code-button" type="button" class="btn btn-primary" data-i18n="connections.watch_code_button"></button>
+                  <button id="watch-clear" type="button" class="btn btn-outline-danger" data-i18n="connections.watch_clear_button" hidden></button>
+                </div>
+                <div id="watch-code-box" class="alert alert-info alert-dismissible mt-3 mb-0" hidden>
+                  <button type="button" class="btn-close" data-box-close="watch-code-button" data-i18n-attr="aria-label:nav.close"></button>
+                  <p class="mb-2" data-i18n="connections.watch_code_notice"></p>
+                  <div class="link-box">
+                    <code id="watch-code-value"></code>
+                    <button id="watch-code-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="api_keys.copy_button"></button>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         </section>

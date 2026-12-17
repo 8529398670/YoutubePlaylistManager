@@ -75,6 +75,7 @@ from app.routes import (
     two_factor ,
     user_data ,
     view_links ,
+    watched ,
     webhooks ,
     youtube ,
 )
@@ -197,6 +198,7 @@ MODULES = [
     two_factor ,
     user_data ,
     view_links ,
+    watched ,
     webhooks ,
     youtube ,
 ]

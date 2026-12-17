@@ -321,6 +321,10 @@ const Api = {
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
   playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
 
+  // What the browser extension has sent: how much of each video was watched.
+  watched()                    { return this.request( "/api/watched" ); },
+  clearWatched()               { return this.post( "/api/watched/clear" ); },
+
   files( offset , params )     { return this.request( "/api/files" + this.query( { offset: offset , ...params } ) ); },
   allFiles( offset , params )  { return this.request( "/api/admin/files" + this.query( { offset: offset , ...params } ) ); },
   storage()                    { return this.request( "/api/account/storage" ); },

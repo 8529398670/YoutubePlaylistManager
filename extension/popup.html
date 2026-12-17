@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="color-scheme" content="light dark" />
+  <title>YouTube Watch Tracker</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <h1>YouTube Watch Tracker</h1>
+  <form id="connect" hidden>
+    <label for="code">Connection code</label>
+    <p>In YouTube Playlist Manager, open Connections and press Make a connection code.</p>
+    <input id="code" type="password" autocomplete="off" spellcheck="false" required />
+    <button type="submit">Connect</button>
+  </form>
+  <div id="connected" hidden>
+    <p id="where"></p>
+    <p id="sent"></p>
+    <label class="check"><input id="paused" type="checkbox" /> Pause tracking</label>
+    <button id="disconnect" type="button">Disconnect</button>
+  </div>
+  <p id="problem" role="alert"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -891,6 +891,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .video { display: flex; align-items: center; gap: var(--app-space-3); min-width: 0; }
 .video-words { min-width: 0; overflow-wrap: anywhere; }
 .video-picture { flex: none; width: 7.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--app-radius-sm); background: var(--app-border); }
+.watched-bar { display: block; width: 6rem; height: 0.4rem; }
 .channel-picture { flex: none; display: inline-block; width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: var(--app-radius-pill); background: var(--app-border); }
 
 /* A viewer reads and changes nothing (role viewer): app.js marks <html>

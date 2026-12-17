@@ -174,12 +174,15 @@ def disconnect( store: Store , user_id: int ) -> None:
 
 
 def sweep( store: Store ) -> int:
-    """Drop expired sign-ins under way, and the YouTube data of accounts that
-    no longer exist."""
+    """Drop expired sign-ins under way, and the YouTube data and watch progress
+    of accounts that no longer exist."""
+    from app.library import watched  # here: it imports this module's neighbours
+
     now = utc_now()
     removed = store.delete_where( BUCKET_YT_STATES , lambda _ , record: from_iso( record[ "expires_at" ] ) <= now )
     for account in list_accounts( store ):
         if store.get( BUCKET_USERS , account.user_id ) is None:
             disconnect( store , account.user_id )
             removed += 1
+    removed += watched.sweep( store )
     return removed

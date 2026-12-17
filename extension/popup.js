@@ -1,0 +1,53 @@
+const PROBLEMS = {
+  code: "That is not a connection code. Copy the whole code from the Connections screen.",
+  permission: "The extension needs your permission to reach the app. Press Connect again and allow it.",
+  unreachable: "The app could not be reached. What you watch is kept here and sent later.",
+  refused: "The app did not accept this connection. Make a new connection code and connect again.",
+};
+const get = ( id ) => document.getElementById( id );
+const tell = ( message ) => chrome.runtime.sendMessage( message );
+
+async function paint() {
+  const now = await tell( { type: "state" } );
+  get( "connect" ).hidden = now.origin !== "" && now.problem !== "refused";
+  get( "connected" ).hidden = now.origin === "";
+  get( "where" ).textContent = "Connected to " + now.origin;
+  const sent = now.sentAt ? "Last sent " + new Date( now.sentAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "Nothing sent yet. Reload any YouTube tabs that are already open.";
+  get( "sent" ).textContent = sent + ( now.waiting ? " Waiting to be sent: " + now.waiting + "." : "" );
+  get( "paused" ).checked = now.paused;
+  get( "problem" ).textContent = PROBLEMS[ now.problem ] || "";
+}
+
+get( "connect" ).addEventListener( "submit" , async ( event ) => {
+  event.preventDefault();
+  const code = get( "code" ).value.trim();
+  let pattern = "";
+  try {
+    const url = new URL( code );
+    // A match pattern has no port; it covers them all.
+    if ( /^https?:$/.test( url.protocol ) && url.hostname ) pattern = url.protocol + "//" + url.hostname + "/*";
+  } catch ( error ) {
+    pattern = "";
+  }
+  if ( !pattern ) {
+    get( "problem" ).textContent = PROBLEMS.code;
+    return;
+  }
+  // Asked for straight from the press, as the browser requires.
+  const allowed = await chrome.permissions.request( { origins: [ pattern ] } );
+  const problem = allowed ? await tell( { type: "connect" , code: code } ) : "permission";
+  if ( problem ) {
+    get( "problem" ).textContent = problem === "unreachable" ? "The app could not be reached at that address." : PROBLEMS[ problem ];
+    return;
+  }
+  get( "code" ).value = "";
+  await paint();
+} );
+
+get( "paused" ).addEventListener( "change" , ( event ) => tell( { type: "pause" , on: event.target.checked } ) );
+get( "disconnect" ).addEventListener( "click" , async () => {
+  await tell( { type: "disconnect" } );
+  await paint();
+} );
+
+paint();
