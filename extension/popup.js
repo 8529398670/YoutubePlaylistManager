@@ -6,8 +6,9 @@ const PROBLEMS = {
 };
 const HISTORY_PROBLEMS = {
   "signed-out": "The history was not read: this browser is not signed in to YouTube.",
-  empty: "The history was not read: no videos with progress were found. YouTube may have changed the page.",
-  failed: "The history was not read: YouTube could not be reached. It is tried again tomorrow.",
+  empty: "The history was not read: no videos were found. YouTube may have changed the page.",
+  dates: "The history's dates could not be read. Set YouTube's language to English (US)." ,
+  failed: "The history was not read: YouTube could not be reached. It is tried again soon.",
 };
 const get = ( id ) => document.getElementById( id );
 const tell = ( message ) => chrome.runtime.sendMessage( message );

@@ -321,7 +321,9 @@ const Api = {
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
   playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
 
-  // What the browser extension has sent: how much of each video was watched.
+  // What the browser extension has sent: the history, and how much of each
+  // video was watched.
+  history( offset , params )   { return this.request( "/api/history" + this.query( { offset: offset , ...params } ) ); },
   watched()                    { return this.request( "/api/watched" ); },
   clearWatched()               { return this.post( "/api/watched/clear" ); },
 

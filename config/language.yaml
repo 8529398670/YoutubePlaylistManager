@@ -41,6 +41,7 @@ nav:
   library: "Library"
   subscriptions: "Subscriptions"
   playlists: "Playlists"
+  history: "History"
   connections: "Connections"
   account: "Account"
   appearance: "Appearance"
@@ -796,7 +797,7 @@ subscriptions:
 
 playlists:
   heading: "Playlists"
-  description: "Your YouTube playlists as of the last sync. YouTube does not share Watch Later or History with apps."
+  description: "Your YouTube playlists as of the last sync. YouTube does not share Watch Later with apps. What you watched is on the History screen."
   list_heading: "Your playlists"
   table_title: "Playlist"
   table_count: "Videos"
@@ -812,6 +813,19 @@ playlists:
   all_link: "All playlists"
   empty: "No playlists yet. Connect YouTube on the Connections screen."
   videos_empty: "This playlist is empty."
+
+# What the browser extension copied from the YouTube history page.
+history:
+  heading: "History"
+  description: "What you watched on YouTube, on any device, copied from your YouTube history by the browser extension. What you played in that browser also has the time of each playing."
+  search_label: "Search titles and channels"
+  kind_all: "Everything"
+  until_label: "On or before"
+  table_at: "Time"
+  today: "Today"
+  yesterday: "Yesterday"
+  count: "Entries: {count}"
+  empty: "Nothing here yet. Set up the browser extension on the Connections screen. It needs version 1.2.0 or newer, so download it again if yours is older."
 
 connections:
   heading: "Connections"
@@ -838,8 +852,8 @@ connections:
   allowance_mine: "You have used {used} of your {limit} units today."
   allowance_mine_open: "You have used {used} units today. You have no limit of your own."
   allowance_google: "The whole app: {used} of {limit}. Starts again at {when}."
-  watch_heading: "Watch time"
-  watch_description: "YouTube does not tell apps what you have watched, so a small browser extension works it out while you watch on youtube.com. It works in Chrome, Edge and other Chromium browsers, and counts every YouTube video you play in that browser from then on. Once a day it also reads your YouTube history page, which covers other devices. Those numbers show where you stopped, so they are marked as estimates: ~80%."
+  watch_heading: "Watch history and time"
+  watch_description: "YouTube does not tell apps what you have watched, so a small browser extension works it out while you watch on youtube.com. It works in Chrome, Edge and other Chromium browsers, and counts every YouTube video you play in that browser from then on. Every half hour it also copies your YouTube history page, which covers other devices, to the History screen. How far you got in those videos shows where you stopped, so it is marked as an estimate: ~80%. Import history, in the extension, copies everything older."
   watch_none: "Nothing recorded yet."
   watch_facts: "Watched: {time}. Videos: {count}. From your YouTube history only: {estimated}. Last heard from the extension {when}."
   watch_download: "Download the extension"
@@ -849,8 +863,8 @@ connections:
   watch_code_button: "Make a connection code"
   watch_code_notice: "Copy this now: it is not shown again. It works for a year, like a password, so paste it only into the extension. To stop it, revoke its key on the Account screen."
   watch_key_name: "Watch tracker"
-  watch_clear_button: "Delete all watch progress"
-  watch_clear_confirm: "Delete the watch progress of every video? It cannot be undone. Nothing on YouTube changes."
+  watch_clear_button: "Delete watch history and progress"
+  watch_clear_confirm: "Delete your whole history in this app and the watch progress of every video? It cannot be undone. Nothing on YouTube changes, so a connected extension brings back what is still on your YouTube history page. To stop that, disconnect or pause it first."
 
 # The owner's control session only (static/js/youtube_setup.js): what every
 # instance shares. {placeholders} are filled in by the page.
@@ -899,11 +913,11 @@ privacy:
   reads_heading: "What it reads from YouTube"
   reads: "Your channel's name and picture, your subscriptions, your playlists and what is in them, and public details of the videos and channels, such as titles, lengths and dates. Google's permission also allows changes to your playlists and subscriptions. The app never sees your Google password."
   keeps_heading: "What it keeps"
-  keeps: "Your Google sign-in, subscriptions and playlists are stored encrypted on the app's own server, under your account. Other people using the app cannot see them. The person who runs the server has control of it and its encryption key. Public details of videos and channels are stored for everyone using the app and are refreshed or deleted within 30 days. If you connect the browser extension, which videos you play in that browser, which parts of them, and how far you got in the videos on your YouTube history page are also stored encrypted under your account. The server also keeps an activity log and backups."
+  keeps: "Your Google sign-in, subscriptions and playlists are stored encrypted on the app's own server, under your account. Other people using the app cannot see them. The person who runs the server has control of it and its encryption key. Public details of videos and channels are stored for everyone using the app and are refreshed or deleted within 30 days. If you connect the browser extension, which videos you play in that browser and when, which parts of them, and a copy of your YouTube history page with how far you got in each video are also stored encrypted under your account. The server also keeps an activity log and backups."
   shares_heading: "Who it shares with"
   shares: "No one. Your YouTube data is not sold, not used for advertising, and not sent to anyone but Google itself."
   delete_heading: "How to delete it"
-  delete: "Press Disconnect on the Connections screen. The app deletes your sign-in, subscriptions and playlists, and asks Google to cancel its access. Watch progress from the browser extension has its own button there. Backups made earlier can still hold a copy until they are deleted. You can also remove the app's access at Google at any time:"
+  delete: "Press Disconnect on the Connections screen. The app deletes your sign-in, subscriptions and playlists, and asks Google to cancel its access. The watch history and progress from the browser extension have their own button there. Backups made earlier can still hold a copy until they are deleted. You can also remove the app's access at Google at any time:"
   google_connections_link: "Google: apps connected to your account"
   google_heading: "Google's terms"
   google: "The app uses YouTube API Services. By connecting YouTube you also agree to YouTube's terms. The app's use of information from Google APIs follows the Google API Services User Data Policy, including its Limited Use requirements."

@@ -42,6 +42,16 @@
     return idIn( location.href ) || ( title ? idIn( title.href ) : "" );
   }
 
+  function titleOf( player ) {
+    const title = player.querySelector( "a.ytp-title-link" );
+    return title ? title.textContent.trim().slice( 0 , 200 ) : "";
+  }
+
+  function today() {
+    const now = new Date();
+    return [ now.getFullYear() , String( now.getMonth() + 1 ).padStart( 2 , "0" ) , String( now.getDate() ).padStart( 2 , "0" ) ].join( "-" );
+  }
+
   function lengthOf( player , video ) {
     const live = player.querySelector( ".ytp-time-display.ytp-live" );
     return live || !Number.isFinite( video.duration ) ? 0 : video.duration;
@@ -78,9 +88,9 @@
     if ( !run || run.seconds < LEAST_SECONDS || run.seconds === run.reported ) return;
     run.reported = run.seconds;
     run.reportedAt = Date.now();
-    const { id , video_id , duration , seconds , parts } = run;
+    const { id , video_id , duration , seconds , parts , day , at , title } = run;
     try {
-      chrome.runtime.sendMessage( { type: "watched" , report: { run: id , video_id , duration , seconds , parts } } ).then( ( answer ) => {
+      chrome.runtime.sendMessage( { type: "watched" , report: { run: id , video_id , duration , seconds , parts , day , at , title } } ).then( ( answer ) => {
         if ( answer && answer.paused && run && run.id === id ) run = null;
       } , () => {} );
     } catch ( error ) {
@@ -104,11 +114,13 @@
     }
     if ( !run || run.video !== video || run.video_id !== id || Math.abs( run.duration - duration ) > 2 ) {
       report();
-      run = { id: crypto.randomUUID() , video: video , video_id: id , duration: duration , seconds: 0 , parts: [] , reported: 0 , reportedAt: Date.now() };
+      run = { id: crypto.randomUUID() , video: video , video_id: id , duration: duration , seconds: 0 , parts: [] , day: today() , at: Math.floor( Date.now() / 1000 ) , title: "" , reported: 0 , reportedAt: Date.now() };
       // The first look comes a moment after the start, which counts too.
       last = duration > 0 && video.currentTime < 1 ? { place: 0 , at: performance.now() } : null;
     }
     run.duration = duration;
+    // The player can still carry the last video's title for a moment.
+    if ( run.seconds >= LEAST_SECONDS ) run.title = titleOf( player ) || run.title;
     const now = { place: video.currentTime , at: performance.now() };
     if ( last ) {
       const played = now.place - last.place;

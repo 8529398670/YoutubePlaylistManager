@@ -10,7 +10,7 @@ from starlette.requests import Request
 from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from
-from app.library import owned , watched
+from app.library import history , owned , watched
 from app.library.catalog import Catalog , Filter
 from app.models import to_iso
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
@@ -161,7 +161,7 @@ def playlist_row( found: owned.Playlist , slug: str ) -> PlaylistRow:
 
 @route(
     "GET /api/playlists" , summary="List playlists" ,
-    tag=TAG , description="Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here." ,
+    tag=TAG , description="Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP)." ,
     mcp="list_playlists" , read_only=True ,
 )
 def list_playlists( request: Request , body: Page ) -> PlaylistsReply:
@@ -201,3 +201,65 @@ def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     measured = sum( seen[ row.id ].covered for row in rows if row.id in seen )
     guessed = sum( ( row.duration or 0 ) * ( seen[ row.id ].estimate or 0 ) / 100 for row in rows if row.id in seen and seen[ row.id ].seconds == 0 )
     return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
+
+
+class ListHistory( RequestType ):
+    q: Annotated[ str , QUERY , Meta( max_length=200 , description="Keep videos whose title or channel contains this, in any case." ) ] = ""
+    kind: Annotated[ Literal[ "" , "video" , "short" ] , QUERY , Meta( description="Only this kind. Empty is everything." ) ] = ""
+    since: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Watched on or after this day, as 2026-12-31." , extra={ "error": "since must be a date like 2026-12-31" } ) ] = ""
+    until: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Watched on or before this day, as 2026-12-31." , extra={ "error": "until must be a date like 2026-12-31" } ) ] = ""
+    limit: Limit = 50
+    offset: Offset = 0
+
+
+class HistoryEntry( Reply ):
+    """A video on a day you watched it."""
+
+    api_name: ClassVar[ str ] = "HistoryEntry"
+    day: Annotated[ str , Meta( description="As 2026-12-31, where you were." ) ]
+    plays: Annotated[ list[ DateTime ] , Meta( description="Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day." ) ]
+    video: Video
+
+
+class HistoryReply( Paged ):
+    entries: list[ HistoryEntry ]
+
+
+def history_video( entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None ) -> Video:
+    """From the catalog where it has the video, or else what the history page
+    said about it."""
+    row = known or {
+        "id": entry[ "video" ] , "title": "" , "channel_id": "" , "channel_title": "" , "published_at": "" , "duration": None ,
+        "kind": "" , "language": "" , "views": None , "likes": None , "gone_at": None ,
+    }
+    return video_row( {
+        **row , "title": row[ "title" ] or entry[ "title" ] , "channel_id": row[ "channel_id" ] or entry[ "channel_id" ] , "channel_title": row[ "channel_title" ] or entry[ "channel" ] ,
+        "duration": row[ "duration" ] or entry[ "duration" ] or None , "kind": history.KIND_SHORT if entry[ "kind" ] == history.KIND_SHORT else row[ "kind" ] or history.KIND_VIDEO ,
+    } , progress )
+
+
+@route(
+    "GET /api/history" , summary="List the watch history" ,
+    tag=TAG , description="What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days." ,
+    mcp="list_history" , read_only=True ,
+)
+def list_history( request: Request , body: ListHistory ) -> HistoryReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    catalog , wanted = Catalog( store ) , body.q.strip().lower()
+    found = history.entries( store , user_id , body.since , body.until )
+    if wanted or body.kind:
+        known = catalog.videos( { entry[ "video" ] for _ , entry in found } )
+
+        def matches( entry: history.Entry ) -> bool:
+            video = history_video( entry , known.get( entry[ "video" ] ) , None )
+            return ( not body.kind or ( video.kind == history.KIND_SHORT ) == ( body.kind == history.KIND_SHORT ) ) and ( wanted in video.title.lower() or wanted in video.channel_title.lower() )
+
+        found = [ each for each in found if matches( each[ 1 ] ) ]
+    total , end = len( found ) , body.offset + body.limit
+    found = found[ body.offset:end ]
+    videos = { entry[ "video" ] for _ , entry in found }
+    known , seen = catalog.videos( videos ) , watched.of_videos( store , user_id , videos )
+    return HistoryReply(
+        entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) ) ) for day , entry in found ] ,
+        next=end if end < total else None , total=total ,
+    )

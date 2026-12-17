@@ -490,6 +490,31 @@
         ],
         "type": "object"
       },
+      "HistoryEntry": {
+        "properties": {
+          "day": {
+            "description": "As 2026-12-31, where you were.",
+            "type": "string"
+          },
+          "plays": {
+            "description": "Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day.",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          }
+        },
+        "required": [
+          "day",
+          "plays",
+          "video"
+        ],
+        "type": "object"
+      },
       "IPNames": {
         "properties": {
           "names": {
@@ -11541,6 +11566,133 @@
         ]
       }
     },
+    "/api/history": {
+      "get": {
+        "description": "What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.",
+        "operationId": "get_api_history",
+        "parameters": [
+          {
+            "description": "Keep videos whose title or channel contains this, in any case.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this kind. Empty is everything.",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "",
+                "video",
+                "short"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Watched on or after this day, as 2026-12-31.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Watched on or before this day, as 2026-12-31.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "entries": {
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryEntry"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "entries",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the watch history",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
     "/api/join/claim": {
       "post": {
         "operationId": "post_api_join_claim",
@@ -17752,7 +17904,7 @@
     },
     "/api/playlists": {
       "get": {
-        "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here.",
+        "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).",
         "operationId": "get_api_playlists",
         "parameters": [
           {
@@ -18453,6 +18605,17 @@
                     "description": "At most 50.",
                     "items": {
                       "properties": {
+                        "at": {
+                          "description": "When the playing began, in Unix seconds. With day, it puts the playing in the history.",
+                          "maximum": 100000000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "day": {
+                          "description": "The day it was watched, where the person was, as 2026-12-31.",
+                          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                          "type": "string"
+                        },
                         "duration": {
                           "description": "The video's length. 0 for a live stream.",
                           "maximum": 10000000,
@@ -18492,6 +18655,10 @@
                           "maximum": 10000000,
                           "minimum": 0,
                           "type": "number"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "type": "string"
                         },
                         "video_id": {
                           "pattern": "^[A-Za-z0-9_-]{1,20}$",
@@ -18573,7 +18740,7 @@
     },
     "/api/watched/clear": {
       "post": {
-        "description": "Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.",
+        "description": "Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
         "operationId": "post_api_watched_clear",
         "requestBody": {
           "content": {
@@ -18635,7 +18802,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Delete all watch progress",
+        "summary": "Delete the watch history and progress",
         "tags": [
           "Watch progress"
         ]
@@ -18643,7 +18810,7 @@
     },
     "/api/watched/history": {
       "post": {
-        "description": "What the browser extension read from your YouTube history page. It is kept as an estimate, beside what was measured and never instead of it.",
+        "description": "What the browser extension read from your YouTube history page. Each day is joined with what is known of it, and nothing is removed. How far each video got is kept as an estimate, beside what was measured and never instead of it.",
         "operationId": "post_api_watched_history",
         "requestBody": {
           "content": {
@@ -18656,14 +18823,46 @@
                     "type": "string"
                   },
                   "videos": {
-                    "description": "At most 500.",
+                    "description": "At most 500, in the order of the page: newest first. One without a day only counts as progress.",
                     "items": {
                       "properties": {
-                        "percent": {
-                          "description": "How far into the video they were when they stopped.",
-                          "maximum": 100,
-                          "minimum": 1,
+                        "channel": {
+                          "description": "The channel's name.",
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "channel_id": {
+                          "pattern": "^[A-Za-z0-9_-]{0,64}$",
+                          "type": "string"
+                        },
+                        "day": {
+                          "description": "The day it was watched, where the person was, as 2026-12-31.",
+                          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                          "type": "string"
+                        },
+                        "duration": {
+                          "description": "Seconds. 0 when the page does not say.",
+                          "maximum": 10000000,
+                          "minimum": 0,
                           "type": "integer"
+                        },
+                        "kind": {
+                          "enum": [
+                            "",
+                            "video",
+                            "short"
+                          ],
+                          "type": "string"
+                        },
+                        "percent": {
+                          "description": "How far into the video they were when they stopped. 0 when the page does not say.",
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "type": "string"
                         },
                         "video_id": {
                           "pattern": "^[A-Za-z0-9_-]{1,20}$",
@@ -18671,7 +18870,6 @@
                         }
                       },
                       "required": [
-                        "percent",
                         "video_id"
                       ],
                       "type": "object"
@@ -18700,12 +18898,17 @@
                       "description": "How many videos got further than was known.",
                       "type": "integer"
                     },
+                    "days": {
+                      "description": "How many days of the history changed.",
+                      "type": "integer"
+                    },
                     "ok": {
                       "type": "boolean"
                     }
                   },
                   "required": [
                     "changed",
+                    "days",
                     "ok"
                   ],
                   "type": "object"

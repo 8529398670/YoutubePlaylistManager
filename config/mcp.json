@@ -2277,9 +2277,9 @@
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
-        "title": "Delete all watch progress"
+        "title": "Delete the watch history and progress"
       },
-      "description": "Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.",
+      "description": "Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -2287,7 +2287,7 @@
       },
       "name": "clear_watch_time",
       "route": "POST /api/watched/clear",
-      "title": "Delete all watch progress"
+      "title": "Delete the watch history and progress"
     },
     {
       "adminOnly": false,
@@ -2757,6 +2757,61 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List the watch history"
+      },
+      "description": "What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Only this kind. Empty is everything.",
+            "enum": [
+              "",
+              "video",
+              "short"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Keep videos whose title or channel contains this, in any case.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "since": {
+            "description": "Watched on or after this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          },
+          "until": {
+            "description": "Watched on or before this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_history",
+      "route": "GET /api/history",
+      "title": "List the watch history"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Your signed-in devices"
       },
       "description": "Where your account is signed in, a page at a time: id, when it started and was last seen, the browser, and the name you gave it. Through an API key no device is current. next is the offset of the following page, or null on the last one.",
@@ -2790,7 +2845,7 @@
         "readOnlyHint": true,
         "title": "List playlists"
       },
-      "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here.",
+      "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

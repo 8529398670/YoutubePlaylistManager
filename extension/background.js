@@ -5,13 +5,14 @@ const BATCH = 50;
 // The most that waits while the app cannot be reached; the oldest goes first.
 const MAX_WAITING = 2000;
 const RETRY = "retry";
-// The history page is read once a day; this often the clock is looked at,
-// since the browser may be closed when a day is up.
-const DAILY = "daily";
-const LOOK_MINUTES = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const HISTORY = "https://www.youtube.com/feed/history";
-const ESTIMATES_BATCH = 500;
+// How often the history page is read. A read soon after another is skipped.
+// The alarm keeps the name it had in older versions, so there is only one.
+const READ = "daily";
+const READ_MINUTES = 30;
+const SOON_MS = 25 * 60 * 1000;
+// In English, since its headings are the only dates the page has.
+const HISTORY = "https://www.youtube.com/feed/history?hl=en";
+const HISTORY_BATCH = 500;
 
 // The key to the app stays out of reach of scripts running in web pages.
 chrome.storage.local.setAccessLevel( { accessLevel: "TRUSTED_CONTEXTS" } );
@@ -63,7 +64,7 @@ async function ask( app , path , body ) {
 
 async function send() {
   const { app } = await chrome.storage.local.get( "app" );
-  if ( app && await sendReports( app ) && await sendEstimates( app ) ) await chrome.alarms.clear( RETRY );
+  if ( app && await sendReports( app ) && await sendHistory( app ) ) await chrome.alarms.clear( RETRY );
 }
 
 // Says why the app took nothing, and tries again in a minute.
@@ -73,16 +74,22 @@ async function later( reply ) {
   return false;
 }
 
-// What the history page said, by video: { id: percent }.
-async function sendEstimates( app ) {
+// What the history page said, by day: { "2026-12-31": [ video , ... ] }.
+async function sendHistory( app ) {
   for ( ;; ) {
-    const { estimates } = await chrome.storage.local.get( "estimates" );
-    const batch = Object.entries( estimates || {} ).slice( 0 , ESTIMATES_BATCH );
+    const { pages } = await chrome.storage.local.get( "pages" );
+    const batch = Object.values( pages || {} ).flat().slice( 0 , HISTORY_BATCH );
     if ( batch.length === 0 ) return true;
-    const reply = await ask( app , "/api/watched/history" , { videos: batch.map( ( [ id , percent ] ) => ( { video_id: id , percent: percent } ) ) } );
+    const reply = await ask( app , "/api/watched/history" , { videos: batch } );
     if ( !reply || !( reply.ok || reply.status === 400 ) ) return later( reply );
-    batch.forEach( ( [ id ] ) => delete estimates[ id ] );
-    await chrome.storage.local.set( { estimates: estimates } );
+    let left = batch.length;
+    for ( const day of Object.keys( pages ) ) {
+      const gone = Math.min( left , pages[ day ].length );
+      pages[ day ].splice( 0 , gone );
+      left -= gone;
+      if ( pages[ day ].length === 0 ) delete pages[ day ];
+    }
+    await chrome.storage.local.set( { pages: pages } );
     await note( "" );
   }
 }
@@ -113,16 +120,60 @@ function percentOf( row ) {
   return row.bar > 10 && row.bar <= 100 ? row.bar : 0;
 }
 
-async function saveHistory( rows ) {
-  const { paused , estimates } = await chrome.storage.local.get( [ "paused" , "estimates" ] );
-  if ( paused ) return;
-  const all = estimates || {};
-  for ( const row of rows ) {
-    const percent = percentOf( row );
-    if ( percent > 0 && /^[A-Za-z0-9_-]{1,20}$/.test( row.video_id || "" ) ) all[ row.video_id ] = Math.max( all[ row.video_id ] || 0 , percent );
+function dateText( date ) {
+  return [ date.getFullYear() , String( date.getMonth() + 1 ).padStart( 2 , "0" ) , String( date.getDate() ).padStart( 2 , "0" ) ].join( "-" );
+}
+
+// The day a heading on the page means: "Today", "Yesterday", "Tuesday",
+// "Dec 8" (or "8 Dec"), "Dec 8, 2024". "" for anything else.
+function dayOf( label , now ) {
+  const back = ( days ) => new Date( now.getFullYear() , now.getMonth() , now.getDate() - days );
+  const text = ( label || "" ).trim();
+  if ( text === "Today" ) return dateText( now );
+  if ( text === "Yesterday" ) return dateText( back( 1 ) );
+  for ( let days = 1; days <= 7; days += 1 ) {
+    if ( back( days ).toLocaleDateString( "en-US" , { weekday: "long" } ) === text ) return dateText( back( days ) );
   }
-  await chrome.storage.local.set( { estimates: all } );
+  const found = text.match( /^([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:, (\d{4}))?$/ );
+  const other = text.match( /^(\d{1,2}) ([A-Z][a-z]{2})[a-z]*(?: (\d{4}))?$/ );
+  const [ name , date , year ] = found ? found.slice( 1 ) : other ? [ other[ 2 ] , other[ 1 ] , other[ 3 ] ] : [ "" ];
+  const month = [ "Jan" , "Feb" , "Mar" , "Apr" , "May" , "Jun" , "Jul" , "Aug" , "Sep" , "Oct" , "Nov" , "Dec" ].indexOf( name );
+  if ( month < 0 ) return "";
+  const day = new Date( Number( year || now.getFullYear() ) , month , Number( date ) );
+  // Without a year it is the last time that date came round.
+  if ( !year && day > now ) day.setFullYear( day.getFullYear() - 1 );
+  return dateText( day );
+}
+
+// Keeps rows, in the order of the page, until the app has them. openedAt is
+// when the page was made, which its "Today" means. False if the page's
+// headings could not be read as dates; then only progress is kept.
+async function saveHistory( rows , openedAt ) {
+  const { paused , pages } = await chrome.storage.local.get( [ "paused" , "pages" ] );
+  if ( paused ) return true;
+  const now = new Date( openedAt );
+  const read = {};
+  for ( const row of rows ) {
+    if ( !/^[A-Za-z0-9_-]{1,20}$/.test( row.video_id || "" ) ) continue;
+    const day = dayOf( row.label , now );
+    const percent = percentOf( row );
+    if ( !day && percent === 0 ) continue;
+    read[ day ] = read[ day ] || new Map();
+    if ( read[ day ].has( row.video_id ) ) continue;
+    read[ day ].set( row.video_id , {
+      video_id: row.video_id , day: day , percent: percent , duration: row.length || 0 , kind: row.kind || "" ,
+      title: ( row.title || "" ).slice( 0 , 200 ) , channel: ( row.channel || "" ).slice( 0 , 200 ) ,
+      channel_id: /^UC[A-Za-z0-9_-]{1,60}$/.test( row.channel_id || "" ) ? row.channel_id : "" ,
+    } );
+  }
+  const all = pages || {};
+  for ( const [ day , videos ] of Object.entries( read ) ) {
+    // This read can be a shorter part of the day than one still waiting.
+    all[ day ] = [ ...videos.values() , ...( all[ day ] || [] ).filter( ( each ) => !videos.has( each.video_id ) ) ];
+  }
+  await chrome.storage.local.set( { pages: all } );
   await send();
+  return Object.keys( read ).some( Boolean ) || rows.length === 0;
 }
 
 // The JSON object that starts at text[ from ].
@@ -155,22 +206,59 @@ function find( thing , name ) {
   return undefined;
 }
 
-// The videos in the history page's source, which holds about the last week.
+function wordsOf( text ) {
+  return text ? text.simpleText || ( text.runs || [] ).map( ( run ) => run.text ).join( "" ) : "";
+}
+
+// "1:02:03" is 3723, and "LIVE" is nothing.
+function secondsOf( clock ) {
+  return /^\d+(:\d{2}){1,2}$/.test( clock || "" ) ? clock.split( ":" ).reduce( ( all , part ) => all * 60 + Number( part ) , 0 ) : 0;
+}
+
+// The three ways the page describes a video: most are a lockup, Shorts are in
+// a shelf, and a few still come the old way.
+function lockupRow( item ) {
+  const bar = find( item , "startPercent" );
+  const at = find( item , "startTimeSeconds" );
+  const lines = find( item.metadata , "metadataRows" ) || [];
+  const first = lines.flatMap( ( line ) => line.metadataParts || [] )[ 0 ];
+  return {
+    video_id: item.contentId , bar: typeof bar === "number" ? bar : 0 , at: typeof at === "number" ? at : null ,
+    length: secondsOf( ( find( item.contentImage , "thumbnailBadgeViewModel" ) || {} ).text ) , kind: "video" ,
+    title: ( find( item.metadata , "title" ) || {} ).content , channel: ( ( first || {} ).text || {} ).content , channel_id: find( item.metadata , "browseId" ) ,
+  };
+}
+
+function shortRow( item ) {
+  return { video_id: find( item.onTap , "videoId" ) , bar: 0 , at: null , length: 0 , kind: "short" , title: ( find( item.overlayMetadata , "primaryText" ) || {} ).content };
+}
+
+function oldRow( item ) {
+  return {
+    video_id: item.videoId , bar: find( item.thumbnailOverlays , "percentDurationWatched" ) || 0 , at: null ,
+    length: secondsOf( wordsOf( item.lengthText ) ) , kind: find( item.navigationEndpoint , "reelWatchEndpoint" ) ? "short" : "video" ,
+    title: wordsOf( item.title ) , channel: wordsOf( item.ownerText ) , channel_id: find( item.ownerText , "browseId" ) ,
+  };
+}
+
+// The videos in the history page's source, which holds about the last week: a
+// section for each day, under its heading.
 function rowsIn( html ) {
   const rows = [];
-  for ( const match of html.matchAll( /"lockupViewModel"\s*:\s*(?=\{)/g ) ) {
-    let item = null;
+  for ( const match of html.matchAll( /"itemSectionRenderer"\s*:\s*(?=\{)/g ) ) {
+    let section = null;
     try {
-      item = objectAt( html , match.index + match[ 0 ].length );
+      section = objectAt( html , match.index + match[ 0 ].length );
     } catch ( error ) {
-      item = null;
+      section = null;
     }
-    const bar = find( item , "startPercent" );
-    if ( !item || typeof bar !== "number" ) continue;
-    const at = find( item , "startTimeSeconds" );
-    const clock = String( ( find( item , "thumbnailBadgeViewModel" ) || {} ).text || "" );
-    const length = /^\d+(:\d{2}){1,2}$/.test( clock ) ? clock.split( ":" ).reduce( ( all , part ) => all * 60 + Number( part ) , 0 ) : 0;
-    rows.push( { video_id: item.contentId , bar: bar , at: typeof at === "number" ? at : null , length: length } );
+    if ( !section ) continue;
+    const label = wordsOf( ( find( section.header , "itemSectionHeaderRenderer" ) || {} ).title );
+    for ( const item of section.contents || [] ) {
+      const found = item.lockupViewModel ? [ lockupRow( item.lockupViewModel ) ] : item.videoRenderer ? [ oldRow( item.videoRenderer ) ]
+        : ( ( item.reelShelfRenderer || {} ).items || [] ).filter( ( each ) => each.shortsLockupViewModel ).map( ( each ) => shortRow( each.shortsLockupViewModel ) );
+      found.forEach( ( row ) => rows.push( { ...row , label: label } ) );
+    }
   }
   return rows;
 }
@@ -178,11 +266,12 @@ function rowsIn( html ) {
 // Reads the history page the way the browser would open it, without a tab.
 async function readHistory() {
   let problem = "";
+  const openedAt = Date.now();
   try {
     const reply = await fetch( HISTORY , { credentials: "include" , cache: "no-store" , signal: AbortSignal.timeout( 60000 ) } );
     const html = await reply.text();
     const rows = rowsIn( html );
-    if ( rows.length > 0 ) await saveHistory( rows );
+    if ( rows.length > 0 ) problem = await saveHistory( rows , openedAt ) ? "" : "dates";
     else problem = /"LOGGED_IN"\s*:\s*true/.test( html ) ? "empty" : "signed-out";
   } catch ( error ) {
     problem = "failed";
@@ -190,9 +279,9 @@ async function readHistory() {
   await chrome.storage.local.set( { historyProblem: problem , ...( problem ? {} : { historyAt: Date.now() } ) } );
 }
 
-async function daily() {
+async function readSometimes() {
   const { app , paused , noDaily , historyTriedAt } = await chrome.storage.local.get( [ "app" , "paused" , "noDaily" , "historyTriedAt" ] );
-  if ( !app || paused || noDaily || Date.now() - ( historyTriedAt || 0 ) < DAY_MS ) return;
+  if ( !app || paused || noDaily || Date.now() - ( historyTriedAt || 0 ) < SOON_MS ) return;
   await chrome.storage.local.set( { historyTriedAt: Date.now() } );
   await readHistory();
 }
@@ -230,13 +319,13 @@ async function connect( code ) {
   await chrome.storage.local.set( { app: app } );
   await note( "" );
   inTurn( send );
-  inTurn( daily );
+  inTurn( readSometimes );
   return "";
 }
 
 async function state() {
-  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , estimates } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "estimates" ] );
-  return { origin: app ? app.origin : "" , paused: Boolean( paused ) , problem: problem || "" , sentAt: sentAt || 0 , waiting: ( await waiting() ).length + Object.keys( estimates || {} ).length ,
+  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" ] );
+  return { origin: app ? app.origin : "" , paused: Boolean( paused ) , problem: problem || "" , sentAt: sentAt || 0 , waiting: ( await waiting() ).length + Object.values( pages || {} ).flat().length ,
     daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" };
 }
 
@@ -251,11 +340,11 @@ async function watched( report ) {
 
 const ANSWERS = {
   watched: ( message ) => watched( message.report ),
-  history: ( message ) => inTurn( () => saveHistory( message.rows ) ),
+  history: ( message ) => inTurn( () => saveHistory( message.rows , message.openedAt ) ),
   import: () => importHistory(),
   daily: async ( message ) => {
     await chrome.storage.local.set( { noDaily: !message.on } );
-    inTurn( daily );
+    inTurn( readSometimes );
   },
   state: () => state(),
   connect: ( message ) => connect( message.code ),
@@ -281,6 +370,6 @@ chrome.runtime.onInstalled.addListener( async () => {
   }
 } );
 
-chrome.alarms.get( DAILY ).then( ( found ) => found || chrome.alarms.create( DAILY , { delayInMinutes: 1 , periodInMinutes: LOOK_MINUTES } ) );
-chrome.alarms.onAlarm.addListener( ( alarm ) => inTurn( alarm.name === DAILY ? daily : send ) );
+chrome.alarms.get( READ ).then( ( found ) => found || chrome.alarms.create( READ , { delayInMinutes: 1 , periodInMinutes: READ_MINUTES } ) );
+chrome.alarms.onAlarm.addListener( ( alarm ) => inTurn( alarm.name === READ ? readSometimes : send ) );
 chrome.runtime.onStartup.addListener( () => inTurn( send ) );

@@ -321,10 +321,42 @@ Read your subscriptions, playlists and new uploads from YouTube now. It happens 
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
+| GET | [`/api/history`](#get-apihistory) | List the watch history | browser session or API key, anyone signed in |
 | GET | [`/api/library/videos`](#get-apilibraryvideos) | List videos | browser session or API key, anyone signed in |
 | GET | [`/api/playlists`](#get-apiplaylists) | List playlists | browser session or API key, anyone signed in |
 | GET | [`/api/playlists/{playlist_id}`](#get-apiplaylistsplaylist_id) | Show a playlist | browser session or API key, anyone signed in |
 | GET | [`/api/subscriptions`](#get-apisubscriptions) | List subscriptions | browser session or API key, anyone signed in |
+
+### GET /api/history
+
+List the watch history
+
+What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_history`](mcp.md#list_history) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `q` | query | string | no | at most 200 characters | Keep videos whose title or channel contains this, in any case. |
+| `kind` | query | string | no | one of ``, `video`, `short` | Only this kind. Empty is everything. |
+| `since` | query | string | no |  | Watched on or after this day, as 2026-12-31. |
+| `until` | query | string | no |  | Watched on or before this day, as 2026-12-31. |
+| `limit` | query | integer | no | 1 to 1000; default `50` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `entries` | array of [`HistoryEntry`](#historyentry) | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
 
 ### GET /api/library/videos
 
@@ -365,7 +397,7 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 
 List playlists
 
-Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here.
+Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).
 
 |  |  |
 |---|---|
@@ -5180,7 +5212,7 @@ The disk, and each instance's share
 | GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
-| POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete all watch progress | browser session or API key, anyone signed in |
+| POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete the watch history and progress | browser session or API key, anyone signed in |
 | POST | [`/api/watched/history`](#post-apiwatchedhistory) | Report the YouTube history page | browser session or API key, anyone signed in |
 
 ### GET /api/extension.zip
@@ -5238,10 +5270,13 @@ What the browser extension sends while a video plays. Each report holds its whol
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `reports` | array of object | yes |  | At most 50. |
+| `reports[].at` | integer | no | 0 to 100000000000 | When the playing began, in Unix seconds. With day, it puts the playing in the history. |
+| `reports[].day` | string | no |  | The day it was watched, where the person was, as 2026-12-31. |
 | `reports[].duration` | number | yes | 0 to 10000000 | The video's length. 0 for a live stream. |
 | `reports[].parts` | array of array of any | yes |  | The parts played, as [start, end] in seconds. |
 | `reports[].run` | string | yes |  | A random name for this playing. Sending the same one again replaces what it said before. |
 | `reports[].seconds` | number | yes | 0 to 10000000 | Seconds of the video played in this playing, repeats included. |
+| `reports[].title` | string | no | at most 300 characters |  |
 | `reports[].video_id` | string | yes |  |  |
 
 **Reply 200**: Success
@@ -5252,9 +5287,9 @@ What the browser extension sends while a video plays. Each report holds its whol
 
 ### POST /api/watched/clear
 
-Delete all watch progress
+Delete the watch history and progress
 
-Deletes the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes.
+Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.
 
 |  |  |
 |---|---|
@@ -5278,7 +5313,7 @@ Deletes the progress of every video you have watched. It cannot be undone. Nothi
 
 Report the YouTube history page
 
-What the browser extension read from your YouTube history page. It is kept as an estimate, beside what was measured and never instead of it.
+What the browser extension read from your YouTube history page. Each day is joined with what is known of it, and nothing is removed. How far each video got is kept as an estimate, beside what was measured and never instead of it.
 
 |  |  |
 |---|---|
@@ -5291,8 +5326,14 @@ What the browser extension read from your YouTube history page. It is kept as an
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `videos` | array of object | yes |  | At most 500. |
-| `videos[].percent` | integer | yes | 1 to 100 | How far into the video they were when they stopped. |
+| `videos` | array of object | yes |  | At most 500, in the order of the page: newest first. One without a day only counts as progress. |
+| `videos[].channel` | string | no | at most 300 characters | The channel's name. |
+| `videos[].channel_id` | string | no |  |  |
+| `videos[].day` | string | no |  | The day it was watched, where the person was, as 2026-12-31. |
+| `videos[].duration` | integer | no | 0 to 10000000 | Seconds. 0 when the page does not say. |
+| `videos[].kind` | string | no | one of ``, `video`, `short` |  |
+| `videos[].percent` | integer | no | 0 to 100 | How far into the video they were when they stopped. 0 when the page does not say. |
+| `videos[].title` | string | no | at most 300 characters |  |
 | `videos[].video_id` | string | yes |  |  |
 
 **Reply 200**: Success
@@ -5300,6 +5341,7 @@ What the browser extension read from your YouTube history page. It is kept as an
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `changed` | integer | yes |  | How many videos got further than was known. |
+| `days` | integer | yes |  | How many days of the history changed. |
 | `ok` | boolean | yes |  |  |
 
 ## Schemas
@@ -5410,6 +5452,14 @@ The shapes the routes above refer to by name.
 | `size` | integer | yes |  |  |
 | `state` | string | yes | one of `uploading`, `ready` |  |
 | `type` | string | yes |  |  |
+
+### HistoryEntry
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `day` | string | yes |  | As 2026-12-31, where you were. |
+| `plays` | array of string (date-time) | yes |  | Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day. |
+| `video` | [`Video`](#video) | yes |  |  |
 
 ### IPNames
 

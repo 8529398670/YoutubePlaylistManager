@@ -1,7 +1,7 @@
-// Runs on youtube.com. On the watch history page it reads how far each video
-// was watched, from its picture's progress bar and link, and hands that to
-// background.js: whatever is on screen when someone visits, or, after Import
-// history in the popup, everything, by scrolling to the end.
+// Runs on youtube.com. On the watch history page it reads each day's videos, in
+// order, with how far each was watched, and hands them to background.js:
+// whatever is on screen when someone visits, or, after Import history in the
+// popup, everything, by scrolling to the end.
 ( () => {
   const LOOK_EVERY_MS = 3000;
   // Scrolling gives up after this long with nothing new while in view.
@@ -9,8 +9,13 @@
   // The page draws its first videos before its "load more" marker, so the end
   // is only the end once the marker has been gone this long.
   const END_MS = 5000;
+  // What each day's videos were when they were last sent, by its heading.
   const sent = new Map();
+  let openedAt = Date.now();
   let importing = false;
+  // While importing, only this many sections at the end can still change.
+  const OPEN_SECTIONS = 6;
+  const done = new WeakMap();
 
   function here() {
     return location.pathname === "/feed/history";
@@ -22,47 +27,81 @@
     return /^\d+(:\d{2}){1,2}$/.test( clock ) ? clock.split( ":" ).reduce( ( all , part ) => all * 60 + Number( part ) , 0 ) : 0;
   }
 
-  function read( item ) {
-    const bar = item.querySelector( ".ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" );
-    const link = item.querySelector( "a[href*='/watch?']" );
-    if ( !bar || !link ) return null;
-    const params = new URL( link.href , location.origin ).searchParams;
-    const badge = Array.from( item.querySelectorAll( "badge-shape" ) ).map( ( each ) => secondsOf( each.textContent ) ).find( Boolean );
-    return { video_id: params.get( "v" ) , bar: parseInt( bar.style.width , 10 ) , at: params.has( "t" ) ? parseInt( params.get( "t" ) , 10 ) : null , length: badge || 0 };
+  function words( item , where ) {
+    const found = item.querySelector( where );
+    return found ? found.textContent.trim() : "";
   }
 
-  // Sends what has not been sent yet. False once the extension is gone.
+  // A lockup, a Short in a shelf, or a video drawn the old way.
+  function read( item ) {
+    const link = item.querySelector( "a[href*='/watch?'], a[href*='/shorts/']" );
+    if ( !link ) return null;
+    const url = new URL( link.href , location.origin );
+    const short = url.pathname.startsWith( "/shorts/" );
+    const bar = item.querySelector( ".ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment, ytd-thumbnail-overlay-resume-playback-renderer #progress" );
+    return {
+      video_id: short ? url.pathname.split( "/" )[ 2 ] : url.searchParams.get( "v" ) , kind: short ? "short" : "video" ,
+      bar: bar ? parseInt( bar.style.width , 10 ) || 0 : 0 , at: url.searchParams.has( "t" ) ? parseInt( url.searchParams.get( "t" ) , 10 ) : null ,
+      length: Array.from( item.querySelectorAll( "badge-shape" ) ).map( ( each ) => secondsOf( each.textContent ) ).find( Boolean ) || 0 ,
+      title: words( item , "#video-title" ) || words( item , "h3" ) , channel: short ? words( item , "#channel-name a" ) : words( item , ".ytContentMetadataViewModelMetadataText, #channel-name a" ) ,
+    };
+  }
+
+  // The days on the page, by heading. A long day can be in two sections.
+  function days() {
+    const found = new Map();
+    document.querySelectorAll( "ytd-browse ytd-item-section-renderer" ).forEach( ( section , at , all ) => {
+      // YouTube keeps the pages someone came from, hidden.
+      if ( section.offsetParent === null ) return;
+      const label = words( section , "ytd-item-section-header-renderer #title" );
+      const items = Array.from( section.querySelectorAll( "yt-lockup-view-model, ytm-shorts-lockup-view-model, ytd-video-renderer" ) );
+      const known = done.get( section );
+      const closed = importing && at < all.length - OPEN_SECTIONS && known && known.count === items.length;
+      const rows = closed ? known.rows : items.map( read ).filter( Boolean );
+      done.set( section , { count: items.length , rows: rows } );
+      if ( label ) found.set( label , [ ...( found.get( label ) || [] ) , ...rows.map( ( row ) => ( { ...row , label: label } ) ) ] );
+    } );
+    return found;
+  }
+
+  // Sends each day that is not as it was last sent, whole, since its order
+  // counts. Answers how many videos are new. Fails once the extension is gone.
   async function collect() {
     const rows = [];
-    document.querySelectorAll( "ytd-browse yt-lockup-view-model" ).forEach( ( item ) => {
-      const row = read( item );
-      if ( !row ) return;
-      const mark = [ row.bar , row.at ].join();
-      if ( sent.get( row.video_id ) === mark ) return;
-      sent.set( row.video_id , mark );
-      rows.push( row );
+    let more = 0;
+    days().forEach( ( day , label ) => {
+      const mark = JSON.stringify( day );
+      const before = sent.get( label ) || { mark: "" , count: 0 };
+      if ( before.mark === mark ) return;
+      more += Math.max( 0 , day.length - before.count );
+      sent.set( label , { mark: mark , count: day.length } );
+      rows.push( ...day );
     } );
-    if ( rows.length > 0 ) await chrome.runtime.sendMessage( { type: "history" , rows: rows } );
-    return rows.length;
+    if ( rows.length > 0 ) await chrome.runtime.sendMessage( { type: "history" , rows: rows , openedAt: openedAt } );
+    return more;
+  }
+
+  function count() {
+    return Array.from( sent.values() ).reduce( ( all , day ) => all + day.count , 0 );
   }
 
   function box() {
-    const words = document.createElement( "span" );
+    const text = document.createElement( "span" );
     const button = document.createElement( "button" );
     const holder = document.createElement( "div" );
     holder.setAttribute( "role" , "status" );
     holder.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99999;max-width:340px;padding:14px 16px;border-radius:10px;background:#0b7a70;color:#fff;font:15px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)";
     button.type = "button";
     button.style.cssText = "display:block;margin-top:10px;padding:5px 14px;border:0;border-radius:6px;background:#fff;color:#0b4f49;font:inherit;cursor:pointer";
-    holder.append( words , button );
+    holder.append( text , button );
     document.body.append( holder );
-    return { holder , words , button };
+    return { holder , text , button };
   }
 
   async function importAll() {
     if ( importing ) return;
     importing = true;
-    const { holder , words , button } = box();
+    const { holder , text , button } = box();
     let stopped = false;
     button.textContent = "Stop";
     button.onclick = () => { stopped = true; };
@@ -74,9 +113,9 @@
         // A page out of view is not drawn, so nothing more loads. Wait for it.
         if ( document.hidden ) newsAt = moreAt = Date.now();
         if ( await collect() > 0 ) newsAt = Date.now();
-        words.textContent = "Importing your watch history: " + sent.size + " videos so far. Keep this tab in view.";
+        text.textContent = "Importing your watch history: " + count() + " videos so far. Keep this tab in view.";
         const more = document.querySelector( "ytd-browse ytd-continuation-item-renderer" );
-        if ( !more && sent.size > 0 && Date.now() - moreAt > END_MS ) break;
+        if ( !more && count() > 0 && Date.now() - moreAt > END_MS ) break;
         if ( more ) {
           moreAt = Date.now();
           // Away and back, or a second look at the same place loads nothing.
@@ -89,7 +128,7 @@
     } catch ( error ) {
       problem = "The extension was updated. Reload this page and import again.";
     }
-    words.textContent = problem || ( sent.size > 0 ? "Imported " + sent.size + " videos. You can close this tab." : "No videos with progress were found on this page." );
+    text.textContent = problem || ( count() > 0 ? "Imported " + count() + " videos. You can close this tab." : "No videos were found on this page." );
     button.textContent = "Close";
     button.onclick = () => holder.remove();
     importing = false;
@@ -102,6 +141,12 @@
     importAll();
     answer( true );
     return false;
+  } );
+
+  // YouTube moves between pages without loading them again.
+  document.addEventListener( "yt-navigate-finish" , () => {
+    openedAt = Date.now();
+    sent.clear();
   } );
 
   const timer = setInterval( () => {

@@ -77,6 +77,8 @@ BUCKET_YT_SUBSCRIPTIONS = "yt_subscriptions"
 BUCKET_YT_PLAYLISTS = "yt_playlists"
 # How much of each video a person has watched. See app/library/watched.py.
 BUCKET_WATCHED = "watched"
+# What a person watched, day by day. See app/library/history.py.
+BUCKET_HISTORY = "history"
 
 BUCKETS = (
     BUCKET_USERS ,
@@ -102,6 +104,7 @@ BUCKETS = (
     BUCKET_YT_SUBSCRIPTIONS ,
     BUCKET_YT_PLAYLISTS ,
     BUCKET_WATCHED ,
+    BUCKET_HISTORY ,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

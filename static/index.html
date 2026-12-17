@@ -69,6 +69,7 @@
           <a class="nav-link" href="/library" data-nav="library"><i class="bi bi-collection-play" aria-hidden="true"></i><span data-i18n="nav.library"></span></a>
           <a class="nav-link" href="/subscriptions" data-nav="subscriptions"><i class="bi bi-person-video2" aria-hidden="true"></i><span data-i18n="nav.subscriptions"></span></a>
           <a class="nav-link" href="/playlists" data-nav="playlists"><i class="bi bi-music-note-list" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
+          <a class="nav-link" href="/history" data-nav="history"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.history"></span></a>
           <a class="nav-link" href="/connections" data-nav="connections"><i class="bi bi-plug" aria-hidden="true"></i><span data-i18n="nav.connections"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
@@ -373,6 +374,46 @@
                       <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-i18n="videos.table_published_at"></th>
                       <th scope="col" data-i18n="videos.table_views"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view view-wide" data-view="history" data-path="/history" id="history-panel" hidden>
+          <h2 class="view-title" data-i18n="history.heading"></h2>
+          <p class="view-description" data-i18n="history.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <div class="row g-2">
+                <div class="col-md-6" role="search">
+                  <label for="history-search" class="form-label" data-i18n="history.search_label"></label>
+                  <input id="history-search" class="form-control" type="search" autocomplete="off" maxlength="200" />
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="history-kind" class="form-label" data-i18n="library.kind_label"></label>
+                  <select id="history-kind" class="form-select">
+                    <option value="" data-i18n="history.kind_all"></option>
+                    <option value="video" data-i18n="library.kind_video"></option>
+                    <option value="short" data-i18n="library.kind_short"></option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="history-until" class="form-label" data-i18n="history.until_label"></label>
+                  <input id="history-until" class="form-control" type="date" />
+                </div>
+              </div>
+              <p id="history-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
+              <div class="table-responsive">
+                <table id="history-table" class="table table-hover align-middle mb-0" data-empty="history.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="videos.table_watched"></th>
+                      <th scope="col" data-i18n="history.table_at"></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -1755,6 +1796,7 @@
   <script src="/js/live.js"></script>
   <script src="/js/videos.js"></script>
   <script src="/js/library.js"></script>
+  <script src="/js/history.js"></script>
   <script src="/js/connections.js"></script>
   <script src="/js/youtube_setup.js"></script>
   <script src="/js/app.js"></script>

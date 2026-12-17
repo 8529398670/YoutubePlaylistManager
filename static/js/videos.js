@@ -32,8 +32,22 @@ const Videos = {
     return Dom.el( "img" , { class: className , attrs: { src: src , alt: "" , loading: "lazy" , decoding: "async" , referrerpolicy: "no-referrer" } } );
   },
 
-  // The picture, the title as a link to YouTube, and a line under it.
-  cell( video , line ) {
+  // The picture with the length in its corner and how far the video got along
+  // its foot, as YouTube draws it.
+  still( video ) {
+    const seen = video.watched;
+    const got = seen ? Math.max( seen.percent || 0 , seen.estimate || 0 ) : 0;
+    return Dom.el( "span" , { class: "video-still" , children: [
+      this.picture( video.thumbnail , "video-picture" ),
+      ...( video.duration ? [ Dom.el( "span" , { class: "video-length" , text: this.length( video.duration ) } ) ] : [] ),
+      ...( got > 0 ? [ Dom.el( "progress" , { class: "video-got" , attrs: { max: "100" , value: String( got ) , "aria-hidden": "true" } } ) ] : [] ),
+    ] } );
+  },
+
+  // The picture, the title as a link to YouTube, and a line under it. still
+  // draws the length and progress on the picture, for a list with no column
+  // for them.
+  cell( video , line , still ) {
     const title = Dom.el( "a" , {
       class: "video-title",
       text: video.title || video.id,
@@ -43,7 +57,7 @@ const Videos = {
     if ( video.gone ) under.push( I18n.get( "videos.gone" ) );
     else if ( video.kind !== "video" ) under.push( I18n.get( "videos.kind_" + video.kind ) );
     return Dom.el( "div" , { class: "video" , children: [
-      this.picture( video.thumbnail , "video-picture" ),
+      still ? this.still( video ) : this.picture( video.thumbnail , "video-picture" ),
       Dom.el( "div" , { class: "video-words" , children: [
         title,
         Dom.el( "div" , { class: "small text-body-secondary" , text: under.filter( Boolean ).join( " · " ) } ),
