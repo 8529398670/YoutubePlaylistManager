@@ -810,6 +810,7 @@ connections:
   youtube_none: "No channel is connected."
   not_ready: "An admin has to add the Google client before anyone can connect."
   connect_button: "Connect YouTube"
+  privacy_link: "Privacy: what this app reads and keeps"
   reconnect_button: "Connect again"
   sync_button: "Sync now"
   disconnect_button: "Disconnect"
@@ -854,6 +855,28 @@ connections:
   client_secret_label: "Client secret"
   client_button: "Save client"
   client_saved: "Google client saved."
+
+# The public privacy page (static/privacy.html), linked from Google's consent
+# screen. Keep it true: change it with the code it describes.
+privacy:
+  heading: "Privacy"
+  intro: "This is a small private app for one person and the family and friends they invite. It reads your YouTube account so you can see and organize your subscriptions and playlists."
+  reads_heading: "What it reads from YouTube"
+  reads: "Your channel's name and picture, your subscriptions, your playlists and what is in them, and public details of the videos and channels, such as titles, lengths and dates. Google's permission also allows changes to your playlists and subscriptions. The app never sees your Google password."
+  keeps_heading: "What it keeps"
+  keeps: "Your Google sign-in, subscriptions and playlists are stored encrypted on the app's own server, under your account. Other people using the app cannot see them. The person who runs the server has control of it and its encryption key. Public details of videos and channels are stored for everyone using the app and are refreshed or deleted within 30 days. The server also keeps an activity log and backups."
+  shares_heading: "Who it shares with"
+  shares: "No one. Your YouTube data is not sold, not used for advertising, and not sent to anyone but Google itself."
+  delete_heading: "How to delete it"
+  delete: "Press Disconnect on the Connections screen. The app deletes your sign-in, subscriptions and playlists, and asks Google to cancel its access. Backups made earlier can still hold a copy until they are deleted. You can also remove the app's access at Google at any time:"
+  google_connections_link: "Google: apps connected to your account"
+  google_heading: "Google's terms"
+  google: "The app uses YouTube API Services. By connecting YouTube you also agree to YouTube's terms. The app's use of information from Google APIs follows the Google API Services User Data Policy, including its Limited Use requirements."
+  youtube_terms_link: "YouTube Terms of Service"
+  google_privacy_link: "Google Privacy Policy"
+  google_data_link: "Google API Services User Data Policy"
+  contact_heading: "Questions"
+  contact: "Ask the person who invited you, or write to the support email shown on Google's permission screen."
 
 files:
   heading: "Files"
