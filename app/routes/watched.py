@@ -1,6 +1,7 @@
-"""Watch progress and history: what the browser extension (extension/) sends while a video
-plays on youtube.com, and the extension itself as a download. The library's
-own routes answer each video's progress, and the history (app/routes/library.py)."""
+"""Watch progress and history: what the browser extension (extension/) sends
+while a video plays on youtube.com, what a Google Takeout file says, and the
+extension itself as a download. The library's own routes answer each video's
+progress, and the history (app/routes/library.py)."""
 from __future__ import annotations
 
 import io
@@ -92,8 +93,12 @@ class HistoryVideo( msgspec.Struct ):
     kind: Literal[ "" , "video" , "short" ] = ""
 
 
+CompleteTo = Annotated[ str , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Sent once the whole history before this day has been sent, as 2026-12-31. Reading can stop here next time." ) ]
+
+
 class SendHistory( RequestType ):
-    videos: Annotated[ list[ HistoryVideo ] , Meta( min_length=1 , max_length=500 , description="At most 500, in the order of the page: newest first. One without a day only counts as progress." ) ]
+    videos: Annotated[ list[ HistoryVideo ] , Meta( max_length=500 , description="At most 500, in the order of the page: newest first. One without a day only counts as progress." ) ]
+    complete_to: CompleteTo = ""
 
 
 class SendHistoryReply( Reply ):
@@ -117,12 +122,56 @@ def send_history( request: Request , body: SendHistory ) -> SendHistoryReply:
             days.setdefault( each.day , [] ).append( {
                 "video": each.video_id , "title": each.title , "channel": each.channel , "channel_id": each.channel_id , "duration": each.duration , "kind": each.kind ,
             } )
-    check_days( set( days ) )
+    check_days( { *days , *( [ body.complete_to ] if body.complete_to else [] ) } )
     changed = watched.estimate( store , user_id , furthest )
     changed_days = history.read_page( store , user_id , days )
+    if body.complete_to:
+        history.set_complete( store , user_id , body.complete_to )
     if changed or changed_days:
         request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return SendHistoryReply( ok=True , changed=changed , days=changed_days )
+
+
+class TakeoutPlaying( msgspec.Struct ):
+    """One playing of a video, on any device."""
+
+    video_id: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
+    day: Annotated[ str , Meta( pattern=r"^\d{4}-\d{2}-\d{2}$" , description="The day it was watched, where the person was, as 2026-12-31." ) ]
+    at: Annotated[ int , Meta( ge=1 , le=100_000_000_000 , description="When it was watched, in Unix seconds." ) ]
+    title: Annotated[ str , Meta( max_length=300 ) ] = ""
+    channel: Annotated[ str , Meta( max_length=300 , description="The channel's name." ) ] = ""
+    channel_id: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{0,64}$" ) ] = ""
+
+
+class SendTakeout( RequestType ):
+    playings: Annotated[ list[ TakeoutPlaying ] , Meta( max_length=1000 , description="At most 1,000, in any order. Keep a day in one request when it fits." ) ]
+    complete_to: CompleteTo = ""
+
+
+class SendTakeoutReply( Reply ):
+    ok: bool
+    days: Annotated[ int , Meta( description="How many days of the history changed." ) ]
+
+
+@route(
+    "POST /api/watched/takeout" , summary="Import a Takeout watch history" ,
+    tag=TAG , description="The watch history from a Google Takeout file, in pieces, with the time of every playing. Each day is joined with what is known of it, nothing is removed, and sending the same file twice changes nothing." ,
+    mcp_http="A whole watch history, read from a file by the History screen." ,
+)
+def send_takeout( request: Request , body: SendTakeout ) -> SendTakeoutReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    days: dict[ str , list[ history.Entry ] ] = {}
+    for each in body.playings:
+        days.setdefault( each.day , [] ).append( {
+            **history.EMPTY , "video": each.video_id , "title": each.title , "channel": each.channel , "channel_id": each.channel_id , "plays": [ to_iso( datetime.fromtimestamp( each.at , UTC ) ) ] ,
+        } )
+    check_days( { *days , *( [ body.complete_to ] if body.complete_to else [] ) } )
+    changed = history.read_takeout( store , user_id , days )
+    if body.complete_to:
+        history.set_complete( store , user_id , body.complete_to )
+    if changed:
+        request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
+    return SendTakeoutReply( ok=True , days=changed )
 
 
 class WatchedReply( Reply ):
@@ -130,6 +179,8 @@ class WatchedReply( Reply ):
     estimated: Annotated[ int , Meta( description="How many more are known only from your YouTube history page." ) ]
     seconds: Annotated[ int , Meta( description="Seconds of video played in all, repeats included." ) ]
     last_at: Annotated[ DateTime | None , Meta( description="When the extension last reported." ) ]
+    history_days: Annotated[ int , Meta( description="How many days are in the watch history." ) ]
+    history_complete_to: Annotated[ str , Meta( description="The history has every day before this one, as 2026-12-31. Empty when that is not known." ) ]
 
 
 @route(
@@ -138,10 +189,12 @@ class WatchedReply( Reply ):
     mcp="watch_time" , read_only=True ,
 )
 def get_watched( request: Request ) -> WatchedReply:
-    found = watched.everything( get_store( request ) , actor_from( request ).user.id )
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = watched.everything( store , user_id )
     played = sum( each.seconds > 0 for each in found )
     return WatchedReply(
         videos=played , estimated=len( found ) - played , seconds=round( sum( each.seconds for each in found ) ) , last_at=to_iso( max( ( each.last_at for each in found ) , default=None ) ) ,
+        history_days=history.count_days( store , user_id ) , history_complete_to=history.complete_to( store , user_id ) ,
     )
 
 

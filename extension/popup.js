@@ -22,7 +22,8 @@ async function paint() {
   get( "sent" ).textContent = sent + ( now.waiting ? " Waiting to be sent: " + now.waiting + "." : "" );
   get( "paused" ).checked = now.paused;
   get( "daily" ).checked = now.daily;
-  get( "history" ).textContent = HISTORY_PROBLEMS[ now.historyProblem ] || ( now.historyAt ? "History last read " + new Date( now.historyAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "" );
+  const gap = now.gap ? " Some days since " + new Date( now.gap + "T00:00" ).toLocaleDateString( [] , { dateStyle: "medium" } ) + " are missing. Press Import history to fill them in." : "";
+  get( "history" ).textContent = HISTORY_PROBLEMS[ now.historyProblem ] || ( now.historyAt ? "History last read " + new Date( now.historyAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." + gap : "" );
   get( "problem" ).textContent = PROBLEMS[ now.problem ] || "";
 }
 

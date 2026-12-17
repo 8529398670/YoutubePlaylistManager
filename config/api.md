@@ -331,7 +331,7 @@ Read your subscriptions, playlists and new uploads from YouTube now. It happens 
 
 List the watch history
 
-What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.
+What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.
 
 |  |  |
 |---|---|
@@ -397,7 +397,7 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 
 List playlists
 
-Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).
+Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).
 
 |  |  |
 |---|---|
@@ -5214,6 +5214,7 @@ The disk, and each instance's share
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
 | POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete the watch history and progress | browser session or API key, anyone signed in |
 | POST | [`/api/watched/history`](#post-apiwatchedhistory) | Report the YouTube history page | browser session or API key, anyone signed in |
+| POST | [`/api/watched/takeout`](#post-apiwatchedtakeout) | Import a Takeout watch history | browser session or API key, anyone signed in |
 
 ### GET /api/extension.zip
 
@@ -5248,6 +5249,8 @@ How many videos you have watched some of and for how long, since the browser ext
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `estimated` | integer | yes |  | How many more are known only from your YouTube history page. |
+| `history_complete_to` | string | yes |  | The history has every day before this one, as 2026-12-31. Empty when that is not known. |
+| `history_days` | integer | yes |  | How many days are in the watch history. |
 | `last_at` | string (date-time) or null | yes |  | When the extension last reported. |
 | `seconds` | integer | yes |  | Seconds of video played in all, repeats included. |
 | `videos` | integer | yes |  | How many videos the extension has seen you play. |
@@ -5325,6 +5328,7 @@ What the browser extension read from your YouTube history page. Each day is join
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `complete_to` | string | no |  | Sent once the whole history before this day has been sent, as 2026-12-31. Reading can stop here next time. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `videos` | array of object | yes |  | At most 500, in the order of the page: newest first. One without a day only counts as progress. |
 | `videos[].channel` | string | no | at most 300 characters | The channel's name. |
@@ -5341,6 +5345,39 @@ What the browser extension read from your YouTube history page. Each day is join
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `changed` | integer | yes |  | How many videos got further than was known. |
+| `days` | integer | yes |  | How many days of the history changed. |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/watched/takeout
+
+Import a Takeout watch history
+
+The watch history from a Google Takeout file, in pieces, with the time of every playing. Each day is joined with what is known of it, nothing is removed, and sending the same file twice changes nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A whole watch history, read from a file by the History screen. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `complete_to` | string | no |  | Sent once the whole history before this day has been sent, as 2026-12-31. Reading can stop here next time. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `playings` | array of object | yes |  | At most 1,000, in any order. Keep a day in one request when it fits. |
+| `playings[].at` | integer | yes | 1 to 100000000000 | When it was watched, in Unix seconds. |
+| `playings[].channel` | string | no | at most 300 characters | The channel's name. |
+| `playings[].channel_id` | string | no |  |  |
+| `playings[].day` | string | yes |  | The day it was watched, where the person was, as 2026-12-31. |
+| `playings[].title` | string | no | at most 300 characters |  |
+| `playings[].video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 | `days` | integer | yes |  | How many days of the history changed. |
 | `ok` | boolean | yes |  |  |
 
@@ -5458,7 +5495,7 @@ The shapes the routes above refer to by name.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `day` | string | yes |  | As 2026-12-31, where you were. |
-| `plays` | array of string (date-time) | yes |  | Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day. |
+| `plays` | array of string (date-time) | yes |  | Each time you started it that day, earliest first. Empty when only the day is known: the times come from a Google Takeout file, or from playing it in a browser with the extension. |
 | `video` | [`Video`](#video) | yes |  |  |
 
 ### IPNames

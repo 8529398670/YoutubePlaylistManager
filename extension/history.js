@@ -1,7 +1,8 @@
 // Runs on youtube.com. On the watch history page it reads each day's videos, in
 // order, with how far each was watched, and hands them to background.js:
 // whatever is on screen when someone visits, or, after Import history in the
-// popup, everything, by scrolling to the end.
+// popup, everything, by scrolling back to where the app's history is complete,
+// or to the end.
 ( () => {
   const LOOK_EVERY_MS = 3000;
   // Scrolling gives up after this long with nothing new while in view.
@@ -13,6 +14,8 @@
   const sent = new Map();
   let openedAt = Date.now();
   let importing = false;
+  // Whether what was read goes back to where the app's history is complete.
+  let joined = false;
   // While importing, only this many sections at the end can still change.
   const OPEN_SECTIONS = 6;
   const done = new WeakMap();
@@ -77,7 +80,10 @@
       sent.set( label , { mark: mark , count: day.length } );
       rows.push( ...day );
     } );
-    if ( rows.length > 0 ) await chrome.runtime.sendMessage( { type: "history" , rows: rows , openedAt: openedAt } );
+    if ( rows.length > 0 ) {
+      const reply = await chrome.runtime.sendMessage( { type: "history" , rows: rows , openedAt: openedAt } );
+      if ( reply && reply.joined ) joined = true;
+    }
     return more;
   }
 
@@ -108,14 +114,20 @@
     let newsAt = Date.now();
     let moreAt = Date.now();
     let problem = "";
+    let ended = false;
+    // The whole page is sent again, so joined is about this import.
+    sent.clear();
+    joined = false;
     try {
       while ( !stopped && here() && Date.now() - newsAt < PATIENCE_MS ) {
         // A page out of view is not drawn, so nothing more loads. Wait for it.
         if ( document.hidden ) newsAt = moreAt = Date.now();
         if ( await collect() > 0 ) newsAt = Date.now();
+        if ( joined ) break;
         text.textContent = "Importing your watch history: " + count() + " videos so far. Keep this tab in view.";
         const more = document.querySelector( "ytd-browse ytd-continuation-item-renderer" );
-        if ( !more && count() > 0 && Date.now() - moreAt > END_MS ) break;
+        if ( !more && count() > 0 && Date.now() - moreAt > END_MS ) ended = true;
+        if ( ended ) break;
         if ( more ) {
           moreAt = Date.now();
           // Away and back, or a second look at the same place loads nothing.
@@ -125,10 +137,11 @@
         await new Promise( ( done ) => setTimeout( done , 700 ) );
       }
       await collect();
+      if ( !stopped && here() && ( joined || ended ) ) await chrome.runtime.sendMessage( { type: "complete" , openedAt: openedAt } );
     } catch ( error ) {
       problem = "The extension was updated. Reload this page and import again.";
     }
-    text.textContent = problem || ( count() > 0 ? "Imported " + count() + " videos. You can close this tab." : "No videos were found on this page." );
+    text.textContent = problem || ( count() > 0 ? "Imported " + count() + " videos" + ( joined ? ", back to where your history was complete" : "" ) + ". You can close this tab." : "No videos were found on this page." );
     button.textContent = "Close";
     button.onclick = () => holder.remove();
     importing = false;

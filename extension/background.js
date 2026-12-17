@@ -79,7 +79,7 @@ async function sendHistory( app ) {
   for ( ;; ) {
     const { pages } = await chrome.storage.local.get( "pages" );
     const batch = Object.values( pages || {} ).flat().slice( 0 , HISTORY_BATCH );
-    if ( batch.length === 0 ) return true;
+    if ( batch.length === 0 ) return sendComplete( app );
     const reply = await ask( app , "/api/watched/history" , { videos: batch } );
     if ( !reply || !( reply.ok || reply.status === 400 ) ) return later( reply );
     let left = batch.length;
@@ -92,6 +92,34 @@ async function sendHistory( app ) {
     await chrome.storage.local.set( { pages: pages } );
     await note( "" );
   }
+}
+
+// Once the app has every day before this one, it is told so.
+async function sendComplete( app ) {
+  const { newlyComplete } = await chrome.storage.local.get( "newlyComplete" );
+  if ( !newlyComplete ) return true;
+  const reply = await ask( app , "/api/watched/history" , { videos: [] , complete_to: newlyComplete } );
+  if ( !reply || !( reply.ok || reply.status === 400 ) ) return later( reply );
+  await chrome.storage.local.remove( "newlyComplete" );
+  if ( reply.ok ) await chrome.storage.local.set( { completeTo: newlyComplete } );
+  return true;
+}
+
+// Asks the app how far back its history has no gaps: a Takeout import moves
+// that, and deleting the history there undoes it.
+async function learnComplete() {
+  const { app } = await chrome.storage.local.get( "app" );
+  const reply = app ? await ask( app , "/api/watched" ) : null;
+  if ( reply && reply.ok ) await chrome.storage.local.set( { completeTo: ( await reply.json() ).history_complete_to || "" } );
+}
+
+// Everything from the page's top back to a complete day was read, so now
+// every day before the page's "Today" is complete.
+async function markComplete( openedAt ) {
+  const { paused } = await chrome.storage.local.get( "paused" );
+  if ( paused ) return;
+  await chrome.storage.local.set( { newlyComplete: dateText( new Date( openedAt ) ) , gap: "" } );
+  await send();
 }
 
 async function sendReports( app ) {
@@ -146,11 +174,12 @@ function dayOf( label , now ) {
 }
 
 // Keeps rows, in the order of the page, until the app has them. openedAt is
-// when the page was made, which its "Today" means. False if the page's
-// headings could not be read as dates; then only progress is kept.
+// when the page was made, which its "Today" means. dated is false if the page's
+// headings could not be read as dates; then only progress is kept. joined is
+// true if the rows go back past the day the app's history is complete to.
 async function saveHistory( rows , openedAt ) {
-  const { paused , pages } = await chrome.storage.local.get( [ "paused" , "pages" ] );
-  if ( paused ) return true;
+  const { paused , pages , completeTo } = await chrome.storage.local.get( [ "paused" , "pages" , "completeTo" ] );
+  if ( paused ) return { dated: true , joined: false };
   const now = new Date( openedAt );
   const read = {};
   for ( const row of rows ) {
@@ -173,7 +202,8 @@ async function saveHistory( rows , openedAt ) {
   }
   await chrome.storage.local.set( { pages: all } );
   await send();
-  return Object.keys( read ).some( Boolean ) || rows.length === 0;
+  const days = Object.keys( read ).filter( Boolean );
+  return { dated: days.length > 0 || rows.length === 0 , joined: Boolean( completeTo ) && days.some( ( day ) => day < completeTo ) };
 }
 
 // The JSON object that starts at text[ from ].
@@ -271,8 +301,14 @@ async function readHistory() {
     const reply = await fetch( HISTORY , { credentials: "include" , cache: "no-store" , signal: AbortSignal.timeout( 60000 ) } );
     const html = await reply.text();
     const rows = rowsIn( html );
-    if ( rows.length > 0 ) problem = await saveHistory( rows , openedAt ) ? "" : "dates";
-    else problem = /"LOGGED_IN"\s*:\s*true/.test( html ) ? "empty" : "signed-out";
+    if ( rows.length > 0 ) {
+      await learnComplete();
+      const { dated , joined } = await saveHistory( rows , openedAt );
+      problem = dated ? "" : "dates";
+      const { completeTo } = await chrome.storage.local.get( "completeTo" );
+      if ( joined ) await markComplete( openedAt );
+      else if ( dated ) await chrome.storage.local.set( { gap: completeTo || "" } );
+    } else problem = /"LOGGED_IN"\s*:\s*true/.test( html ) ? "empty" : "signed-out";
   } catch ( error ) {
     problem = "failed";
   }
@@ -288,6 +324,7 @@ async function readSometimes() {
 
 // Opens the history page in front, where it can scroll, and starts history.js.
 async function importHistory() {
+  await learnComplete();
   const tab = await chrome.tabs.create( { url: HISTORY , active: true } );
   for ( let tries = 0; tries < 60; tries += 1 ) {
     await new Promise( ( done ) => setTimeout( done , 500 ) );
@@ -324,9 +361,9 @@ async function connect( code ) {
 }
 
 async function state() {
-  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" ] );
+  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages , gap } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" , "gap" ] );
   return { origin: app ? app.origin : "" , paused: Boolean( paused ) , problem: problem || "" , sentAt: sentAt || 0 , waiting: ( await waiting() ).length + Object.values( pages || {} ).flat().length ,
-    daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" };
+    daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" , gap: gap || "" };
 }
 
 // Answers whether tracking is paused, so the page forgets what it has so far.
@@ -341,6 +378,7 @@ async function watched( report ) {
 const ANSWERS = {
   watched: ( message ) => watched( message.report ),
   history: ( message ) => inTurn( () => saveHistory( message.rows , message.openedAt ) ),
+  complete: ( message ) => inTurn( () => markComplete( message.openedAt ) ),
   import: () => importHistory(),
   daily: async ( message ) => {
     await chrome.storage.local.set( { noDaily: !message.on } );
@@ -355,8 +393,9 @@ const ANSWERS = {
 chrome.runtime.onMessage.addListener( ( message , sender , answer ) => {
   // A web page's script may report what it plays and what its history says,
   // and nothing else.
+  const fromPage = [ "watched" , "history" , "complete" ];
   const own = ( sender.url || "" ).startsWith( chrome.runtime.getURL( "" ) );
-  if ( sender.id !== chrome.runtime.id || !Object.hasOwn( ANSWERS , message.type ) || ( !own && message.type !== "watched" && message.type !== "history" ) ) return false;
+  if ( sender.id !== chrome.runtime.id || !Object.hasOwn( ANSWERS , message.type ) || ( !own && !fromPage.includes( message.type ) ) ) return false;
   Promise.resolve( ANSWERS[ message.type ]( message ) ).then( ( result ) => answer( result ?? null ) , () => answer( null ) );
   return true;
 } );

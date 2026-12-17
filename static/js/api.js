@@ -321,9 +321,10 @@ const Api = {
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
   playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
 
-  // What the browser extension has sent: the history, and how much of each
-  // video was watched.
+  // The history, from Google Takeout and the browser extension, and how much
+  // of each video was watched.
   history( offset , params )   { return this.request( "/api/history" + this.query( { offset: offset , ...params } ) ); },
+  sendTakeout( playings , completeTo ) { return this.post( "/api/watched/takeout" , { playings: playings , complete_to: completeTo } ); },
   watched()                    { return this.request( "/api/watched" ); },
   clearWatched()               { return this.post( "/api/watched/clear" ); },
 

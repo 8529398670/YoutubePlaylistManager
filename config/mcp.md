@@ -1197,7 +1197,7 @@ Give one of your devices a name (at most 80 characters; empty clears it). expect
 
 ## list_history
 
-What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.
+What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.
 
 |  |  |
 |---|---|
@@ -1235,7 +1235,7 @@ Where your account is signed in, a page at a time: id, when it started and was l
 
 ## list_playlists
 
-Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).
+Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).
 
 |  |  |
 |---|---|
@@ -1591,4 +1591,5 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/watched`](api.md#post-apiwatched) | Sent by the browser extension while a video plays. |
 | [`POST /api/watched/history`](api.md#post-apiwatchedhistory) | Sent by the browser extension, from a page only it can read. |
+| [`POST /api/watched/takeout`](api.md#post-apiwatchedtakeout) | A whole watch history, read from a file by the History screen. |
 | [`POST /mcp`](api.md#post-mcp) | The MCP endpoint itself. |

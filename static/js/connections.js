@@ -108,7 +108,8 @@ const Connections = {
     const words = !any ? I18n.get( "connections.watch_none" ) : I18n.get( "connections.watch_facts" )
       .replace( "{time}" , Videos.total( watched.seconds ) ).replace( "{count}" , Videos.count( watched.videos ) ).replace( "{estimated}" , Videos.count( watched.estimated ) ).replace( "{when}" , Dom.ago( new Date( watched.last_at ) ) );
     Dom.text( Dom.get( "watch-facts" ) , words );
-    Dom.show( Dom.get( "watch-clear" ) , any );
+    // A history from Google Takeout alone has no watch time.
+    Dom.show( Dom.get( "watch-clear" ) , any || watched.history_days > 0 );
   },
 
   paintChannel( status ) {

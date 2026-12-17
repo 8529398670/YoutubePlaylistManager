@@ -161,7 +161,7 @@ def playlist_row( found: owned.Playlist , slug: str ) -> PlaylistRow:
 
 @route(
     "GET /api/playlists" , summary="List playlists" ,
-    tag=TAG , description="Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP)." ,
+    tag=TAG , description="Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP)." ,
     mcp="list_playlists" , read_only=True ,
 )
 def list_playlists( request: Request , body: Page ) -> PlaylistsReply:
@@ -217,7 +217,7 @@ class HistoryEntry( Reply ):
 
     api_name: ClassVar[ str ] = "HistoryEntry"
     day: Annotated[ str , Meta( description="As 2026-12-31, where you were." ) ]
-    plays: Annotated[ list[ DateTime ] , Meta( description="Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day." ) ]
+    plays: Annotated[ list[ DateTime ] , Meta( description="Each time you started it that day, earliest first. Empty when only the day is known: the times come from a Google Takeout file, or from playing it in a browser with the extension." ) ]
     video: Video
 
 
@@ -240,7 +240,7 @@ def history_video( entry: history.Entry , known: dict[ str , Any ] | None , prog
 
 @route(
     "GET /api/history" , summary="List the watch history" ,
-    tag=TAG , description="What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days." ,
+    tag=TAG , description="What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days." ,
     mcp="list_history" , read_only=True ,
 )
 def list_history( request: Request , body: ListHistory ) -> HistoryReply:

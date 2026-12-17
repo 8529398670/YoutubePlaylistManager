@@ -100,6 +100,10 @@
       "route": "POST /api/watched/history"
     },
     {
+      "reason": "A whole watch history, read from a file by the History screen.",
+      "route": "POST /api/watched/takeout"
+    },
+    {
       "reason": "The MCP endpoint itself.",
       "route": "POST /mcp"
     }
@@ -2759,7 +2763,7 @@
         "readOnlyHint": true,
         "title": "List the watch history"
       },
-      "description": "What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.",
+      "description": "What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2845,7 +2849,7 @@
         "readOnlyHint": true,
         "title": "List playlists"
       },
-      "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).",
+      "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

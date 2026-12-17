@@ -1,9 +1,10 @@
-// The History screen: what the browser extension read from this person's
-// YouTube history page and saw them play, under a heading for each day.
+// The History screen: what this person watched, from their Google
+// Takeout file and the browser extension, under a heading for each day.
 const WatchHistory = {
   init() {
     Dom.show( Dom.get( "history-panel" ) , true );
     Pager.search( "history-table" , "history-search" , () => this.refresh() );
+    Takeout.init();
     Dom.get( "history-kind" ).addEventListener( "change" , () => this.refresh() );
     Dom.get( "history-until" ).addEventListener( "change" , () => this.refresh() );
     Changes.watch( "youtube" , { screen: "history" , refresh: () => this.refresh() } );

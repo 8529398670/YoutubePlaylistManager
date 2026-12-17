@@ -497,7 +497,7 @@
             "type": "string"
           },
           "plays": {
-            "description": "Each time you started it that day, earliest first. Empty unless you played it in a browser with the extension: YouTube's page only tells the day.",
+            "description": "Each time you started it that day, earliest first. Empty when only the day is known: the times come from a Google Takeout file, or from playing it in a browser with the extension.",
             "items": {
               "format": "date-time",
               "type": "string"
@@ -11568,7 +11568,7 @@
     },
     "/api/history": {
       "get": {
-        "description": "What you watched on YouTube, newest first, a page at a time, as the browser extension read it from your YouTube history page and saw you play it. A video is there once for each day you watched it, with the time of each playing the extension saw. Its watched field says how far you got, over all days.",
+        "description": "What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.",
         "operationId": "get_api_history",
         "parameters": [
           {
@@ -17904,7 +17904,7 @@
     },
     "/api/playlists": {
       "get": {
-        "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; what the browser extension read of your history is in GET /api/history (list_history over MCP).",
+        "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).",
         "operationId": "get_api_playlists",
         "parameters": [
           {
@@ -18536,6 +18536,14 @@
                       "description": "How many more are known only from your YouTube history page.",
                       "type": "integer"
                     },
+                    "history_complete_to": {
+                      "description": "The history has every day before this one, as 2026-12-31. Empty when that is not known.",
+                      "type": "string"
+                    },
+                    "history_days": {
+                      "description": "How many days are in the watch history.",
+                      "type": "integer"
+                    },
                     "last_at": {
                       "description": "When the extension last reported.",
                       "format": "date-time",
@@ -18555,6 +18563,8 @@
                   },
                   "required": [
                     "estimated",
+                    "history_complete_to",
+                    "history_days",
                     "last_at",
                     "seconds",
                     "videos"
@@ -18818,6 +18828,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "complete_to": {
+                    "description": "Sent once the whole history before this day has been sent, as 2026-12-31. Reading can stop here next time.",
+                    "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                    "type": "string"
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -18875,7 +18890,6 @@
                       "type": "object"
                     },
                     "maxItems": 500,
-                    "minItems": 1,
                     "type": "array"
                   }
                 },
@@ -18946,6 +18960,133 @@
           "Watch progress"
         ],
         "x-mcp-http": "Sent by the browser extension, from a page only it can read."
+      }
+    },
+    "/api/watched/takeout": {
+      "post": {
+        "description": "The watch history from a Google Takeout file, in pieces, with the time of every playing. Each day is joined with what is known of it, nothing is removed, and sending the same file twice changes nothing.",
+        "operationId": "post_api_watched_takeout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "complete_to": {
+                    "description": "Sent once the whole history before this day has been sent, as 2026-12-31. Reading can stop here next time.",
+                    "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "playings": {
+                    "description": "At most 1,000, in any order. Keep a day in one request when it fits.",
+                    "items": {
+                      "properties": {
+                        "at": {
+                          "description": "When it was watched, in Unix seconds.",
+                          "maximum": 100000000000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "channel": {
+                          "description": "The channel's name.",
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "channel_id": {
+                          "pattern": "^[A-Za-z0-9_-]{0,64}$",
+                          "type": "string"
+                        },
+                        "day": {
+                          "description": "The day it was watched, where the person was, as 2026-12-31.",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "day",
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "playings"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "days": {
+                      "description": "How many days of the history changed.",
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import a Takeout watch history",
+        "tags": [
+          "Watch progress"
+        ],
+        "x-mcp-http": "A whole watch history, read from a file by the History screen."
       }
     },
     "/api/youtube": {

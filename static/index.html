@@ -386,6 +386,22 @@
         <section class="view view-wide" data-view="history" data-path="/history" id="history-panel" hidden>
           <h2 class="view-title" data-i18n="history.heading"></h2>
           <p class="view-description" data-i18n="history.description"></p>
+          <details class="card card-collapse" data-write>
+            <summary class="card-header" data-i18n="history.takeout_heading"></summary>
+            <div class="card-body">
+              <p data-i18n="history.takeout_description"></p>
+              <ol class="ps-3">
+                <li class="mb-2"><a href="https://takeout.google.com/settings/takeout/custom/youtube" target="_blank" rel="noopener noreferrer" data-i18n="history.takeout_link"></a> <span data-i18n="history.takeout_pick"></span></li>
+                <li class="mb-2" data-i18n="history.takeout_format"></li>
+                <li data-i18n="history.takeout_export"></li>
+              </ol>
+              <div class="row"><div class="col-md-8 col-xl-6">
+                <label for="takeout-file" class="form-label" data-i18n="history.takeout_label"></label>
+                <input id="takeout-file" class="form-control" type="file" multiple accept=".zip,.json,.html,application/zip,application/json,text/html" />
+              </div></div>
+              <p id="takeout-status" class="mt-3 mb-0" role="status"></p>
+            </div>
+          </details>
           <section class="card">
             <div class="card-body">
               <div class="row g-2">
@@ -1796,6 +1812,7 @@
   <script src="/js/live.js"></script>
   <script src="/js/videos.js"></script>
   <script src="/js/library.js"></script>
+  <script src="/js/takeout.js"></script>
   <script src="/js/history.js"></script>
   <script src="/js/connections.js"></script>
   <script src="/js/youtube_setup.js"></script>

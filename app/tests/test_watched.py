@@ -155,20 +155,53 @@ class WatchedTest( RoutesTestCase ):
         _ , reply = self.call( "GET" , "/api/history" , cookie=self.user_cookie )
         self.assertEqual( [ ( each[ "video" ][ "title" ] , len( each[ "plays" ] ) ) for each in reply[ "entries" ] ] , [ ( "v3" , 1 ) , ( "v1" , 2 ) , ( "v2" , 0 ) ] )
 
+    def takeout( self , *playings: tuple[ str , int ] , complete_to: str = "" ) -> int:
+        rows = [ { "video_id": video , "at": at , "day": "2026-12-17" , "title": f"Takeout {video}" , "channel": "Baker" } for video , at in playings ]
+        status , reply = self.call( "POST" , "/api/watched/takeout" , key=self.key , body={ "playings": rows , "complete_to": complete_to } )
+        self.assertEqual( status , 200 , reply )
+        return reply[ "days" ]
+
+    def test_takeout_is_joined_with_what_is_known( self ) -> None:
+        start = 1_797_500_000
+        self.page( *( { "video_id": key , "title": f"Page {key}" , "day": "2026-12-17" } for key in ( "new" , "v2" , "v1" ) ) )
+        self.report( day="2026-12-17" , at=start )  # v1, as the extension timed it
+        playings = [ ( "v1" , start + 40 ) , ( "v1" , start + 90 ) , ( "v3" , start + 600 ) , ( "v2" , start + 900 ) , ( "v1" , start - 5000 ) ]
+        self.assertEqual( self.takeout( *playings ) , 1 )
+        self.assertEqual( self.takeout( *playings ) , 0 )
+        _ , reply = self.call( "GET" , "/api/history" , cookie=self.user_cookie )
+        found = [ ( each[ "video" ][ "title" ] , [ round( datetime.fromisoformat( play ).timestamp() ) - start for play in each[ "plays" ] ] ) for each in reply[ "entries" ] ]
+        self.assertEqual( found , [ ( "Page new" , [] ) , ( "Page v2" , [ 900 ] ) , ( "Takeout v3" , [ 600 ] ) , ( "Page v1" , [ -5000 , 0 , 90 ] ) ] )
+        self.assertEqual( reply[ "entries" ][ 2 ][ "video" ][ "channel_title" ] , "Baker" )
+
+    def test_how_far_the_history_is_complete( self ) -> None:
+        def complete() -> str:
+            return str( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ][ "history_complete_to" ] )
+
+        self.assertEqual( complete() , "" )
+        self.takeout( ( "v1" , 1_797_500_000 ) , complete_to="2026-12-17" )
+        self.takeout( complete_to="2026-12-10" )  # an older file
+        self.assertEqual( complete() , "2026-12-17" )
+        self.assertEqual( self.call( "POST" , "/api/watched/history" , key=self.key , body={ "videos": [] , "complete_to": "2026-12-19" } )[ 0 ] , 200 )
+        self.assertEqual( complete() , "2026-12-19" )
+        self.assertEqual( self.call( "POST" , "/api/watched/history" , key=self.key , body={ "videos": [] , "complete_to": "2026-02-30" } )[ 0 ] , 400 )
+
     def test_clearing_and_deleting_the_account( self ) -> None:
         self.report()
+        for user in ( self.user , self.admin ):
+            history.set_complete( self.store , user.id , "2026-12-17" )
         for user in ( self.user , self.admin ):
             history.read_page( self.store , user.id , { "2026-12-17": [ { "video": "v1" } ] } )
         watched.add( self.store , self.admin.id , [ watched.Report( "v1" , RUN , 100 , 10 , [ [ 0 , 10 ] ] ) ] )
         self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ][ "videos" ] , 1 )
         self.assertEqual( self.call( "POST" , "/api/watched/clear" , key=self.key )[ 0 ] , 200 )
-        self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ] , { "videos": 0 , "estimated": 0 , "seconds": 0 , "last_at": None } )
+        self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ] , { "videos": 0 , "estimated": 0 , "seconds": 0 , "last_at": None , "history_days": 0 , "history_complete_to": "" } )
         self.assertEqual( history.entries( self.store , self.user.id ) , [] )
         youtube_accounts.sweep( self.store )
         self.assertEqual( ( len( watched.everything( self.store , self.admin.id ) ) , len( history.entries( self.store , self.admin.id ) ) ) , ( 1 , 1 ) )
         self.store.delete( BUCKET_USERS , self.admin.id )
         youtube_accounts.sweep( self.store )
         self.assertEqual( ( watched.everything( self.store , self.admin.id ) , history.entries( self.store , self.admin.id ) ) , ( [] , [] ) )
+        self.assertEqual( history.complete_to( self.store , self.admin.id ) , "" )
 
     def test_the_download_is_the_extension( self ) -> None:
         self.assertEqual( self.call( "GET" , "/api/extension.zip" )[ 0 ] , 401 )
