@@ -7,7 +7,8 @@ app.accent and app.initials in config.yaml (app/routes/brand.py serves them),
 so a new app has its own icon and color from its first run, and changing
 those settings changes every one of them on the next page load. An app with a
 real logo puts a square static/icon.png (512px or larger) in place and every
-one of them shows that instead.
+one of them shows that instead; a static/apple-touch-icon.png beside it, with
+no transparent corners, is used for the iPhone home screen.
 
 The accent is also the Mono theme's main color (theme.js reads it from
 /js/brand.js), so in Mono the tab icon and the buttons on the page match.
@@ -502,11 +503,13 @@ def manifest( brand: Brand ) -> bytes:
     } , indent=2 ) + "\n" ).encode()
 
 
-def build( brand: Brand , own: bytes | None = None ) -> dict[ str , tuple[ bytes , str ] ]:
+def build( brand: Brand , own: bytes | None = None , own_touch: bytes | None = None ) -> dict[ str , tuple[ bytes , str ] ]:
     """Every file, by path: (body, content type). own is static/icon.png's
     bytes, or None for the monogram. With no imaging library to resize it,
     an own icon is sent as it is for every size and the browser scales it; a
-    file that is not a PNG is ignored."""
+    file that is not a PNG is ignored. own_touch is static/apple-touch-icon.png,
+    used beside own for the iPhone home screen, where transparent corners
+    would show black; without it own is sent there too."""
     files: dict[ str , tuple[ bytes , str ] ] = {
         "/site.webmanifest": ( manifest( brand ) , "application/manifest+json" ) ,
         "/js/brand.js": ( brand.script() , "text/javascript; charset=utf-8" ) ,
@@ -517,6 +520,8 @@ def build( brand: Brand , own: bytes | None = None ) -> dict[ str , tuple[ bytes
         files[ "/icon.svg" ] = ( wrap_png( own ) , "image/svg+xml" )
         for path in ( "/icon-192.png" , "/icon-512.png" , "/apple-touch-icon.png" ):
             files[ path ] = ( own , "image/png" )
+        if own_touch and png_size( own_touch ):
+            files[ "/apple-touch-icon.png" ] = ( own_touch , "image/png" )
         return files
     small = [ ( size , picture( brand , size ) ) for size in ( 16 , 32 , 48 ) ]
     files[ "/favicon.ico" ] = ( ico( small ) , "image/x-icon" )

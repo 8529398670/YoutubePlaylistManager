@@ -1,5 +1,5 @@
 """The icon files, the manifest and /js/brand.js (app/core/brand.py). Each
-is made on first ask and kept until a setting or static/icon.png changes.
+is made on first ask and kept until a setting or the app's own logo changes.
 Go's twin is server/brand/handler.go."""
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ from app.core.static_files import etag , etag_matches
 # The file an app puts in static/ to use its own logo: a square PNG, 512px or
 # larger.
 OWN_ICON = "icon.png"
+# Beside it, optional: the same logo filling the whole square, 180px, for the
+# iPhone home screen.
+OWN_TOUCH_ICON = "apple-touch-icon.png"
 
 # What routes() serves. Every page's <head> links them.
 PATHS = (
@@ -28,6 +31,7 @@ PATHS = (
 class Icons:
     def __init__( self , static_dir: Path ) -> None:
         self.own_path = static_dir / OWN_ICON
+        self.own_touch_path = static_dir / OWN_TOUCH_ICON
         self._lock = threading.Lock()
         self._key: tuple[ str , ... ] | None = None
         self._files: dict[ str , tuple[ bytes , str ] ] = {}
@@ -35,16 +39,14 @@ class Icons:
     def current( self , name: str , accent: str , initials: str , look: str = "" ) -> dict[ str , tuple[ bytes , str ] ]:
         """Every file for the settings as they are now. Drawing takes most of
         a second, so it runs once per change, off the event loop."""
-        try:
-            own = self.own_path.read_bytes()
-        except OSError:
-            own = b""
+        own = _read( self.own_path )
+        own_touch = _read( self.own_touch_path )
         made = brand.from_settings( name , accent , initials , look )
-        key = ( made.name , made.initials , made.accent , made.look , etag( own ) if own else "" )
+        key = ( made.name , made.initials , made.accent , made.look , etag( own ) if own else "" , etag( own_touch ) if own_touch else "" )
         with self._lock:
             if self._key == key:
                 return self._files
-            self._files = brand.build( made , own or None )
+            self._files = brand.build( made , own or None , own_touch or None )
             self._key = key
             return self._files
 
@@ -60,6 +62,14 @@ class Icons:
         if etag_matches( request.headers.get( "if-none-match" , "" ) , tag ):
             return Response( status_code=304 , headers=headers )
         return Response( body , media_type=kind , headers=headers )
+
+
+def _read( path: Path ) -> bytes:
+    """The file's bytes, or empty when it is not there."""
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b""
 
 
 def routes( static_dir: Path ) -> list[ Route ]:
