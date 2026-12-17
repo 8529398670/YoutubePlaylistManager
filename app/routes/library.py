@@ -126,6 +126,7 @@ class PlaylistRow( Reply ):
 
     api_name: ClassVar[ str ] = "Playlist"
     id: str
+    slug: Annotated[ str , Meta( description="Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it." ) ]
     title: str
     description: str
     privacy: str
@@ -138,9 +139,9 @@ class PlaylistsReply( Paged ):
     playlists: list[ PlaylistRow ]
 
 
-def playlist_row( found: owned.Playlist ) -> PlaylistRow:
+def playlist_row( found: owned.Playlist , slug: str ) -> PlaylistRow:
     return PlaylistRow(
-        id=found.id , title=found.title , description=found.description , privacy=found.privacy , thumbnail=found.thumbnail ,
+        id=found.id , slug=slug , title=found.title , description=found.description , privacy=found.privacy , thumbnail=found.thumbnail ,
         count=len( found.items ) , synced_at=to_iso( found.synced_at ) ,
     )
 
@@ -151,12 +152,14 @@ def playlist_row( found: owned.Playlist ) -> PlaylistRow:
     mcp="list_playlists" , read_only=True ,
 )
 def list_playlists( request: Request , body: Page ) -> PlaylistsReply:
-    page = cut_page( [ playlist_row( found ) for found in owned.playlists( get_store( request ) , actor_from( request ).user.id ) ] , body )
+    found = owned.playlists( get_store( request ) , actor_from( request ).user.id )
+    slugs = owned.slugs( found )
+    page = cut_page( [ playlist_row( each , slugs[ each.id ] ) for each in found ] , body )
     return PlaylistsReply( playlists=page.pop( "rows" ) , **page )
 
 
 class PlaylistVideos( Page , kw_only=True ):
-    playlist_id: Annotated[ str , PATH , Meta( description="The playlist's id, from GET /api/playlists (list_playlists over MCP)." ) ]
+    playlist_id: Annotated[ str , PATH , Meta( description="The playlist's id or slug, from GET /api/playlists (list_playlists over MCP)." ) ]
 
 
 class PlaylistReply( Paged ):
@@ -172,10 +175,11 @@ class PlaylistReply( Paged ):
 )
 def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     store = get_store( request )
-    found = owned.playlist( store , actor_from( request ).user.id , body.playlist_id )
-    if found is None:
+    match = owned.playlist_called( store , actor_from( request ).user.id , body.playlist_id )
+    if match is None:
         raise Refused( 404 , "no such playlist" )
+    found , slug = match
     known = Catalog( store ).videos( item[ "video" ] for item in found.items )
     rows = [ video_row( known[ item[ "video" ] ] ) for item in found.items if item[ "video" ] in known ]
     page = cut_page( rows , body )
-    return PlaylistReply( playlist=playlist_row( found ) , seconds=sum( row.duration or 0 for row in rows ) , videos=page.pop( "rows" ) , **page )
+    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , videos=page.pop( "rows" ) , **page )

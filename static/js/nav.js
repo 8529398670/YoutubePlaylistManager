@@ -7,6 +7,11 @@
 // declares (static_files.py / static.go read them), so a reload works and
 // any other path is still a real 404.
 //
+// A screen that shows one of many things has data-path-under="/playlists"
+// instead: every path one segment below that is its own (/playlists/road-trip),
+// and the screen reads which one with Nav.under(). data-nav-as names the
+// sidebar link to mark while it shows.
+//
 // A card can have a path too (/account/two-factor): that opens the screen it
 // is on and scrolls to it. Links from before screens had paths (#users,
 // #two-factor) are turned into their path on load, so old bookmarks work.
@@ -97,7 +102,17 @@ const Nav = {
 
   pathOf( name ) {
     const view = document.querySelector( '.view[data-view="' + name + '"]' );
-    return view ? view.getAttribute( "data-path" ) : "/";
+    return view ? view.getAttribute( "data-path" ) || view.getAttribute( "data-path-under" ) : "/";
+  },
+
+  // The last segment of the address, for a data-path-under screen.
+  under() {
+    const last = this.clean( window.location.pathname ).split( "/" ).pop();
+    try {
+      return decodeURIComponent( last );
+    } catch ( error ) {
+      return last;
+    }
   },
 
   // "/admin/users/" and "/admin/users" are the same screen.
@@ -108,7 +123,8 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
-    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path );
+    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path )
+      || Dom.all( "[data-path-under]" ).find( ( each ) => each.getAttribute( "data-path-under" ) === path.replace( /\/[^/]+$/ , "" ) );
     const view = node && node.closest( ".view" );
     if ( !view || !this.available( view.getAttribute( "data-view" ) ) ) return null;
     if ( node !== view && node.hidden ) return null;
@@ -143,8 +159,10 @@ const Nav = {
     Dom.all( ".view" ).forEach( function ( view ) {
       view.classList.toggle( "view-active" , view.getAttribute( "data-view" ) === name );
     } );
+    const showing = document.querySelector( '.view[data-view="' + name + '"]' );
+    const marked = ( showing && showing.getAttribute( "data-nav-as" ) ) || name;
     Dom.all( "[data-nav]" ).forEach( function ( link ) {
-      const active = link.getAttribute( "data-nav" ) === name;
+      const active = link.getAttribute( "data-nav" ) === marked;
       link.classList.toggle( "active" , active );
       if ( active ) link.setAttribute( "aria-current" , "page" );
       else link.removeAttribute( "aria-current" );

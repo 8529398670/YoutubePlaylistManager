@@ -403,7 +403,7 @@ A playlist and its videos in order, a page at a time.
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `playlist_id` | path | string | yes |  | The playlist's id, from GET /api/playlists (list_playlists over MCP). |
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 
@@ -5531,6 +5531,7 @@ One of these:
 | `description` | string | yes |  |  |
 | `id` | string | yes |  |  |
 | `privacy` | string | yes |  |  |
+| `slug` | string | yes |  | Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it. |
 | `synced_at` | string (date-time) or null | yes |  |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |

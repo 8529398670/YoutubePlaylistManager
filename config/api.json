@@ -1487,6 +1487,10 @@
           "privacy": {
             "type": "string"
           },
+          "slug": {
+            "description": "Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it.",
+            "type": "string"
+          },
           "synced_at": {
             "format": "date-time",
             "type": [
@@ -1506,6 +1510,7 @@
           "description",
           "id",
           "privacy",
+          "slug",
           "synced_at",
           "thumbnail",
           "title"
@@ -17750,7 +17755,7 @@
         "operationId": "get_api_playlists_playlist_id",
         "parameters": [
           {
-            "description": "The playlist's id, from GET /api/playlists (list_playlists over MCP).",
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
             "in": "path",
             "name": "playlist_id",
             "required": true,

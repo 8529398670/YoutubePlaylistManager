@@ -3,6 +3,8 @@ and their playlists (one record each, its videos in order). Private, so it is
 in the encrypted store rather than the catalog."""
 from __future__ import annotations
 
+import re
+from collections import Counter
 from dataclasses import dataclass , field
 from datetime import datetime
 from typing import Any
@@ -59,6 +61,27 @@ def playlists( store: Store , user_id: int ) -> list[ Playlist ]:
 def playlist( store: Store , user_id: int , playlist_id: str ) -> Playlist | None:
     record = store.get( BUCKET_YT_PLAYLISTS , _key( user_id , playlist_id ) )
     return None if record is None else Playlist.from_record( record )
+
+
+def slugs( found: list[ Playlist ] ) -> dict[ str , str ]:
+    """Each playlist's name in a web address, by its id: "Road Trip!" is
+    road-trip. Two that would share one both get their id on the end, so an
+    address never opens the wrong one, and a title with no letters or digits
+    is its id alone."""
+    plain = { each.id: re.sub( r"[\W_]+" , "-" , each.title.lower() ).strip( "-" ) for each in found }
+    shared = Counter( plain.values() )
+    return { key: slug if slug and shared[ slug ] == 1 else f"{slug}-{key}".lstrip( "-" ) for key , slug in plain.items() }
+
+
+def playlist_called( store: Store , user_id: int , name: str ) -> tuple[ Playlist , str ] | None:
+    """The playlist with this id or slug, and its slug."""
+    found = playlists( store , user_id )
+    by_id = slugs( found )
+    for wanted in ( lambda each: each.id == name , lambda each: by_id[ each.id ] == name ):
+        for each in found:
+            if wanted( each ):
+                return each , by_id[ each.id ]
+    return None
 
 
 def save_playlist( store: Store , found: Playlist ) -> None:

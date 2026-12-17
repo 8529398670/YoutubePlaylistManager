@@ -6,10 +6,12 @@ import json
 import sqlite3
 import tarfile
 import io
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from app.core import backup
+from app.core.static_files import StaticServer
 from app.library import owned , sync
 from app.library.catalog import Catalog , Filter , match_query , seconds_of
 from app.models import users , youtube_accounts
@@ -144,6 +146,24 @@ class SyncTest( RoutesTestCase ):
             self.assertEqual( ( status , theirs[ rows ] ) , ( 200 , [] ) )
         self.assertEqual( self.call( "GET" , "/api/playlists/PL1" , cookie=self.user_cookie )[ 0 ] , 200 )
         self.assertEqual( self.call( "GET" , "/api/playlists/PL1" , cookie=self.admin_cookie )[ 0 ] , 404 )
+
+    def test_a_playlist_opens_by_the_name_in_its_address( self ) -> None:
+        self.sync()
+        for key , title in ( ( "PLa" , "Road Trip!" ) , ( "PLb" , "Été 2026" ) , ( "PLc" , "Same" ) , ( "PLd" , "same?" ) , ( "PLe" , "🎵" ) ):
+            owned.save_playlist( self.store , owned.Playlist( id=key , user_id=self.user.id , title=title ) )
+        _ , found = self.call( "GET" , "/api/playlists" , cookie=self.user_cookie )
+        slugs = { row[ "id" ]: row[ "slug" ] for row in found[ "playlists" ] }
+        slugs.pop( "PL1" )
+        self.assertEqual( slugs , { "PLa": "road-trip" , "PLb": "été-2026" , "PLc": "same-PLc" , "PLd": "same-PLd" , "PLe": "PLe" } )
+        for key , slug in slugs.items():
+            status , page = self.call( "GET" , "/api/playlists/" + slug , cookie=self.user_cookie )
+            self.assertEqual( ( status , page[ "playlist" ][ "id" ] ) , ( 200 , key ) )
+        self.assertEqual( self.call( "GET" , "/api/playlists/same" , cookie=self.user_cookie )[ 0 ] , 404 )
+
+    def test_a_playlists_address_is_a_page( self ) -> None:
+        server = StaticServer( Path( __file__ ).resolve().parents[ 2 ] / "static" )
+        for page , served in ( ( "playlists" , True ) , ( "playlists/road-trip" , True ) , ( "playlists/a/b" , False ) , ( "playlists/.env" , False ) , ( "library/x" , False ) ):
+            self.assertEqual( server.is_screen( page ) , served , page )
 
     def test_disconnecting_forgets_what_was_read( self ) -> None:
         self.sync()

@@ -800,7 +800,8 @@ playlists:
   privacy_unlisted: "Unlisted"
   privacy_public: "Public"
   facts: "Videos: {count}. Total length: {length}."
-  close_button: "Close"
+  one_heading: "Playlist"
+  all_link: "All playlists"
   empty: "No playlists yet. Connect YouTube on the Connections screen."
   videos_empty: "This playlist is empty."
 

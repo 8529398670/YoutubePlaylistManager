@@ -355,14 +355,15 @@
               </div>
             </div>
           </section>
-          <section class="card" id="playlist-card" hidden>
+        </section>
+
+        <section class="view view-wide" data-view="playlist" data-path-under="/playlists" data-nav-as="playlists" id="playlist-panel" hidden>
+          <h2 id="playlist-title" class="view-title text-break" data-i18n="playlists.one_heading"></h2>
+          <p id="playlist-facts" class="view-description"></p>
+          <p><a href="/playlists" data-i18n="playlists.all_link"></a></p>
+          <section class="card">
             <div class="card-body">
-              <div class="d-flex align-items-start justify-content-between gap-2">
-                <h3 id="playlist-title" class="card-title text-break"></h3>
-                <button id="playlist-close" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="playlists.close_button"></button>
-              </div>
-              <p id="playlist-facts" class="small text-body-secondary mb-0"></p>
-              <div class="table-responsive mt-3">
+              <div class="table-responsive">
                 <table id="playlist-table" class="table table-hover align-middle mb-0" data-empty="playlists.videos_empty">
                   <thead>
                     <tr>

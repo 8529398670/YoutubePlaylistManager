@@ -42,6 +42,9 @@ BINARY_CACHE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 # The paths of the app's screens and cards, as index.html declares them
 # (<section class="view" data-view="users" data-path="/admin/users">).
 SCREEN_PATH = re.compile( r'data-path="/([a-z0-9-]+(?:/[a-z0-9-]+)*)"' )
+# A screen that shows one of many things (data-path-under="/playlists") has
+# every path one segment below that: /playlists/road-trip.
+SCREEN_PATH_UNDER = re.compile( r'data-path-under="/([a-z0-9-]+(?:/[a-z0-9-]+)*)"' )
 
 # The signed-out page says why someone is there by its path: a login link that
 # did not work, a sign-in that took too long, a session that ended.
@@ -117,7 +120,7 @@ class StaticServer:
         self.root = root.resolve()
         self.index_file = index_file
         # index.html's paths, kept until the file changes.
-        self._screens: tuple[ int , frozenset[ str ] ] = ( -1 , frozenset() )
+        self._screens: tuple[ int , frozenset[ str ] , frozenset[ str ] ] = ( -1 , frozenset() , frozenset() )
 
     def resolve( self , request_path: str ) -> Path | None:
         """Turn a request path into a file path under the root, or None. The
@@ -140,19 +143,21 @@ class StaticServer:
             return None
         return candidate
 
-    def screen_paths( self ) -> frozenset[ str ]:
-        """The paths index.html declares with data-path, without the leading
-        slash. Read again whenever the file changes, so a pruned feature or a
+    def is_screen( self , page: str ) -> bool:
+        """Whether index.html declares this path (no leading slash), with
+        data-path or as one segment below a data-path-under. Read again whenever the file changes, so a pruned feature or a
         new screen needs nothing registered here."""
         path = self.resolve( self.index_file )
         try:
             stamp = path.stat().st_mtime_ns if path is not None else -1
             if stamp != self._screens[ 0 ]:
-                found = frozenset( SCREEN_PATH.findall( path.read_text( encoding="utf-8" ) ) )
-                self._screens = ( stamp , found )
+                text = path.read_text( encoding="utf-8" )
+                self._screens = ( stamp , frozenset( SCREEN_PATH.findall( text ) ) , frozenset( SCREEN_PATH_UNDER.findall( text ) ) )
         except OSError:
-            return frozenset()
-        return self._screens[ 1 ]
+            return False
+        _ , exact , under = self._screens
+        parent , _ , last = page.rpartition( "/" )
+        return page in exact or ( parent in under and last != "" and not last.startswith( "." ) )
 
     def _read_text_asset( self , path: Path , accepts_gzip: bool , if_none_match: str ) -> tuple[ bytes | None , str , bool ]:
         """The body to send (None for a 304), its tag, and whether it is gzipped.
@@ -182,7 +187,7 @@ class StaticServer:
         # with a credential in the path have their own routes (/login/...,
         # /join/...).
         path = self.resolve( request_path )
-        if ( path is None or not path.is_file() ) and ( page in SIGNED_OUT_PATHS or page in await run_in_threadpool( self.screen_paths ) ):
+        if ( path is None or not path.is_file() ) and ( page in SIGNED_OUT_PATHS or await run_in_threadpool( self.is_screen , page ) ):
             path = self.resolve( self.index_file )
         if path is None or not path.is_file():
             return _not_found( request )

@@ -2669,7 +2669,7 @@
             "type": "integer"
           },
           "playlist_id": {
-            "description": "The playlist's id, from GET /api/playlists (list_playlists over MCP).",
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
             "type": "string"
           }
         },

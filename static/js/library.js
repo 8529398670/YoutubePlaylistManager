@@ -4,12 +4,13 @@
 const Library = {
   // The channel the Library is narrowed to, from a press on Subscriptions.
   channel: null,
-  playlist: null,
+  // The playlist showing: the address it was opened at, and its id.
+  playlist: { address: null , id: null },
 
   // Nothing is read here: opening a screen makes its watcher refresh, so a
   // page load only asks for the screen it shows.
   init() {
-    [ "library-panel" , "subscriptions-panel" , "playlists-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , true ) );
+    [ "library-panel" , "subscriptions-panel" , "playlists-panel" , "playlist-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , true ) );
     Pager.sortable( "videos-table" , () => this.refreshVideos() );
     Pager.search( "videos-table" , "videos-search" , () => this.refreshVideos() );
     Dom.get( "videos-kind" ).addEventListener( "change" , () => this.refreshVideos() );
@@ -17,10 +18,14 @@ const Library = {
     Dom.onPress( Dom.get( "videos-channel-clear" ) , () => this.showChannel( null ) );
     Pager.sortable( "subscriptions-table" , () => this.refreshSubscriptions() );
     Pager.search( "subscriptions-table" , "subscriptions-search" , () => this.refreshSubscriptions() );
-    Dom.onPress( Dom.get( "playlist-close" ) , () => this.closePlaylist() );
     Changes.watch( "youtube" , { screen: "library" , refresh: () => this.refreshVideos() } );
     Changes.watch( "youtube" , { screen: "subscriptions" , refresh: () => this.refreshSubscriptions() } );
     Changes.watch( "youtube" , { screen: "playlists" , refresh: () => this.refreshPlaylists() } );
+    Changes.watch( "youtube" , { screen: "playlist" , refresh: () => this.refreshPlaylist() } );
+    // Another playlist's address is the same screen, which no watcher hears.
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "playlist" && Nav.under() !== this.playlist.address ) this.refreshPlaylist();
+    } );
   },
 
   videoParams() {
@@ -68,7 +73,7 @@ const Library = {
 
   async refreshPlaylists() {
     await Pager.load( "playlists-table" , "playlists" , ( offset ) => Api.playlists( offset ) , ( playlist ) => {
-      const open = Dom.el( "button" , { class: "btn btn-link p-0 text-start text-wrap" , text: playlist.title , attrs: { type: "button" , "data-scroll": "free" } , on: { click: () => this.openPlaylist( playlist.id ) } } );
+      const open = Dom.el( "a" , { text: playlist.title , attrs: { href: "/playlists/" + encodeURIComponent( playlist.slug ) , target: "_blank" , rel: "noopener" } , on: { click: ( event ) => this.openBehind( event ) } } );
       Dom.get( "playlists-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": playlist.id } , children: [
         Dom.el( "td" , { children: [ open ] } ),
         Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( playlist.count ) } ),
@@ -76,31 +81,33 @@ const Library = {
         Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( playlist.synced_at ) ] } ),
       ] } ) );
     } );
-    if ( this.playlist ) await this.fillPlaylist();
   },
 
-  async openPlaylist( id ) {
-    this.playlist = id;
-    if ( await this.fillPlaylist() ) {
-      Dom.show( Dom.get( "playlist-card" ) , true );
-      Dom.reveal( Dom.get( "playlist-card" ) , "start" );
+  // A plain click opens the playlist in a tab behind this one, as a Cmd or
+  // Ctrl click would, by making that click on a copy of the link. A browser
+  // that does not let a page do that (Chrome) opens the tab in front instead.
+  openBehind( event ) {
+    if ( event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) return;
+    event.preventDefault();
+    const mac = /^(Mac|iP)/.test( navigator.platform );
+    event.currentTarget.cloneNode( true ).dispatchEvent( new MouseEvent( "click" , { cancelable: true , view: window , metaKey: mac , ctrlKey: !mac } ) );
+  },
+
+  async refreshPlaylist() {
+    const address = Nav.under();
+    // By id once it is known, so a rename on YouTube does not lose the page.
+    if ( this.playlist.address !== address ) {
+      this.playlist = { address: address , id: null };
+      Dom.clear( Dom.get( "playlist-table" ).querySelector( "tbody" ) );
+      Dom.text( Dom.get( "playlist-title" ) , I18n.get( "playlists.one_heading" ) );
+      Dom.text( Dom.get( "playlist-facts" ) , "" );
     }
-  },
-
-  async fillPlaylist() {
-    const page = await Pager.load( "playlist-table" , "videos" , ( offset ) => Api.playlist( this.playlist , offset ) ,
+    const page = await Pager.load( "playlist-table" , "videos" , ( offset ) => Api.playlist( this.playlist.id || address , offset ) ,
       ( video ) => Dom.get( "playlist-table" ).querySelector( "tbody" ).appendChild( Videos.row( video ) ) );
-    if ( !page ) {
-      this.closePlaylist();
-      return false;
-    }
+    if ( !page || Nav.current() !== "playlist" ) return;
+    this.playlist.id = page.playlist.id;
     Dom.text( Dom.get( "playlist-title" ) , page.playlist.title );
     Dom.text( Dom.get( "playlist-facts" ) , I18n.get( "playlists.facts" ).replace( "{count}" , page.total.toLocaleString() ).replace( "{length}" , Videos.total( page.seconds ) ) );
-    return true;
-  },
-
-  closePlaylist() {
-    this.playlist = null;
-    Dom.show( Dom.get( "playlist-card" ) , false );
+    Nav.announce( "playlist" );
   },
 };
