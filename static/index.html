@@ -464,6 +464,11 @@
               </div>
               <form id="google-client-form" autocomplete="off" data-write>
                 <div class="mb-3">
+                  <label for="google-client-file" class="form-label" data-i18n="connections.client_file_label"></label>
+                  <input id="google-client-file" class="form-control" type="file" accept=".json,application/json" aria-describedby="google-client-file-help" />
+                  <div id="google-client-file-help" class="form-text" data-i18n="connections.client_file_help"></div>
+                </div>
+                <div class="mb-3">
                   <label for="google-client-id" class="form-label" data-i18n="connections.client_id_label"></label>
                   <input id="google-client-id" class="form-control" type="text" maxlength="230" spellcheck="false" autocomplete="off" required />
                 </div>

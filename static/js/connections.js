@@ -18,6 +18,7 @@ const Connections = {
       Dom.show( Dom.get( "google-client-card" ) , true );
       Dom.show( Dom.get( "allowances-card" ) , true );
       Dom.onSubmit( Dom.get( "google-client-form" ) , this.onClient.bind( this ) );
+      Dom.get( "google-client-file" ).addEventListener( "change" , ( event ) => this.onClientFile( event.target ) );
       Dom.onPress( Dom.get( "google-redirect-copy" ) , () => Dom.copy( Dom.get( "google-redirect" ) ) );
       Dom.get( "allowance-mode" ).addEventListener( "change" , () => this.paintMode() );
       Dom.onSubmit( Dom.get( "allowance-form" ) , this.onDefault.bind( this ) );
@@ -125,6 +126,27 @@ const Connections = {
     Dom.text( Dom.get( "allowance-google" ) , I18n.get( "connections.allowance_google" )
       .replace( "{used}" , Videos.count( allowance.google_used ) ).replace( "{limit}" , Videos.count( allowance.google_limit ) )
       .replace( "{when}" , new Date( allowance.resets_at ).toLocaleTimeString( [] , { hour: "numeric" , minute: "2-digit" } ) ) );
+  },
+
+  // Google's download holds { "web": { "client_id" , "client_secret" , ... } }.
+  // It is read here in the page; only the two values are sent, on Save.
+  async onClientFile( input ) {
+    const file = input.files[ 0 ];
+    if ( !file ) return;
+    let client = null;
+    try {
+      if ( file.size <= 20000 ) client = JSON.parse( await file.text() ).web;
+    } catch ( error ) {
+      client = null;
+    }
+    if ( !client || typeof client.client_id !== "string" || typeof client.client_secret !== "string" ) {
+      input.value = "";
+      App.showError( I18n.get( "connections.client_file_wrong" ) );
+      return;
+    }
+    Dom.get( "google-client-id" ).value = client.client_id;
+    Dom.get( "google-client-secret" ).value = client.client_secret;
+    Dom.toast( I18n.get( "connections.client_file_read" ) , "ok" );
   },
 
   async onClient( event ) {
