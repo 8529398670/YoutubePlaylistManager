@@ -131,5 +131,15 @@ chrome.runtime.onMessage.addListener( ( message , sender , answer ) => {
   Promise.resolve( ANSWERS[ message.type ]( message ) ).then( ( result ) => answer( result ?? null ) , () => answer( null ) );
   return true;
 } );
+// Chrome runs tracker.js only in pages opened after the extension was
+// installed or updated, so the YouTube tabs already open are given it here.
+chrome.runtime.onInstalled.addListener( async () => {
+  const [ script ] = chrome.runtime.getManifest().content_scripts;
+  for ( const tab of await chrome.tabs.query( { url: script.matches } ) ) {
+    // A tab that is asleep or showing an error cannot take it, and loads again anyway.
+    chrome.scripting.executeScript( { target: { tabId: tab.id } , files: script.js } ).catch( () => {} );
+  }
+} );
+
 chrome.alarms.onAlarm.addListener( () => inTurn( send ) );
 chrome.runtime.onStartup.addListener( () => inTurn( send ) );

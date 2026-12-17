@@ -12,7 +12,7 @@ async function paint() {
   get( "connect" ).hidden = now.origin !== "" && now.problem !== "refused";
   get( "connected" ).hidden = now.origin === "";
   get( "where" ).textContent = "Connected to " + now.origin;
-  const sent = now.sentAt ? "Last sent " + new Date( now.sentAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "Nothing sent yet. Reload any YouTube tabs that are already open.";
+  const sent = now.sentAt ? "Last sent " + new Date( now.sentAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "Nothing sent yet. Play a video on YouTube.";
   get( "sent" ).textContent = sent + ( now.waiting ? " Waiting to be sent: " + now.waiting + "." : "" );
   get( "paused" ).checked = now.paused;
   get( "problem" ).textContent = PROBLEMS[ now.problem ] || "";
