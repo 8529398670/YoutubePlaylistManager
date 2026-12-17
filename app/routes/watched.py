@@ -60,8 +60,40 @@ def send_watched( request: Request , body: SendWatched ) -> OkReply:
     return OkReply( ok=True )
 
 
+class HistoryVideo( msgspec.Struct ):
+    """One video on the YouTube history page."""
+
+    video_id: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
+    percent: Annotated[ int , Meta( ge=1 , le=100 , description="How far into the video they were when they stopped." ) ]
+
+
+class SendHistory( RequestType ):
+    videos: Annotated[ list[ HistoryVideo ] , Meta( min_length=1 , max_length=500 , description="At most 500." ) ]
+
+
+class SendHistoryReply( Reply ):
+    ok: bool
+    changed: Annotated[ int , Meta( description="How many videos got further than was known." ) ]
+
+
+@route(
+    "POST /api/watched/history" , summary="Report the YouTube history page" ,
+    tag=TAG , description="What the browser extension read from your YouTube history page. It is kept as an estimate, beside what was measured and never instead of it." ,
+    mcp_http="Sent by the browser extension, from a page only it can read." ,
+)
+def send_history( request: Request , body: SendHistory ) -> SendHistoryReply:
+    furthest: dict[ str , int ] = {}
+    for each in body.videos:
+        furthest[ each.video_id ] = max( each.percent , furthest.get( each.video_id , 0 ) )
+    changed = watched.estimate( get_store( request ) , actor_from( request ).user.id , furthest )
+    if changed:
+        request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
+    return SendHistoryReply( ok=True , changed=changed )
+
+
 class WatchedReply( Reply ):
-    videos: Annotated[ int , Meta( description="How many videos have any progress." ) ]
+    videos: Annotated[ int , Meta( description="How many videos the extension has seen you play." ) ]
+    estimated: Annotated[ int , Meta( description="How many more are known only from your YouTube history page." ) ]
     seconds: Annotated[ int , Meta( description="Seconds of video played in all, repeats included." ) ]
     last_at: Annotated[ DateTime | None , Meta( description="When the extension last reported." ) ]
 
@@ -73,8 +105,9 @@ class WatchedReply( Reply ):
 )
 def get_watched( request: Request ) -> WatchedReply:
     found = watched.everything( get_store( request ) , actor_from( request ).user.id )
+    played = sum( each.seconds > 0 for each in found )
     return WatchedReply(
-        videos=len( found ) , seconds=round( sum( each.seconds for each in found ) ) , last_at=to_iso( max( ( each.last_at for each in found ) , default=None ) ) ,
+        videos=played , estimated=len( found ) - played , seconds=round( sum( each.seconds for each in found ) ) , last_at=to_iso( max( ( each.last_at for each in found ) , default=None ) ) ,
     )
 
 

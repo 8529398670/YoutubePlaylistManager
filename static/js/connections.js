@@ -104,10 +104,11 @@ const Connections = {
   },
 
   paintWatched( watched ) {
-    const words = watched.videos === 0 ? I18n.get( "connections.watch_none" ) : I18n.get( "connections.watch_facts" )
-      .replace( "{time}" , Videos.total( watched.seconds ) ).replace( "{count}" , Videos.count( watched.videos ) ).replace( "{when}" , Dom.ago( new Date( watched.last_at ) ) );
+    const any = watched.videos + watched.estimated > 0;
+    const words = !any ? I18n.get( "connections.watch_none" ) : I18n.get( "connections.watch_facts" )
+      .replace( "{time}" , Videos.total( watched.seconds ) ).replace( "{count}" , Videos.count( watched.videos ) ).replace( "{estimated}" , Videos.count( watched.estimated ) ).replace( "{when}" , Dom.ago( new Date( watched.last_at ) ) );
     Dom.text( Dom.get( "watch-facts" ) , words );
-    Dom.show( Dom.get( "watch-clear" ) , watched.videos > 0 );
+    Dom.show( Dom.get( "watch-clear" ) , any );
   },
 
   paintChannel( status ) {

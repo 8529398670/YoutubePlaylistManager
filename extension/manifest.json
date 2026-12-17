@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Watch Tracker",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Sends how much of each YouTube video you watch to your own YouTube Playlist Manager.",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": [ "https://www.youtube.com/*", "https://m.youtube.com/*" ],
-      "js": [ "tracker.js" ],
+      "js": [ "tracker.js", "history.js" ],
       "run_at": "document_start"
     }
   ],

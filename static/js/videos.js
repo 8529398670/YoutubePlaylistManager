@@ -55,13 +55,22 @@ const Videos = {
   watched( video ) {
     const seen = video.watched;
     if ( !seen ) return [];
+    if ( seen.seconds === 0 ) return seen.estimate ? [ this.estimate( seen.estimate , "videos.estimate" , "" ) , this.watchedBar( seen.estimate ) ] : [];
     const time = this.length( seen.seconds );
     if ( seen.percent === null ) return [ Dom.el( "div" , { text: time } ) ];
     const words = I18n.get( "videos.watched" ).replace( "{time}" , time ).replace( "{percent}" , String( seen.percent ) );
-    return [
-      Dom.el( "div" , { text: words } ),
-      Dom.el( "progress" , { class: "watched-bar" , attrs: { max: "100" , value: String( seen.percent ) , "aria-hidden": "true" } } ),
-    ];
+    const lines = [ Dom.el( "div" , { text: words } ) , this.watchedBar( seen.percent ) ];
+    // Watched further somewhere the extension could not see, like a phone.
+    if ( seen.estimate > seen.percent + 5 ) lines.push( this.estimate( seen.estimate , "videos.estimate_further" , "small text-body-secondary" ) );
+    return lines;
+  },
+
+  estimate( percent , words , look ) {
+    return Dom.el( "div" , { class: look , text: I18n.get( words ).replace( "{percent}" , String( percent ) ) , attrs: { title: I18n.get( "videos.estimate_title" ) } } );
+  },
+
+  watchedBar( percent ) {
+    return Dom.el( "progress" , { class: "watched-bar" , attrs: { max: "100" , value: String( percent ) , "aria-hidden": "true" } } );
   },
 
   row( video ) {

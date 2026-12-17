@@ -2468,12 +2468,19 @@
       },
       "Watched": {
         "properties": {
+          "estimate": {
+            "description": "How far into the video you were when you stopped, 0 to 100, from your YouTube history page. Null when it was not there.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "last_at": {
             "format": "date-time",
             "type": "string"
           },
           "percent": {
-            "description": "How much of the video has been played at least once, 0 to 100. Null for a live stream.",
+            "description": "How much of the video has been played at least once, 0 to 100. Null for a live stream, or when there is only an estimate.",
             "type": [
               "integer",
               "null"
@@ -2485,6 +2492,7 @@
           }
         },
         "required": [
+          "estimate",
           "last_at",
           "percent",
           "seconds"
@@ -17893,8 +17901,12 @@
                       },
                       "type": "array"
                     },
+                    "watched_estimated": {
+                      "description": "Whether watched_seconds has any estimate in it.",
+                      "type": "boolean"
+                    },
                     "watched_seconds": {
-                      "description": "How much of that you have watched at least once.",
+                      "description": "How much of that you have watched at least once. A video with only an estimate counts by its estimate.",
                       "type": "integer"
                     }
                   },
@@ -17904,6 +17916,7 @@
                     "seconds",
                     "total",
                     "videos",
+                    "watched_estimated",
                     "watched_seconds"
                   ],
                   "type": "object"
@@ -18367,6 +18380,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "estimated": {
+                      "description": "How many more are known only from your YouTube history page.",
+                      "type": "integer"
+                    },
                     "last_at": {
                       "description": "When the extension last reported.",
                       "format": "date-time",
@@ -18380,11 +18397,12 @@
                       "type": "integer"
                     },
                     "videos": {
-                      "description": "How many videos have any progress.",
+                      "description": "How many videos the extension has seen you play.",
                       "type": "integer"
                     }
                   },
                   "required": [
+                    "estimated",
                     "last_at",
                     "seconds",
                     "videos"
@@ -18621,6 +18639,110 @@
         "tags": [
           "Watch progress"
         ]
+      }
+    },
+    "/api/watched/history": {
+      "post": {
+        "description": "What the browser extension read from your YouTube history page. It is kept as an estimate, beside what was measured and never instead of it.",
+        "operationId": "post_api_watched_history",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "videos": {
+                    "description": "At most 500.",
+                    "items": {
+                      "properties": {
+                        "percent": {
+                          "description": "How far into the video they were when they stopped.",
+                          "maximum": 100,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "percent",
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "videos"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "changed": {
+                      "description": "How many videos got further than was known.",
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "changed",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Report the YouTube history page",
+        "tags": [
+          "Watch progress"
+        ],
+        "x-mcp-http": "Sent by the browser extension, from a page only it can read."
       }
     },
     "/api/youtube": {

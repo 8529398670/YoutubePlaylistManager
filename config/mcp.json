@@ -96,6 +96,10 @@
       "route": "POST /api/watched"
     },
     {
+      "reason": "Sent by the browser extension, from a page only it can read.",
+      "route": "POST /api/watched/history"
+    },
+    {
       "reason": "The MCP endpoint itself.",
       "route": "POST /mcp"
     }

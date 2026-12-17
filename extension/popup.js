@@ -4,6 +4,11 @@ const PROBLEMS = {
   unreachable: "The app could not be reached. What you watch is kept here and sent later.",
   refused: "The app did not accept this connection. Make a new connection code and connect again.",
 };
+const HISTORY_PROBLEMS = {
+  "signed-out": "The history was not read: this browser is not signed in to YouTube.",
+  empty: "The history was not read: no videos with progress were found. YouTube may have changed the page.",
+  failed: "The history was not read: YouTube could not be reached. It is tried again tomorrow.",
+};
 const get = ( id ) => document.getElementById( id );
 const tell = ( message ) => chrome.runtime.sendMessage( message );
 
@@ -15,6 +20,8 @@ async function paint() {
   const sent = now.sentAt ? "Last sent " + new Date( now.sentAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "Nothing sent yet. Play a video on YouTube.";
   get( "sent" ).textContent = sent + ( now.waiting ? " Waiting to be sent: " + now.waiting + "." : "" );
   get( "paused" ).checked = now.paused;
+  get( "daily" ).checked = now.daily;
+  get( "history" ).textContent = HISTORY_PROBLEMS[ now.historyProblem ] || ( now.historyAt ? "History last read " + new Date( now.historyAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "" );
   get( "problem" ).textContent = PROBLEMS[ now.problem ] || "";
 }
 
@@ -45,6 +52,8 @@ get( "connect" ).addEventListener( "submit" , async ( event ) => {
 } );
 
 get( "paused" ).addEventListener( "change" , ( event ) => tell( { type: "pause" , on: event.target.checked } ) );
+get( "daily" ).addEventListener( "change" , ( event ) => tell( { type: "daily" , on: event.target.checked } ) );
+get( "import" ).addEventListener( "click" , () => tell( { type: "import" } ) );
 get( "disconnect" ).addEventListener( "click" , async () => {
   await tell( { type: "disconnect" } );
   await paint();

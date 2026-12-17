@@ -109,7 +109,7 @@ const Library = {
     Dom.text( Dom.get( "playlist-title" ) , page.playlist.title );
     const facts = [ I18n.get( "playlists.facts" ).replace( "{count}" , page.total.toLocaleString() ).replace( "{length}" , Videos.total( page.seconds ) ) ];
     if ( page.watched_seconds > 0 && page.seconds > 0 ) {
-      facts.push( I18n.get( "playlists.facts_watched" ).replace( "{time}" , Videos.total( page.watched_seconds ) ).replace( "{percent}" , String( Math.min( 100 , Math.round( 100 * page.watched_seconds / page.seconds ) ) ) ) );
+      facts.push( I18n.get( page.watched_estimated ? "playlists.facts_watched_about" : "playlists.facts_watched" ).replace( "{time}" , Videos.total( page.watched_seconds ) ).replace( "{percent}" , String( Math.min( 100 , Math.round( 100 * page.watched_seconds / page.seconds ) ) ) ) );
     }
     Dom.text( Dom.get( "playlist-facts" ) , facts.join( " " ) );
     Nav.announce( "playlist" );

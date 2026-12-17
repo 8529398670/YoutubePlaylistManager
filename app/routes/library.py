@@ -23,7 +23,8 @@ class Watched( Reply ):
 
     api_name: ClassVar[ str ] = "Watched"
     seconds: Annotated[ int , Meta( description="Seconds of the video played, counting a part again each time it is played again." ) ]
-    percent: Annotated[ int | None , Meta( description="How much of the video has been played at least once, 0 to 100. Null for a live stream." ) ]
+    percent: Annotated[ int | None , Meta( description="How much of the video has been played at least once, 0 to 100. Null for a live stream, or when there is only an estimate." ) ]
+    estimate: Annotated[ int | None , Meta( description="How far into the video you were when you stopped, 0 to 100, from your YouTube history page. Null when it was not there." ) ]
     last_at: DateTime
 
 
@@ -51,7 +52,7 @@ def video_row( row: dict[ str , Any ] , progress: watched.Progress | None ) -> V
         id=row[ "id" ] , title=row[ "title" ] , channel_id=row[ "channel_id" ] , channel_title=row[ "channel_title" ] or "" , published_at=row[ "published_at" ] ,
         duration=row[ "duration" ] , kind=row[ "kind" ] , language=row[ "language" ] , views=row[ "views" ] , likes=row[ "likes" ] ,
         thumbnail=f"https://i.ytimg.com/vi/{row['id']}/mqdefault.jpg" , gone=row[ "gone_at" ] is not None ,
-        watched=None if progress is None else Watched( seconds=round( progress.seconds ) , percent=progress.percent , last_at=to_iso( progress.last_at ) ) ,
+        watched=None if progress is None else Watched( seconds=round( progress.seconds ) , percent=progress.percent if progress.seconds > 0 else None , estimate=progress.estimate , last_at=to_iso( progress.last_at ) ) ,
     )
 
 
@@ -177,7 +178,8 @@ class PlaylistVideos( Page , kw_only=True ):
 class PlaylistReply( Paged ):
     playlist: PlaylistRow
     seconds: Annotated[ int , Meta( description="How long the whole playlist is, counting videos whose length is known." ) ]
-    watched_seconds: Annotated[ int , Meta( description="How much of that you have watched at least once." ) ]
+    watched_seconds: Annotated[ int , Meta( description="How much of that you have watched at least once. A video with only an estimate counts by its estimate." ) ]
+    watched_estimated: Annotated[ bool , Meta( description="Whether watched_seconds has any estimate in it." ) ]
     videos: list[ Video ]
 
 
@@ -196,5 +198,6 @@ def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     seen = watched.of_videos( store , user_id , known )
     rows = [ video_row( known[ item[ "video" ] ] , seen.get( item[ "video" ] ) ) for item in found.items if item[ "video" ] in known ]
     page = cut_page( rows , body )
-    covered = sum( seen[ row.id ].covered for row in rows if row.id in seen )
-    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( covered ) , videos=page.pop( "rows" ) , **page )
+    measured = sum( seen[ row.id ].covered for row in rows if row.id in seen )
+    guessed = sum( ( row.duration or 0 ) * ( seen[ row.id ].estimate or 0 ) / 100 for row in rows if row.id in seen and seen[ row.id ].seconds == 0 )
+    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )

@@ -73,12 +73,34 @@ class WatchedTest( RoutesTestCase ):
         _ , theirs = self.call( "GET" , "/api/playlists/mine" , cookie=self.admin_cookie )
         self.assertEqual( ( theirs[ "watched_seconds" ] , theirs[ "videos" ][ 0 ][ "watched" ] ) , ( 0 , None ) )
 
+    def test_the_history_page_is_an_estimate_beside_what_was_measured( self ) -> None:
+        def send( **percents: int ) -> int:
+            status , reply = self.call( "POST" , "/api/watched/history" , key=self.key , body={ "videos": [ { "video_id": key , "percent": value } for key , value in percents.items() ] } )
+            self.assertEqual( status , 200 , reply )
+            return reply[ "changed" ]
+
+        self.report()
+        self.assertEqual( send( v1=80 , v2=50 ) , 2 )
+        self.assertEqual( send( v1=80 , v2=10 ) , 0 )
+        self.assertEqual( self.progress() , ( 10 , 10 ) )
+        self.report( seconds=30 , parts=[ [ 0 , 30 ] ] )
+        found = watched.of_videos( self.store , self.user.id , [ "v1" , "v2" ] )
+        self.assertEqual( [ ( each.seconds , each.estimate ) for each in found.values() ] , [ ( 30 , 80 ) , ( 0 , 50 ) ] )
+        _ , whole = self.call( "GET" , "/api/watched" , key=self.key )
+        self.assertEqual( ( whole[ "videos" ] , whole[ "estimated" ] ) , ( 1 , 1 ) )
+        owned.save_playlist( self.store , owned.Playlist( id="PL1" , user_id=self.user.id , title="Mine" , items=[ { "item": key , "video": key , "added": "" } for key in ( "v1" , "v2" ) ] ) )
+        Catalog( self.store ).save_videos( [ "v1" , "v2" ] , [ { "id": key , "snippet": { "title": key , "channelId": "UCa" } , "contentDetails": { "duration": "PT100S" } } for key in ( "v1" , "v2" ) ] )
+        _ , page = self.call( "GET" , "/api/playlists/mine" , cookie=self.user_cookie )
+        self.assertEqual( ( page[ "watched_seconds" ] , page[ "watched_estimated" ] ) , ( 80 , True ) )
+        self.assertEqual( [ ( row[ "watched" ][ "percent" ] , row[ "watched" ][ "estimate" ] ) for row in page[ "videos" ] ] , [ ( 30 , 80 ) , ( None , 50 ) ] )
+        self.assertEqual( self.call( "POST" , "/api/watched/history" , key=self.key , body={ "videos": [ { "video_id": "v1" , "percent": 101 } ] } )[ 0 ] , 400 )
+
     def test_clearing_and_deleting_the_account( self ) -> None:
         self.report()
         watched.add( self.store , self.admin.id , [ watched.Report( "v1" , RUN , 100 , 10 , [ [ 0 , 10 ] ] ) ] )
         self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ][ "videos" ] , 1 )
         self.assertEqual( self.call( "POST" , "/api/watched/clear" , key=self.key )[ 0 ] , 200 )
-        self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ] , { "videos": 0 , "seconds": 0 , "last_at": None } )
+        self.assertEqual( self.call( "GET" , "/api/watched" , key=self.key )[ 1 ] , { "videos": 0 , "estimated": 0 , "seconds": 0 , "last_at": None } )
         youtube_accounts.sweep( self.store )
         self.assertEqual( len( watched.everything( self.store , self.admin.id ) ) , 1 )
         self.store.delete( BUCKET_USERS , self.admin.id )

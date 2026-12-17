@@ -417,7 +417,8 @@ A playlist and its videos in order, a page at a time.
 | `seconds` | integer | yes |  | How long the whole playlist is, counting videos whose length is known. |
 | `total` | integer | yes |  |  |
 | `videos` | array of [`Video`](#video) | yes |  |  |
-| `watched_seconds` | integer | yes |  | How much of that you have watched at least once. |
+| `watched_estimated` | boolean | yes |  | Whether watched_seconds has any estimate in it. |
+| `watched_seconds` | integer | yes |  | How much of that you have watched at least once. A video with only an estimate counts by its estimate. |
 
 ### GET /api/subscriptions
 
@@ -5180,6 +5181,7 @@ The disk, and each instance's share
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
 | POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete all watch progress | browser session or API key, anyone signed in |
+| POST | [`/api/watched/history`](#post-apiwatchedhistory) | Report the YouTube history page | browser session or API key, anyone signed in |
 
 ### GET /api/extension.zip
 
@@ -5213,9 +5215,10 @@ How many videos you have watched some of and for how long, since the browser ext
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `estimated` | integer | yes |  | How many more are known only from your YouTube history page. |
 | `last_at` | string (date-time) or null | yes |  | When the extension last reported. |
 | `seconds` | integer | yes |  | Seconds of video played in all, repeats included. |
-| `videos` | integer | yes |  | How many videos have any progress. |
+| `videos` | integer | yes |  | How many videos the extension has seen you play. |
 
 ### POST /api/watched
 
@@ -5269,6 +5272,34 @@ Deletes the progress of every video you have watched. It cannot be undone. Nothi
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/watched/history
+
+Report the YouTube history page
+
+What the browser extension read from your YouTube history page. It is kept as an estimate, beside what was measured and never instead of it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the browser extension, from a page only it can read. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `videos` | array of object | yes |  | At most 500. |
+| `videos[].percent` | integer | yes | 1 to 100 | How far into the video they were when they stopped. |
+| `videos[].video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `changed` | integer | yes |  | How many videos got further than was known. |
 | `ok` | boolean | yes |  |  |
 
 ## Schemas
@@ -5873,8 +5904,9 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `estimate` | integer or null | yes |  | How far into the video you were when you stopped, 0 to 100, from your YouTube history page. Null when it was not there. |
 | `last_at` | string (date-time) | yes |  |  |
-| `percent` | integer or null | yes |  | How much of the video has been played at least once, 0 to 100. Null for a live stream. |
+| `percent` | integer or null | yes |  | How much of the video has been played at least once, 0 to 100. Null for a live stream, or when there is only an estimate. |
 | `seconds` | integer | yes |  | Seconds of the video played, counting a part again each time it is played again. |
 
 ### Webhook
