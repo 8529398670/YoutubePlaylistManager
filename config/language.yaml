@@ -782,6 +782,8 @@ library:
   length_medium: "10 to 30 minutes"
   length_long: "30 to 60 minutes"
   length_longest: "Over an hour"
+  since_label: "On or after"
+  until_label: "On or before"
   channel_clear: "Show all channels"
   count: "Videos: {count}"
   empty: "No videos here. Connect YouTube on the Connections screen, or change the search."

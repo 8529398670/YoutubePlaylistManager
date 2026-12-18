@@ -65,6 +65,7 @@ class ListVideos( RequestType ):
     min_seconds: Annotated[ int , QUERY , Meta( ge=0 , description="At least this long. 0 is any length." ) ] = 0
     max_seconds: Annotated[ int , QUERY , Meta( ge=0 , description="At most this long. 0 is any length." ) ] = 0
     since: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Published on or after this date, as 2026-12-31." , extra={ "error": "since must be a date like 2026-12-31" } ) ] = ""
+    until: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Published on or before this date, as 2026-12-31." , extra={ "error": "until must be a date like 2026-12-31" } ) ] = ""
     sort: Annotated[ Literal[ "published_at" , "duration" , "title" , "views" ] , QUERY ] = "published_at"
     dir: Annotated[ Literal[ "asc" , "desc" ] , QUERY , Meta( description="Default desc." , extra={ "error": "dir must be asc or desc" } ) ] = "desc"
     limit: Limit = 50
@@ -85,7 +86,7 @@ def list_videos( request: Request , body: ListVideos ) -> VideosReply:
     rows , total = Catalog( store ).search( Filter(
         text=body.q , channels=list( owned.subscriptions( store , user_id ) ) , channel=body.channel_id ,
         kinds=( body.kind , ) if body.kind else ( "video" , "live" , "upcoming" ) ,
-        shortest=body.min_seconds or None , longest=body.max_seconds or None , since=body.since ,
+        shortest=body.min_seconds or None , longest=body.max_seconds or None , since=body.since , until=body.until ,
         sort=body.sort , descending=body.dir == "desc" , limit=body.limit , offset=body.offset ,
     ) )
     end = body.offset + len( rows )

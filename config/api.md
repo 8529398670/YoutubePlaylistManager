@@ -484,6 +484,7 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 | `min_seconds` | query | integer | no | at least 0 | At least this long. 0 is any length. |
 | `max_seconds` | query | integer | no | at least 0 | At most this long. 0 is any length. |
 | `since` | query | string | no |  | Published on or after this date, as 2026-12-31. |
+| `until` | query | string | no |  | Published on or before this date, as 2026-12-31. |
 | `sort` | query | string | no | one of `published_at`, `duration`, `title`, `views`; default `published_at` |  |
 | `dir` | query | string | no | one of `asc`, `desc`; default `desc` | Default desc. |
 | `limit` | query | integer | no | 1 to 1000; default `50` | Rows to return. Default 200. |

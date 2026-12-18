@@ -91,6 +91,10 @@ class SyncTest( RoutesTestCase ):
         rows , total = Catalog( self.store ).search( Filter( channels=[ "UCa" , "UCb" ] , limit=100 ) )
         self.assertEqual( total , 61 )
         self.assertTrue( all( row[ "duration" ] == 600 for row in rows ) )
+        days = lambda **dates: sorted( { row[ "published_at" ][ :10 ] for row in Catalog( self.store ).search( Filter( channels=[ "UCa" , "UCb" ] , limit=100 , **dates ) )[ 0 ] } )
+        self.assertEqual( days( since="2025-01-27" ) , [ "2025-01-27" , "2025-01-28" ] )
+        self.assertEqual( days( until="2025-01-02" ) , [ "2025-01-01" , "2025-01-02" ] )
+        self.assertEqual( days( since="2025-01-05" , until="2025-01-05" ) , [ "2025-01-05" ] )
         found = owned.playlist( self.store , self.user.id , "PL1" )
         self.assertEqual( [ item[ "video" ] for item in found.items ] , [ "a1" , "b0" , "a0" ] )
 

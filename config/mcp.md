@@ -1372,6 +1372,7 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 | `q` | string | no | at most 200 characters | Words in the title or description. |
 | `since` | string | no |  | Published on or after this date, as 2026-12-31. |
 | `sort` | string | no | one of `published_at`, `duration`, `title`, `views`; default `published_at` |  |
+| `until` | string | no |  | Published on or before this date, as 2026-12-31. |
 
 ## mint_api_key
 

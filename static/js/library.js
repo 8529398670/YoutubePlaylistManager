@@ -15,6 +15,8 @@ const Library = {
     Pager.search( "videos-table" , "videos-search" , () => this.refreshVideos() );
     Dom.get( "videos-kind" ).addEventListener( "change" , () => this.refreshVideos() );
     Dom.get( "videos-length" ).addEventListener( "change" , () => this.refreshVideos() );
+    Dom.get( "videos-since" ).addEventListener( "change" , () => this.refreshVideos() );
+    Dom.get( "videos-until" ).addEventListener( "change" , () => this.refreshVideos() );
     Dom.onPress( Dom.get( "videos-channel-clear" ) , () => this.showChannel( null ) );
     Pager.sortable( "subscriptions-table" , () => this.refreshSubscriptions() );
     Pager.search( "subscriptions-table" , "subscriptions-search" , () => this.refreshSubscriptions() );
@@ -35,6 +37,8 @@ const Library = {
       kind: Dom.get( "videos-kind" ).value,
       min_seconds: shortest,
       max_seconds: longest,
+      since: Dom.get( "videos-since" ).value,
+      until: Dom.get( "videos-until" ).value,
       channel_id: this.channel ? this.channel.channel_id : "",
     };
   },

@@ -13940,6 +13940,15 @@
             }
           },
           {
+            "description": "Published on or before this date, as 2026-12-31.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "schema": {

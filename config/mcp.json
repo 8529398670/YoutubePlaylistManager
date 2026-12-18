@@ -3190,6 +3190,11 @@
               "views"
             ],
             "type": "string"
+          },
+          "until": {
+            "description": "Published on or before this date, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
           }
         },
         "type": "object"

@@ -138,6 +138,7 @@ class Filter:
     shortest: int | None = None
     longest: int | None = None
     since: str = ""
+    until: str = ""
     sort: str = "published_at"
     descending: bool = True
     limit: int = 50
@@ -356,6 +357,10 @@ class Catalog:
         if wanted.since:
             where.append( "v.published_at >= ?" )
             values.append( wanted.since )
+        if wanted.until:
+            # Published any time that day: before the start of the next.
+            where.append( "v.published_at < ?" )
+            values.append( ( datetime.strptime( wanted.until , "%Y-%m-%d" ) + timedelta( days=1 ) ).strftime( "%Y-%m-%d" ) )
         query = match_query( wanted.text )
         if query:
             where.append( "v.n IN (SELECT rowid FROM videos_text WHERE videos_text MATCH ?)" )
