@@ -2,6 +2,8 @@
 what their own channel is subscribed to or holds in its playlists."""
 from __future__ import annotations
 
+from collections import Counter
+from datetime import UTC , datetime , timedelta
 from typing import Annotated , Any , ClassVar , Literal
 
 from msgspec import Meta
@@ -10,7 +12,7 @@ from starlette.requests import Request
 from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from
-from app.library import history , owned , watched
+from app.library import history , insights , owned , watched
 from app.library.catalog import Catalog , Filter
 from app.models import to_iso
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
@@ -262,4 +264,190 @@ def list_history( request: Request , body: ListHistory ) -> HistoryReply:
     return HistoryReply(
         entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) ) ) for day , entry in found ] ,
         next=end if end < total else None , total=total ,
+    )
+
+
+def _history_found( request: Request , since: str , until: str ) -> tuple[ Any , int , list[ tuple[ str , history.Entry ] ] , dict[ str , Any ] , dict[ str , watched.Progress ] ]:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = history.entries( store , user_id , since , until )
+    videos = { entry[ "video" ] for _ , entry in found }
+    return store , user_id , found , Catalog( store ).videos( videos ) , watched.of_videos( store , user_id , videos )
+
+
+def _filtered( found: list[ tuple[ str , history.Entry ] ] , known: dict[ str , Any ] , progress: dict[ str , watched.Progress ] , q: str , kind: str ) -> tuple[ list[ tuple[ str , history.Entry ] ] , dict[ str , insights.VideoStats ] ]:
+    videos = insights.per_video( found , known , progress )
+    wanted = q.strip().lower()
+    if wanted or kind:
+        videos = { key: stats for key , stats in videos.items() if insights.matches( stats , wanted , kind ) }
+        found = [ each for each in found if each[ 1 ][ "video" ] in videos ]
+    return found , videos
+
+
+class ListHistoryVideos( RequestType ):
+    q: Annotated[ str , QUERY , Meta( max_length=200 , description="Keep videos whose title or channel contains this, in any case." ) ] = ""
+    kind: Annotated[ Literal[ "" , "video" , "short" ] , QUERY , Meta( description="Only this kind. Empty is everything." ) ] = ""
+    since: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Count playings on or after this day, as 2026-12-31." , extra={ "error": "since must be a date like 2026-12-31" } ) ] = ""
+    until: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="Count playings on or before this day, as 2026-12-31." , extra={ "error": "until must be a date like 2026-12-31" } ) ] = ""
+    sort: Annotated[ Literal[ "plays" , "last" , "first" , "days" , "watch_time" , "title" ] , QUERY , Meta( description="plays (the default), last or first watched, days watched on, watch_time, or title." ) ] = "plays"
+    dir: Annotated[ Literal[ "" , "asc" , "desc" ] , QUERY , Meta( description="Default desc, and asc for title." , extra={ "error": "dir must be asc or desc" } ) ] = ""
+    limit: Limit = 50
+    offset: Offset = 0
+
+
+class HistoryVideo( Reply ):
+    """A video over every day you watched it."""
+
+    api_name: ClassVar[ str ] = "HistoryVideo"
+    video: Video
+    plays: Annotated[ int , Meta( description="How many times you played it. A day with no known times counts once." ) ]
+    days: Annotated[ int , Meta( description="How many days you watched it on." ) ]
+    first: Annotated[ str , Meta( description="When you first played it: a time, or a day as 2026-12-31 when only the day is known." ) ]
+    last: Annotated[ str , Meta( description="When you last played it, the same way." ) ]
+    watch_seconds: Annotated[ int , Meta( description="Time spent on it over all playings: measured by the browser extension when measured is true, otherwise each playing counted to its estimate, or whole." ) ]
+    measured: bool
+
+
+class HistoryVideosReply( Paged ):
+    videos: list[ HistoryVideo ]
+
+
+def history_video_row( stats: insights.VideoStats , entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None ) -> HistoryVideo:
+    return HistoryVideo(
+        video=history_video( entry , known , progress ) , plays=stats.plays , days=len( stats.days ) , first=stats.first , last=stats.last ,
+        watch_seconds=round( stats.watch_seconds ) , measured=stats.measured ,
+    )
+
+
+@route(
+    "GET /api/history/videos" , summary="List watched videos with their counts" ,
+    tag=TAG , description="Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days." ,
+    mcp="list_history_videos" , read_only=True ,
+)
+def list_history_videos( request: Request , body: ListHistoryVideos ) -> HistoryVideosReply:
+    _ , _ , found , known , progress = _history_found( request , body.since , body.until )
+    found , videos = _filtered( found , known , progress , body.q , body.kind )
+    descending = body.dir == "desc" or ( not body.dir and body.sort != "title" )
+    rows = insights.sort( videos.values() , body.sort , descending )
+    total , end = len( rows ) , body.offset + body.limit
+    latest = {}
+    for _ , entry in found:
+        latest.setdefault( entry[ "video" ] , entry )
+    return HistoryVideosReply(
+        videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) ) for stats in rows[ body.offset:end ] ] ,
+        next=end if end < total else None , total=total ,
+    )
+
+
+class HistoryVideoPath( RequestType ):
+    video_id: Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" , description="The video's id." , extra={ "error": "video_id is not a video id" } ) ]
+
+
+class Playing( Reply ):
+    api_name: ClassVar[ str ] = "Playing"
+    day: str
+    at: Annotated[ DateTime | None , Meta( description="When it started; null when only the day is known." ) ]
+
+
+class MonthCount( Reply ):
+    api_name: ClassVar[ str ] = "MonthCount"
+    month: Annotated[ str , Meta( description="As 2026-12." ) ]
+    plays: int
+    seconds: Annotated[ int , Meta( description="Estimated time spent, as watch_seconds counts it." ) ] = 0
+
+
+class HistoryVideoReply( HistoryVideo ):
+    api_name: ClassVar[ str ] = "HistoryVideoDetail"
+    playings: Annotated[ list[ Playing ] , Meta( description="Every playing in the history, newest first." ) ]
+    months: Annotated[ list[ MonthCount ] , Meta( description="Playings per month, every month from the first to the last." ) ]
+
+
+@route(
+    "GET /api/history/videos/{video_id}" , summary="Show a watched video's history" ,
+    tag=TAG , errors=( 404 , ) , description="Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month." ,
+    mcp="get_history_video" , read_only=True ,
+)
+def get_history_video( request: Request , body: HistoryVideoPath ) -> HistoryVideoReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = [ each for each in history.entries( store , user_id ) if each[ 1 ][ "video" ] == body.video_id ]
+    if not found:
+        raise Refused( 404 , "that video is not in your history" )
+    known , progress = Catalog( store ).videos( [ body.video_id ] ) , watched.of_videos( store , user_id , [ body.video_id ] )
+    stats = insights.per_video( found , known , progress )[ body.video_id ]
+    counts = Counter( day[ :7 ] for day , _ in stats.playings )
+    months = insights._months( min( counts ) , max( counts ) )
+    row = history_video_row( stats , found[ 0 ][ 1 ] , known.get( body.video_id ) , progress.get( body.video_id ) )
+    return HistoryVideoReply(
+        **{ name: getattr( row , name ) for name in row.__struct_fields__ } ,
+        playings=[ Playing( day=day , at=at or None ) for day , at in stats.playings ] ,
+        months=[ MonthCount( month=month , plays=counts[ month ] ) for month in months ] ,
+    )
+
+
+class HistoryInsightsQuery( RequestType ):
+    kind: Annotated[ Literal[ "" , "video" , "short" ] , QUERY , Meta( description="Only this kind. Empty is everything." ) ] = ""
+    since: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="From this day, as 2026-12-31." , extra={ "error": "since must be a date like 2026-12-31" } ) ] = ""
+    until: Annotated[ str , QUERY , Meta( pattern=r"^(\d{4}-\d{2}-\d{2})?$" , description="To this day, as 2026-12-31." , extra={ "error": "until must be a date like 2026-12-31" } ) ] = ""
+    tz_offset: Annotated[ int , QUERY , Meta( ge=-900 , le=900 , description="Minutes your clock is ahead of UTC, for the hours of the day: 60 in Paris in winter, -300 in New York." , extra={ "error": "tz_offset must be minutes, -900 to 900" } ) ] = 0
+
+
+class ChannelCount( Reply ):
+    api_name: ClassVar[ str ] = "ChannelCount"
+    channel: str
+    channel_id: str
+    plays: int
+    videos: int
+    seconds: int
+
+
+class Streak( Reply ):
+    api_name: ClassVar[ str ] = "Streak"
+    days: int
+    start: str
+    end: str
+
+
+class HistoryInsightsReply( Reply ):
+    plays: Annotated[ int , Meta( description="Playings in all. A day with no known times counts each video once." ) ]
+    videos: Annotated[ int , Meta( description="Different videos." ) ]
+    rewatched: Annotated[ int , Meta( description="Videos played more than once." ) ]
+    channels: int
+    short_plays: Annotated[ int , Meta( description="How many of the playings were Shorts." ) ]
+    watch_seconds: Annotated[ int , Meta( description="Estimated time spent: measured by the browser extension where it was, else each playing to its estimate, or whole." ) ]
+    measured_seconds: Annotated[ int , Meta( description="How much of watch_seconds was measured." ) ]
+    active_days: Annotated[ int , Meta( description="Days with anything watched." ) ]
+    first_day: str
+    last_day: str
+    busiest_day: str
+    busiest_day_plays: int
+    longest_streak: Annotated[ Streak , Meta( description="The most days in a row with something watched." ) ]
+    current_streak: Annotated[ int , Meta( description="Days in a row up to today or yesterday." ) ]
+    timed_plays: Annotated[ int , Meta( description="Playings whose time is known: what hours counts." ) ]
+    hours: Annotated[ list[ list[ int ] ] , Meta( description="Playings by weekday (Monday first) and hour of the day, in your time." ) ]
+    months: list[ MonthCount ]
+    top_videos: list[ HistoryVideo ]
+    top_channels: list[ ChannelCount ]
+
+
+@route(
+    "GET /api/history/insights" , summary="Sum up the watch history" ,
+    tag=TAG , description="What your watch history adds up to: playings, videos, rewatches, channels and time spent, the busiest day and streaks, playings per month and by hour of the week, and the most watched videos and channels." ,
+    mcp="history_insights" , read_only=True ,
+)
+def history_insights( request: Request , body: HistoryInsightsQuery ) -> HistoryInsightsReply:
+    _ , _ , found , known , progress = _history_found( request , body.since , body.until )
+    found , videos = _filtered( found , known , progress , "" , body.kind )
+    today = ( datetime.now( UTC ) + timedelta( minutes=body.tz_offset ) ).date()
+    result = insights.summarize( found , videos , body.tz_offset , today )
+    latest: dict[ str , history.Entry ] = {}
+    for _ , entry in found:
+        latest.setdefault( entry[ "video" ] , entry )
+    return HistoryInsightsReply(
+        plays=result.plays , videos=result.videos , rewatched=result.rewatched , channels=result.channels , short_plays=result.short_plays ,
+        watch_seconds=round( result.watch_seconds ) , measured_seconds=round( result.measured_seconds ) , active_days=result.active_days ,
+        first_day=result.first_day , last_day=result.last_day , busiest_day=result.busiest_day[ 0 ] , busiest_day_plays=result.busiest_day[ 1 ] ,
+        longest_streak=Streak( days=result.longest_streak[ 0 ] , start=result.longest_streak[ 1 ] , end=result.longest_streak[ 2 ] ) ,
+        current_streak=result.current_streak , timed_plays=result.timed_plays , hours=result.hours ,
+        months=[ MonthCount( month=month , plays=plays , seconds=round( seconds ) ) for month , plays , seconds in result.months ] ,
+        top_videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) ) for stats in result.top_videos ] ,
+        top_channels=[ ChannelCount( channel=name , channel_id=channel_id , plays=plays , videos=count , seconds=round( seconds ) ) for name , channel_id , plays , count , seconds in result.top_channels ] ,
     )

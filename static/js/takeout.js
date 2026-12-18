@@ -13,6 +13,9 @@ const Takeout = {
       if ( files.length === 0 ) return;
       input.disabled = true;
       try {
+        // An export of this app starts like any gzip file; it has its own card.
+        const start = new Uint8Array( await files[ 0 ].slice( 0 , 2 ).arrayBuffer() );
+        if ( start[ 0 ] === 0x1f && start[ 1 ] === 0x8b ) return this.say( "takeout_gzip" );
         await this.load( files );
       } finally {
         input.value = "";

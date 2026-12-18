@@ -324,6 +324,18 @@ const Api = {
   // The history, from Google Takeout and the browser extension, and how much
   // of each video was watched.
   history( offset , params )   { return this.request( "/api/history" + this.query( { offset: offset , ...params } ) ); },
+  historyVideos( offset , params ) { return this.request( "/api/history/videos" + this.query( { offset: offset , ...params } ) ); },
+  historyVideo( id )           { return this.request( "/api/history/videos/" + encodeURIComponent( id ) ); },
+  historyInsights( params )    { return this.request( "/api/history/insights" + this.query( params || {} ) ); },
+  // An export of this app, sent as its own bytes like a file's piece. dryRun
+  // only reports what would come in.
+  importBundle( file , dryRun ) {
+    return this.request( "/api/account/import" + this.query( { dry_run: dryRun ? "true" : "false" } ) , {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" , "X-CSRF-Token": this.csrfToken },
+      raw: file,
+    } );
+  },
   sendTakeout( playings , completeTo ) { return this.post( "/api/watched/takeout" , { playings: playings , complete_to: completeTo } ); },
   watched()                    { return this.request( "/api/watched" ); },
   clearWatched()               { return this.post( "/api/watched/clear" ); },

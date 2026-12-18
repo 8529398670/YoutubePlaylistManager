@@ -31,6 +31,7 @@ from app.core.request_log import RequestLog
 from app.core.security import LoadActor , ViewOnly
 from app.core.static_files import StaticServer
 from app.core.skill_origin import skill_origin
+from app.library import parts  # noqa: F401 - registers the library's parts of an account's data
 from app.library import sync
 from app.models import webhooks as webhook_models
 from app.routes import build_routes

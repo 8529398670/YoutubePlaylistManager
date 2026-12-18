@@ -902,6 +902,14 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   .table-responsive > .table:not(.log-table) tbody tr.history-day:nth-child(n) { margin: 1.5rem 0 0.5rem; padding: 0; border: 0; background: none; }
   .table-responsive > .table:not(.log-table) tbody tr.history-day th { display: block; padding: 0; border: 0; background: none; }
 }
+.history-row { cursor: pointer; }
+.history-playings { max-height: 16rem; overflow-y: auto; }
+
+/* Charts (charts.js): one accent, thin gridlines, the page's own text color. */
+.chart { display: block; width: 100%; height: auto; }
+.chart-bar, .chart-cell { fill: var(--bs-primary); }
+.chart-grid { stroke: var(--bs-border-color); stroke-width: 1; }
+.chart-text { fill: var(--bs-secondary-color); font-size: 11px; }
 .watched-bar { display: block; width: 6rem; height: 0.4rem; }
 .channel-picture { flex: none; display: inline-block; width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: var(--app-radius-pill); background: var(--app-border); }
 

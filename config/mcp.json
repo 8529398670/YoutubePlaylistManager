@@ -4,6 +4,10 @@
   "endpoint": "/mcp",
   "http_only": [
     {
+      "reason": "the export is a binary stream",
+      "route": "GET /api/account/export"
+    },
+    {
       "reason": "Manages API keys, which no MCP tool does.",
       "route": "GET /api/admin/users/{user_id}/keys"
     },
@@ -34,6 +38,10 @@
     {
       "reason": "Scraped by Prometheus over HTTP.",
       "route": "GET /metrics"
+    },
+    {
+      "reason": "the import is a binary stream",
+      "route": "POST /api/account/import"
     },
     {
       "reason": "Manages API keys, which no MCP tool does.",
@@ -2684,6 +2692,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show a watched video's history"
+      },
+      "description": "Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_history_video",
+      "route": "GET /api/history/videos/{video_id}",
+      "title": "Show a watched video's history"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Show a playlist"
       },
       "description": "A playlist and its videos in order, a page at a time.",
@@ -2715,6 +2750,50 @@
       "name": "get_playlist",
       "route": "GET /api/playlists/{playlist_id}",
       "title": "Show a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Sum up the watch history"
+      },
+      "description": "What your watch history adds up to: playings, videos, rewatches, channels and time spent, the busiest day and streaks, playings per month and by hour of the week, and the most watched videos and channels.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Only this kind. Empty is everything.",
+            "enum": [
+              "",
+              "video",
+              "short"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "description": "From this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          },
+          "tz_offset": {
+            "description": "Minutes your clock is ahead of UTC, for the hours of the day: 60 in Paris in winter, -300 in New York.",
+            "maximum": 900,
+            "minimum": -900,
+            "type": "integer"
+          },
+          "until": {
+            "description": "To this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "history_insights",
+      "route": "GET /api/history/insights",
+      "title": "Sum up the watch history"
     },
     {
       "adminOnly": false,
@@ -2809,6 +2888,83 @@
       "name": "list_history",
       "route": "GET /api/history",
       "title": "List the watch history"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List watched videos with their counts"
+      },
+      "description": "Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "description": "Default desc, and asc for title.",
+            "enum": [
+              "",
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "description": "Only this kind. Empty is everything.",
+            "enum": [
+              "",
+              "video",
+              "short"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Keep videos whose title or channel contains this, in any case.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "since": {
+            "description": "Count playings on or after this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          },
+          "sort": {
+            "default": "plays",
+            "description": "plays (the default), last or first watched, days watched on, watch_time, or title.",
+            "enum": [
+              "plays",
+              "last",
+              "first",
+              "days",
+              "watch_time",
+              "title"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "Count playings on or before this day, as 2026-12-31.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_history_videos",
+      "route": "GET /api/history/videos",
+      "title": "List watched videos with their counts"
     },
     {
       "adminOnly": false,

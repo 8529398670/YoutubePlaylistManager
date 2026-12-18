@@ -326,6 +326,8 @@ const App = {
     if ( !inControl ) {
       Library.init();
       WatchHistory.init();
+      Insights.init();
+      DataImport.init();
       loading.push( Connections.init( me ) );
       Mcp.init( me );
       loading.push( Files.init( me ) );

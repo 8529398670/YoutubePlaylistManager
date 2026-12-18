@@ -350,6 +350,33 @@
         ],
         "type": "object"
       },
+      "ChannelCount": {
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "videos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "channel_id",
+          "plays",
+          "seconds",
+          "videos"
+        ],
+        "type": "object"
+      },
       "ConnectedChannel": {
         "properties": {
           "channel_id": {
@@ -515,6 +542,102 @@
         ],
         "type": "object"
       },
+      "HistoryVideo": {
+        "properties": {
+          "days": {
+            "description": "How many days you watched it on.",
+            "type": "integer"
+          },
+          "first": {
+            "description": "When you first played it: a time, or a day as 2026-12-31 when only the day is known.",
+            "type": "string"
+          },
+          "last": {
+            "description": "When you last played it, the same way.",
+            "type": "string"
+          },
+          "measured": {
+            "type": "boolean"
+          },
+          "plays": {
+            "description": "How many times you played it. A day with no known times counts once.",
+            "type": "integer"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          },
+          "watch_seconds": {
+            "description": "Time spent on it over all playings: measured by the browser extension when measured is true, otherwise each playing counted to its estimate, or whole.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "first",
+          "last",
+          "measured",
+          "plays",
+          "video",
+          "watch_seconds"
+        ],
+        "type": "object"
+      },
+      "HistoryVideoDetail": {
+        "properties": {
+          "days": {
+            "description": "How many days you watched it on.",
+            "type": "integer"
+          },
+          "first": {
+            "description": "When you first played it: a time, or a day as 2026-12-31 when only the day is known.",
+            "type": "string"
+          },
+          "last": {
+            "description": "When you last played it, the same way.",
+            "type": "string"
+          },
+          "measured": {
+            "type": "boolean"
+          },
+          "months": {
+            "description": "Playings per month, every month from the first to the last.",
+            "items": {
+              "$ref": "#/components/schemas/MonthCount"
+            },
+            "type": "array"
+          },
+          "playings": {
+            "description": "Every playing in the history, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/Playing"
+            },
+            "type": "array"
+          },
+          "plays": {
+            "description": "How many times you played it. A day with no known times counts once.",
+            "type": "integer"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          },
+          "watch_seconds": {
+            "description": "Time spent on it over all playings: measured by the browser extension when measured is true, otherwise each playing counted to its estimate, or whole.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "first",
+          "last",
+          "measured",
+          "months",
+          "playings",
+          "plays",
+          "video",
+          "watch_seconds"
+        ],
+        "type": "object"
+      },
       "IPNames": {
         "properties": {
           "names": {
@@ -543,6 +666,38 @@
         },
         "required": [
           "names"
+        ],
+        "type": "object"
+      },
+      "ImportOwnReply": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean"
+          },
+          "exported_by": {
+            "description": "The name of the account the file was exported from.",
+            "type": "string"
+          },
+          "not_transferred": {
+            "description": "What a file never carries, and why.",
+            "items": {
+              "$ref": "#/components/schemas/UserDataNotCopied"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "What each part imported. For history, imported counts days that gained something and skipped days that had it all; for watched, videos.",
+            "items": {
+              "$ref": "#/components/schemas/TransferPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "exported_by",
+          "not_transferred",
+          "parts"
         ],
         "type": "object"
       },
@@ -1405,6 +1560,26 @@
         ],
         "type": "object"
       },
+      "MonthCount": {
+        "properties": {
+          "month": {
+            "description": "As 2026-12.",
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Estimated time spent, as watch_seconds counts it.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "plays"
+        ],
+        "type": "object"
+      },
       "NewAPIKey": {
         "properties": {
           "agent_key": {
@@ -1495,6 +1670,26 @@
           "revoked",
           "role",
           "user_id"
+        ],
+        "type": "object"
+      },
+      "Playing": {
+        "properties": {
+          "at": {
+            "description": "When it started; null when only the day is known.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "day"
         ],
         "type": "object"
       },
@@ -1918,6 +2113,25 @@
             "type": "object"
           }
         ]
+      },
+      "Streak": {
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "end",
+          "start"
+        ],
+        "type": "object"
       },
       "Subscription": {
         "properties": {
@@ -2624,6 +2838,128 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/export": {
+      "get": {
+        "description": "Everything you keep in the app, as one file: your watch history, how far you got in each video, your playlists and subscriptions as last synced, your themes, shortcuts and files. POST /api/account/import reads it back, here or on another copy of this app. Your sign-ins, keys and links are never in it. It holds your data in the clear, so keep it somewhere safe.",
+        "operationId": "get_api_account_export",
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-transfer+gzip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The bundle: a gzip'd tar of manifest.json, files/<file id> and parts/<part>.jsonl"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Export your data",
+        "tags": [
+          "Your data"
+        ],
+        "x-mcp-http": "the export is a binary stream"
+      }
+    },
+    "/api/account/import": {
+      "post": {
+        "description": "The body is a file from GET /api/account/export, sent as it is; it is capped at transfer.max_bytes. Your history and watch progress are joined with what you have, and nothing is removed, so the same file read twice changes nothing. Playlists, subscriptions, themes and shortcuts arrive only when you have none of your own; files arrive as new ones. All of it or none. 400 bad_bundle for a file that is not one; 409 for one another app made. dry_run=true writes nothing.",
+        "operationId": "post_api_account_import",
+        "parameters": [
+          {
+            "description": "true reads the whole file and says what would be imported, and writes nothing; false (the default) imports it.",
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "From GET /api/me. Browser sessions only.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-transfer+gzip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOwnReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import your data from an export",
+        "tags": [
+          "Your data"
+        ],
+        "x-mcp-http": "the import is a binary stream"
+      }
+    },
     "/api/account/login-link": {
       "post": {
         "description": "A link that signs your own account in on a browser or another device. An API key may ask only if your account let it, from a browser session (POST /api/keys/{key_id}/sign-in); its link works once, for at most 15 minutes.",
@@ -11693,6 +12029,411 @@
         ]
       }
     },
+    "/api/history/insights": {
+      "get": {
+        "description": "What your watch history adds up to: playings, videos, rewatches, channels and time spent, the busiest day and streaks, playings per month and by hour of the week, and the most watched videos and channels.",
+        "operationId": "get_api_history_insights",
+        "parameters": [
+          {
+            "description": "Only this kind. Empty is everything.",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "",
+                "video",
+                "short"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "From this day, as 2026-12-31.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "To this day, as 2026-12-31.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Minutes your clock is ahead of UTC, for the hours of the day: 60 in Paris in winter, -300 in New York.",
+            "in": "query",
+            "name": "tz_offset",
+            "schema": {
+              "maximum": 900,
+              "minimum": -900,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "active_days": {
+                      "description": "Days with anything watched.",
+                      "type": "integer"
+                    },
+                    "busiest_day": {
+                      "type": "string"
+                    },
+                    "busiest_day_plays": {
+                      "type": "integer"
+                    },
+                    "channels": {
+                      "type": "integer"
+                    },
+                    "current_streak": {
+                      "description": "Days in a row up to today or yesterday.",
+                      "type": "integer"
+                    },
+                    "first_day": {
+                      "type": "string"
+                    },
+                    "hours": {
+                      "description": "Playings by weekday (Monday first) and hour of the day, in your time.",
+                      "items": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "type": "array"
+                    },
+                    "last_day": {
+                      "type": "string"
+                    },
+                    "longest_streak": {
+                      "$ref": "#/components/schemas/Streak",
+                      "description": "The most days in a row with something watched."
+                    },
+                    "measured_seconds": {
+                      "description": "How much of watch_seconds was measured.",
+                      "type": "integer"
+                    },
+                    "months": {
+                      "items": {
+                        "$ref": "#/components/schemas/MonthCount"
+                      },
+                      "type": "array"
+                    },
+                    "plays": {
+                      "description": "Playings in all. A day with no known times counts each video once.",
+                      "type": "integer"
+                    },
+                    "rewatched": {
+                      "description": "Videos played more than once.",
+                      "type": "integer"
+                    },
+                    "short_plays": {
+                      "description": "How many of the playings were Shorts.",
+                      "type": "integer"
+                    },
+                    "timed_plays": {
+                      "description": "Playings whose time is known: what hours counts.",
+                      "type": "integer"
+                    },
+                    "top_channels": {
+                      "items": {
+                        "$ref": "#/components/schemas/ChannelCount"
+                      },
+                      "type": "array"
+                    },
+                    "top_videos": {
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryVideo"
+                      },
+                      "type": "array"
+                    },
+                    "videos": {
+                      "description": "Different videos.",
+                      "type": "integer"
+                    },
+                    "watch_seconds": {
+                      "description": "Estimated time spent: measured by the browser extension where it was, else each playing to its estimate, or whole.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "active_days",
+                    "busiest_day",
+                    "busiest_day_plays",
+                    "channels",
+                    "current_streak",
+                    "first_day",
+                    "hours",
+                    "last_day",
+                    "longest_streak",
+                    "measured_seconds",
+                    "months",
+                    "plays",
+                    "rewatched",
+                    "short_plays",
+                    "timed_plays",
+                    "top_channels",
+                    "top_videos",
+                    "videos",
+                    "watch_seconds"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Sum up the watch history",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/history/videos": {
+      "get": {
+        "description": "Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days.",
+        "operationId": "get_api_history_videos",
+        "parameters": [
+          {
+            "description": "Keep videos whose title or channel contains this, in any case.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this kind. Empty is everything.",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "",
+                "video",
+                "short"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count playings on or after this day, as 2026-12-31.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count playings on or before this day, as 2026-12-31.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "plays (the default), last or first watched, days watched on, watch_time, or title.",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "plays",
+              "enum": [
+                "plays",
+                "last",
+                "first",
+                "days",
+                "watch_time",
+                "title"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default desc, and asc for title.",
+            "in": "query",
+            "name": "dir",
+            "schema": {
+              "enum": [
+                "",
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "videos": {
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryVideo"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "total",
+                    "videos"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List watched videos with their counts",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/history/videos/{video_id}": {
+      "get": {
+        "description": "Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.",
+        "operationId": "get_api_history_videos_video_id",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryVideoDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show a watched video's history",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
     "/api/join/claim": {
       "post": {
         "operationId": "post_api_join_claim",
@@ -19721,6 +20462,9 @@
     },
     {
       "name": "Watch progress"
+    },
+    {
+      "name": "Your data"
     }
   ]
 }

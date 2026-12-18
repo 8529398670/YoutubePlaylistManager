@@ -70,9 +70,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
+| [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_history`](#list_history) | [`GET /api/history`](api.md#get-apihistory) | any key | List the watch history |
+| [`list_history_videos`](#list_history_videos) | [`GET /api/history/videos`](api.md#get-apihistoryvideos) | any key | List watched videos with their counts |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_playlists`](#list_playlists) | [`GET /api/playlists`](api.md#get-apiplaylists) | any key | List playlists |
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
@@ -1159,6 +1162,22 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
 
+## get_history_video
+
+Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
+
 ## get_playlist
 
 A playlist and its videos in order, a page at a time.
@@ -1176,6 +1195,25 @@ A playlist and its videos in order, a page at a time.
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## history_insights
+
+What your watch history adds up to: playings, videos, rewatches, channels and time spent, the busiest day and streaks, playings per month and by hour of the week, and the most watched videos and channels.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/history/insights`](api.md#get-apihistoryinsights) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kind` | string | no | one of ``, `video`, `short` | Only this kind. Empty is everything. |
+| `since` | string | no |  | From this day, as 2026-12-31. |
+| `tz_offset` | integer | no | -900 to 900 | Minutes your clock is ahead of UTC, for the hours of the day: 60 in Paris in winter, -300 in New York. |
+| `until` | string | no |  | To this day, as 2026-12-31. |
 
 ## label_my_session
 
@@ -1215,6 +1253,29 @@ What you watched on YouTube, newest first, a page at a time, from your Google Ta
 | `q` | string | no | at most 200 characters | Keep videos whose title or channel contains this, in any case. |
 | `since` | string | no |  | Watched on or after this day, as 2026-12-31. |
 | `until` | string | no |  | Watched on or before this day, as 2026-12-31. |
+
+## list_history_videos
+
+Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/history/videos`](api.md#get-apihistoryvideos) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `dir` | string | no | one of ``, `asc`, `desc` | Default desc, and asc for title. |
+| `kind` | string | no | one of ``, `video`, `short` | Only this kind. Empty is everything. |
+| `limit` | integer | no | 1 to 1000; default `50` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `q` | string | no | at most 200 characters | Keep videos whose title or channel contains this, in any case. |
+| `since` | string | no |  | Count playings on or after this day, as 2026-12-31. |
+| `sort` | string | no | one of `plays`, `last`, `first`, `days`, `watch_time`, `title`; default `plays` | plays (the default), last or first watched, days watched on, watch_time, or title. |
+| `until` | string | no |  | Count playings on or before this day, as 2026-12-31. |
 
 ## list_my_sessions
 
@@ -1567,6 +1628,7 @@ Routes an API key may call that have no tool, and why.
 
 | Route | Why |
 |---|---|
+| [`GET /api/account/export`](api.md#get-apiaccountexport) | the export is a binary stream |
 | [`GET /api/admin/users/{user_id}/keys`](api.md#get-apiadminusersuser_idkeys) | Manages API keys, which no MCP tool does. |
 | [`GET /api/api.json`](api.md#get-apiapijson) | The API reference itself; GET /api/mcp.json is the MCP one. |
 | [`GET /api/api.md`](api.md#get-apiapimd) | The API reference itself, for people; GET /api/api.json is the same as JSON. |
@@ -1575,6 +1637,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`GET /metrics`](api.md#get-metrics) | Scraped by Prometheus over HTTP. |
+| [`POST /api/account/import`](api.md#post-apiaccountimport) | the import is a binary stream |
 | [`POST /api/admin/keys/{key_id}/revoke`](api.md#post-apiadminkeyskey_idrevoke) | Manages API keys, which no MCP tool does. |
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |

@@ -141,6 +141,26 @@ def read_takeout( store: Store , user_id: int , days: dict[ str , list[ Entry ] 
     return changed
 
 
+def join_day( tx: Transaction , user_id: int , day: str , entries: Sequence[ Entry ] ) -> bool:
+    """Whole entries of one day, newest first, as an export of this app
+    holds them, joined with what the day has, as read_takeout joins. Answers
+    whether the day changed."""
+    old = _entries( tx , user_id , day )
+    before = { each[ "video" ]: each for each in old }
+    new: list[ Entry ] = []
+    for each in entries:
+        known = before.get( each[ "video" ] ) or EMPTY
+        new.append( { **each , **{ name: value for name , value in known.items() if value } , "plays": join_plays( known[ "plays" ] , each[ "plays" ] ) } )
+    merged = merge( old , new )
+    if all( each[ "plays" ] for each in merged ):
+        # Every time is known: the latest playing first, as YouTube lists them.
+        merged.sort( key=lambda each: each[ "plays" ][ -1 ] , reverse=True )
+    if merged == old:
+        return False
+    _save( tx , user_id , day , merged )
+    return True
+
+
 def complete_to( store: Store , user_id: int ) -> str:
     """Every day before this one has been read whole. Empty when not known."""
     record = store.get( BUCKET_HISTORY_COMPLETE , user_id )

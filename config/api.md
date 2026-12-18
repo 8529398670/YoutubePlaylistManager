@@ -21,6 +21,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Monitoring](#monitoring)
 - [Instances](#instances)
 - [Watch progress](#watch-progress)
+- [Your data](#your-data)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -322,6 +323,9 @@ Read your subscriptions, playlists and new uploads from YouTube now. It happens 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | GET | [`/api/history`](#get-apihistory) | List the watch history | browser session or API key, anyone signed in |
+| GET | [`/api/history/insights`](#get-apihistoryinsights) | Sum up the watch history | browser session or API key, anyone signed in |
+| GET | [`/api/history/videos`](#get-apihistoryvideos) | List watched videos with their counts | browser session or API key, anyone signed in |
+| GET | [`/api/history/videos/{video_id}`](#get-apihistoryvideosvideo_id) | Show a watched video's history | browser session or API key, anyone signed in |
 | GET | [`/api/library/videos`](#get-apilibraryvideos) | List videos | browser session or API key, anyone signed in |
 | GET | [`/api/playlists`](#get-apiplaylists) | List playlists | browser session or API key, anyone signed in |
 | GET | [`/api/playlists/{playlist_id}`](#get-apiplaylistsplaylist_id) | Show a playlist | browser session or API key, anyone signed in |
@@ -357,6 +361,106 @@ What you watched on YouTube, newest first, a page at a time, from your Google Ta
 | `entries` | array of [`HistoryEntry`](#historyentry) | yes |  |  |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `total` | integer | yes |  |  |
+
+### GET /api/history/insights
+
+Sum up the watch history
+
+What your watch history adds up to: playings, videos, rewatches, channels and time spent, the busiest day and streaks, playings per month and by hour of the week, and the most watched videos and channels.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`history_insights`](mcp.md#history_insights) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `kind` | query | string | no | one of ``, `video`, `short` | Only this kind. Empty is everything. |
+| `since` | query | string | no |  | From this day, as 2026-12-31. |
+| `until` | query | string | no |  | To this day, as 2026-12-31. |
+| `tz_offset` | query | integer | no | -900 to 900 | Minutes your clock is ahead of UTC, for the hours of the day: 60 in Paris in winter, -300 in New York. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `active_days` | integer | yes |  | Days with anything watched. |
+| `busiest_day` | string | yes |  |  |
+| `busiest_day_plays` | integer | yes |  |  |
+| `channels` | integer | yes |  |  |
+| `current_streak` | integer | yes |  | Days in a row up to today or yesterday. |
+| `first_day` | string | yes |  |  |
+| `hours` | array of array of integer | yes |  | Playings by weekday (Monday first) and hour of the day, in your time. |
+| `last_day` | string | yes |  |  |
+| `longest_streak` | [`Streak`](#streak) | yes |  | The most days in a row with something watched. |
+| `measured_seconds` | integer | yes |  | How much of watch_seconds was measured. |
+| `months` | array of [`MonthCount`](#monthcount) | yes |  |  |
+| `plays` | integer | yes |  | Playings in all. A day with no known times counts each video once. |
+| `rewatched` | integer | yes |  | Videos played more than once. |
+| `short_plays` | integer | yes |  | How many of the playings were Shorts. |
+| `timed_plays` | integer | yes |  | Playings whose time is known: what hours counts. |
+| `top_channels` | array of [`ChannelCount`](#channelcount) | yes |  |  |
+| `top_videos` | array of [`HistoryVideo`](#historyvideo) | yes |  |  |
+| `videos` | integer | yes |  | Different videos. |
+| `watch_seconds` | integer | yes |  | Estimated time spent: measured by the browser extension where it was, else each playing to its estimate, or whole. |
+
+### GET /api/history/videos
+
+List watched videos with their counts
+
+Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_history_videos`](mcp.md#list_history_videos) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `q` | query | string | no | at most 200 characters | Keep videos whose title or channel contains this, in any case. |
+| `kind` | query | string | no | one of ``, `video`, `short` | Only this kind. Empty is everything. |
+| `since` | query | string | no |  | Count playings on or after this day, as 2026-12-31. |
+| `until` | query | string | no |  | Count playings on or before this day, as 2026-12-31. |
+| `sort` | query | string | no | one of `plays`, `last`, `first`, `days`, `watch_time`, `title`; default `plays` | plays (the default), last or first watched, days watched on, watch_time, or title. |
+| `dir` | query | string | no | one of ``, `asc`, `desc` | Default desc, and asc for title. |
+| `limit` | query | integer | no | 1 to 1000; default `50` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+| `videos` | array of [`HistoryVideo`](#historyvideo) | yes |  |  |
+
+### GET /api/history/videos/{video_id}
+
+Show a watched video's history
+
+Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_history_video`](mcp.md#get_history_video) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Reply 200**: Success
+
+[`HistoryVideoDetail`](#historyvideodetail).
 
 ### GET /api/library/videos
 
@@ -5381,6 +5485,56 @@ The watch history from a Google Takeout file, in pieces, with the time of every 
 | `days` | integer | yes |  | How many days of the history changed. |
 | `ok` | boolean | yes |  |  |
 
+## Your data
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/account/export`](#get-apiaccountexport) | Export your data | browser session or API key, anyone signed in |
+| POST | [`/api/account/import`](#post-apiaccountimport) | Import your data from an export | browser session or API key, anyone signed in |
+
+### GET /api/account/export
+
+Export your data
+
+Everything you keep in the app, as one file: your watch history, how far you got in each video, your playlists and subscriptions as last synced, your themes, shortcuts and files. POST /api/account/import reads it back, here or on another copy of this app. Your sign-ins, keys and links are never in it. It holds your data in the clear, so keep it somewhere safe.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: the export is a binary stream |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: The bundle: a gzip'd tar of manifest.json, files/<file id> and parts/<part>.jsonl
+
+Raw bytes, as `application/x-transfer+gzip`.
+
+### POST /api/account/import
+
+Import your data from an export
+
+The body is a file from GET /api/account/export, sent as it is; it is capped at transfer.max_bytes. Your history and watch progress are joined with what you have, and nothing is removed, so the same file read twice changes nothing. Playlists, subscriptions, themes and shortcuts arrive only when you have none of your own; files arrive as new ones. All of it or none. 400 bad_bundle for a file that is not one; 409 for one another app made. dry_run=true writes nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: the import is a binary stream |
+| Errors | 400, 401, 403, 409, 413, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `dry_run` | query | string | no |  | true reads the whole file and says what would be imported, and writes nothing; false (the default) imports it. |
+| `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Request body**
+
+Raw bytes, as `application/x-transfer+gzip`.
+
+**Reply 200**: Success
+
+[`ImportOwnReply`](#importownreply).
+
 ## Schemas
 
 The shapes the routes above refer to by name.
@@ -5455,6 +5609,16 @@ The shapes the routes above refer to by name.
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
 
+### ChannelCount
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | yes |  |  |
+| `channel_id` | string | yes |  |  |
+| `plays` | integer | yes |  |  |
+| `seconds` | integer | yes |  |  |
+| `videos` | integer | yes |  |  |
+
 ### ConnectedChannel
 
 | Field | Type | Required | Limits | Description |
@@ -5498,6 +5662,32 @@ The shapes the routes above refer to by name.
 | `plays` | array of string (date-time) | yes |  | Each time you started it that day, earliest first. Empty when only the day is known: the times come from a Google Takeout file, or from playing it in a browser with the extension. |
 | `video` | [`Video`](#video) | yes |  |  |
 
+### HistoryVideo
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `days` | integer | yes |  | How many days you watched it on. |
+| `first` | string | yes |  | When you first played it: a time, or a day as 2026-12-31 when only the day is known. |
+| `last` | string | yes |  | When you last played it, the same way. |
+| `measured` | boolean | yes |  |  |
+| `plays` | integer | yes |  | How many times you played it. A day with no known times counts once. |
+| `video` | [`Video`](#video) | yes |  |  |
+| `watch_seconds` | integer | yes |  | Time spent on it over all playings: measured by the browser extension when measured is true, otherwise each playing counted to its estimate, or whole. |
+
+### HistoryVideoDetail
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `days` | integer | yes |  | How many days you watched it on. |
+| `first` | string | yes |  | When you first played it: a time, or a day as 2026-12-31 when only the day is known. |
+| `last` | string | yes |  | When you last played it, the same way. |
+| `measured` | boolean | yes |  |  |
+| `months` | array of [`MonthCount`](#monthcount) | yes |  | Playings per month, every month from the first to the last. |
+| `playings` | array of [`Playing`](#playing) | yes |  | Every playing in the history, newest first. |
+| `plays` | integer | yes |  | How many times you played it. A day with no known times counts once. |
+| `video` | [`Video`](#video) | yes |  |  |
+| `watch_seconds` | integer | yes |  | Time spent on it over all playings: measured by the browser extension when measured is true, otherwise each playing counted to its estimate, or whole. |
+
 ### IPNames
 
 | Field | Type | Required | Limits | Description |
@@ -5506,6 +5696,15 @@ The shapes the routes above refer to by name.
 | `names[].created_at` | string (date-time) | yes |  |  |
 | `names[].name` | string | yes |  |  |
 | `names[].target` | string | yes |  |  |
+
+### ImportOwnReply
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `dry_run` | boolean | yes |  |  |
+| `exported_by` | string | yes |  | The name of the account the file was exported from. |
+| `not_transferred` | array of [`UserDataNotCopied`](#userdatanotcopied) | yes |  | What a file never carries, and why. |
+| `parts` | array of [`TransferPart`](#transferpart) | yes |  | What each part imported. For history, imported counts days that gained something and skipped days that had it all; for watched, videos. |
 
 ### Instance
 
@@ -5718,6 +5917,14 @@ One of these:
 | `skipped` | integer | yes |  | Records left out: a name clash under skip, or one the part could not copy now. |
 | `updated` | integer | yes |  | Copies brought up to date. |
 
+### MonthCount
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `month` | string | yes |  | As 2026-12. |
+| `plays` | integer | yes |  |  |
+| `seconds` | integer | no |  | Estimated time spent, as watch_seconds counts it. |
+
 ### NewAPIKey
 
 | Field | Type | Required | Limits | Description |
@@ -5741,6 +5948,13 @@ One of these:
 | `revoked_at` | string (date-time) | no |  |  |
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
+
+### Playing
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) or null | yes |  | When it started; null when only the day is known. |
+| `day` | string | yes |  |  |
 
 ### Playlist
 
@@ -5860,6 +6074,14 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### Streak
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `days` | integer | yes |  |  |
+| `end` | string | yes |  |  |
+| `start` | string | yes |  |  |
 
 ### Subscription
 

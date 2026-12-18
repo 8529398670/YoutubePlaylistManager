@@ -331,9 +331,11 @@ class ExportPlan:
         return list( self.manifest[ "parts" ] )
 
 
-def plan_export( tx: Transaction , user_id: int , actor_id: int | None ) -> ExportPlan:
-    """Refuses as AUTH-80 says, then reads every part once to count it."""
-    user = account_tx( tx , user_id , actor_id )
+def plan_export( tx: Transaction , user_id: int , actor_id: int | None , account: Callable[ [ Transaction ] , User ] | None = None ) -> ExportPlan:
+    """Refuses as AUTH-80 says, then reads every part once to count it.
+    account, when given, answers the account instead, with its own refusals:
+    a person exporting their own data (the app's own route) is not moving."""
+    user = account( tx ) if account is not None else account_tx( tx , user_id , actor_id )
     plan = ExportPlan( user , {} )
     not_transferred: list[ dict[ str , str ] ] = []
     for part in all_parts():
@@ -379,13 +381,16 @@ def write_bundle( tx: Transaction , plan: ExportPlan , out: BundleWriter ) -> No
     out.close()
 
 
-def export_user_data( store: Store , user_id: int , actor_id: int | None , sink: Callable[ [ bytes ] , None ] , ready: Callable[ [ ExportPlan ] , None ] | None = None ) -> ExportPlan:
+def export_user_data(
+    store: Store , user_id: int , actor_id: int | None , sink: Callable[ [ bytes ] , None ] , ready: Callable[ [ ExportPlan ] , None ] | None = None ,
+    account: Callable[ [ Transaction ] , User ] | None = None ,
+) -> ExportPlan:
     """The whole export, handed to sink a piece at a time, from one read
     transaction. ready hears the plan before the first byte, once every
     refusal has had its say. actor_id is who asks, for the owner rule (None
     for the operator)."""
     with store.reading() as tx:
-        plan = plan_export( tx , user_id , actor_id )
+        plan = plan_export( tx , user_id , actor_id , account )
         if ready is not None:
             ready( plan )
         write_bundle( tx , plan , BundleWriter( sink , utc_now().timestamp() ) )
@@ -399,15 +404,15 @@ class ExportStream:
     EXPORT_QUEUE pieces ahead. first() and next_piece() block: call them from
     a worker thread. stop() ends it early, from anywhere."""
 
-    def __init__( self , store: Store , user_id: int , actor_id: int | None ) -> None:
+    def __init__( self , store: Store , user_id: int , actor_id: int | None , account: Callable[ [ Transaction ] , User ] | None = None ) -> None:
         self._queue: queue.Queue[ tuple[ str , Any ] ] = queue.Queue( maxsize=EXPORT_QUEUE )
         self._stopped = threading.Event()
-        self._thread = threading.Thread( target=self._run , args=( store , user_id , actor_id ) , name="export" , daemon=True )
+        self._thread = threading.Thread( target=self._run , args=( store , user_id , actor_id , account ) , name="export" , daemon=True )
         self._thread.start()
 
-    def _run( self , store: Store , user_id: int , actor_id: int | None ) -> None:
+    def _run( self , store: Store , user_id: int , actor_id: int | None , account: Callable[ [ Transaction ] , User ] | None ) -> None:
         try:
-            export_user_data( store , user_id , actor_id , lambda piece: self._put( ( "bytes" , piece ) ) , lambda plan: self._put( ( "ready" , plan ) ) )
+            export_user_data( store , user_id , actor_id , lambda piece: self._put( ( "bytes" , piece ) ) , lambda plan: self._put( ( "ready" , plan ) ) , account )
             self._put( ( "end" , None ) )
         except _Stopped:
             pass
