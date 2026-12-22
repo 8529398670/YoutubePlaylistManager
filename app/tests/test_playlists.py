@@ -358,6 +358,16 @@ class RefreshTest( RoutesTestCase ):
         self.assertIn( "done" , self.fake.videos )
         self.assertIsNotNone( runs.of_person( self.store , self.uid )[ 0 ].undone_at )
 
+    def test_an_undo_works_from_a_list_that_is_behind( self ) -> None:
+        before , old = self.fake.videos , [ dict( each ) for each in self.fake.items ]
+        self.manage()
+        self.approve()
+        self.run_job()
+        self.post( self.path + "/undo" , run_id=runs.of_person( self.store , self.uid )[ 0 ].id )
+        with mock.patch.object( apply , "read_items" , lambda *_: ( old , [] ) ):
+            self.run_job()
+        self.assertEqual( self.fake.videos , before )
+
     def test_an_undo_leaves_a_copy_someone_added_themselves( self ) -> None:
         self.manage()
         self.approve()

@@ -378,9 +378,12 @@ def undo( store: Store , api: YouTube , run: runs.Run ) -> str:
                 try:
                     if change[ "do" ] == "add":
                         _take_out( api , playlist , change[ "item" ] )
-                    elif all( item[ "video" ] != change[ "video" ] for item in playlist.items ):
-                        _put_back( api , playlist , change )
-                        restored.append( change[ "video" ] )
+                    else:
+                        # The very entry that was removed can still be listed.
+                        playlist.items = [ item for item in playlist.items if item[ "item" ] != change[ "item" ] ]
+                        if all( item[ "video" ] != change[ "video" ] for item in playlist.items ):
+                            _put_back( api , playlist , change )
+                            restored.append( change[ "video" ] )
                     change[ "undone" ] = True
                     failed = 0
                 except ApiError as error:
@@ -417,16 +420,15 @@ def undo( store: Store , api: YouTube , run: runs.Run ) -> str:
 
 
 def _take_out( api: YouTube , playlist: owned.Playlist , item_id: str ) -> None:
-    """The entry that was added, and not a copy someone has added since."""
-    at = next( ( n for n , item in enumerate( playlist.items ) if item[ "item" ] == item_id ) , None )
-    if at is None:
-        return
+    """The entry that was added, and not a copy someone has added since. It is
+    asked for even when it is not listed: YouTube's list can be some seconds
+    behind its own changes."""
     try:
         api.remove_from_playlist( item_id )
     except ApiError as error:
         if error.status != 404:
             raise
-    del playlist.items[ at ]
+    playlist.items = [ item for item in playlist.items if item[ "item" ] != item_id ]
 
 
 def _put_back( api: YouTube , playlist: owned.Playlist , change: dict[ str , Any ] ) -> None:
