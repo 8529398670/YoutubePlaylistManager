@@ -33,6 +33,7 @@ from app.core.static_files import StaticServer
 from app.core.skill_origin import skill_origin
 from app.library import parts  # noqa: F401 - registers the library's parts of an account's data
 from app.library import sync
+from app.playlists import job as playlist_job
 from app.models import webhooks as webhook_models
 from app.routes import build_routes
 
@@ -113,6 +114,7 @@ def build_app(
     # Jobs belong to the whole server, so every scope hears.
     registry.on_change = lambda _name: notifier.tell_everyone_from_thread( "jobs" )
     registry.register( sync.JOB_NAME , sync.JOB_SECONDS , sync.job( manager , settings , notifier ) )
+    registry.register( playlist_job.JOB_NAME , playlist_job.JOB_SECONDS , playlist_job.job( manager , notifier ) )
     # One live-tail hub per scope, so a page hears only its own log.
     log_hubs = sse.Hubs()
     measured = metrics.Metrics()

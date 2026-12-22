@@ -166,17 +166,20 @@ def mark_synced( store: Store , user_id: int , error: str ) -> None:
 
 def disconnect( store: Store , user_id: int ) -> None:
     """Forget the sign-in and everything read with it."""
-    from app.library import owned  # here: it imports this module's neighbours
+    from app.library import owned  # here: they import this module's neighbours
+    from app.playlists import rules , runs
 
     with store.transaction() as tx:
         tx.delete( BUCKET_YT_ACCOUNTS , user_id )
         owned.forget_tx( tx , user_id )
+        rules.forget_tx( tx , user_id )
+        runs.forget_tx( tx , user_id )
 
 
 def sweep( store: Store ) -> int:
     """Drop expired sign-ins under way, and the YouTube data, watch
     history and progress of accounts that no longer exist."""
-    from app.library import history , watched  # here: they import this module's neighbours
+    from app.library import history , suggestions , watched  # here: they import this module's neighbours
 
     now = utc_now()
     removed = store.delete_where( BUCKET_YT_STATES , lambda _ , record: from_iso( record[ "expires_at" ] ) <= now )
@@ -184,5 +187,5 @@ def sweep( store: Store ) -> int:
         if store.get( BUCKET_USERS , account.user_id ) is None:
             disconnect( store , account.user_id )
             removed += 1
-    removed += watched.sweep( store ) + history.sweep( store )
+    removed += watched.sweep( store ) + history.sweep( store ) + suggestions.sweep( store )
     return removed

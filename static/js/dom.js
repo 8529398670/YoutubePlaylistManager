@@ -480,7 +480,8 @@ const Dom = {
   //   "number"   -- answers a number, or null when left blank
   //   "checkbox" -- answers true or false
   //   "select"   -- options: [ { value , label } ]
-  //   "checks"   -- a group of boxes: options as above, answers the values ticked
+  //   "checks"   -- a group of boxes: options as above, answers the values ticked;
+  //                 long: true scrolls them in a box of their own
   form( options ) {
     const element = this.get( "form-modal" );
     if ( element._open ) return Promise.resolve( null );
@@ -563,9 +564,10 @@ const Dom = {
       const chosen = field.value || [];
       const boxes = field.options.map( ( option , index ) => Object.assign(
         box( option , chosen.includes( option.value ) , id + "-" + index ) , { value: option.value } ) );
+      const items = boxes.map( ( item ) => item.element );
       const group = this.el( "fieldset" , { children: [
         this.el( "legend" , { class: "form-label fs-6" , text: field.label } ),
-        ...boxes.map( ( item ) => item.element ),
+        ...( field.long ? [ this.el( "div" , { class: "form-checks-long" , children: items } ) ] : items ),
       ] } );
       return {
         name: field.name,

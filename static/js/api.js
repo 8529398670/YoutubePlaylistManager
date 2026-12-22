@@ -321,6 +321,21 @@ const Api = {
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
   playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
 
+  // Playlists the app refreshes every day, and the videos it suggests.
+  managedPath( id , rest )     { return "/api/playlists/" + encodeURIComponent( id ) + "/managed" + ( rest || "" ); },
+  managed( id )                { return this.request( this.managedPath( id ) ); },
+  switchManaged( id , on , timezone ) { return this.post( this.managedPath( id ) , { on: on , timezone: timezone } ); },
+  setManagedRules( id , rules ) { return this.post( this.managedPath( id , "/rules" ) , rules ); },
+  previewManaged( id )         { return this.request( this.managedPath( id , "/preview" ) ); },
+  approveManaged( id , remove ) { return this.post( this.managedPath( id , "/approve" ) , { remove: remove } ); },
+  refreshManaged( id )         { return this.post( this.managedPath( id , "/refresh" ) ); },
+  pinVideo( id , video , on )  { return this.post( this.managedPath( id , "/pin" ) , { video_id: video , on: on } ); },
+  managedLog( id , offset )    { return this.request( this.managedPath( id , "/log" ) + this.query( { offset: offset } ) ); },
+  undoManaged( id , run )      { return this.post( this.managedPath( id , "/undo" ) , { run_id: run } ); },
+  suggestions()                { return this.request( "/api/suggestions" ); },
+  answerSuggestion( video , yes , playlist ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist } ); },
+  forgetAnswer( video )        { return this.post( "/api/suggestions/forget" , { video_id: video } ); },
+
   // The history, from Google Takeout and the browser extension, and how much
   // of each video was watched.
   history( offset , params )   { return this.request( "/api/history" + this.query( { offset: offset , ...params } ) ); },

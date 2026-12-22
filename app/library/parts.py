@@ -8,6 +8,10 @@ so a copy, a move to another instance, and a person's own export and import
 - watched: one line per video. An import keeps the most of both: the parts
   watched together, the larger time and estimate, the earliest first and the
   latest last time.
+- managed: one line per playlist the app looks after, with its rules. An
+  import brings the rules switched off: the other account may be connected to
+  another channel, and nothing is changed on YouTube before a person says so.
+- offers: videos offered from the YouTube homepage, and each yes or no.
 - playlists and subscriptions: as last synced from YouTube. Sync owns them, so
   an import gives them only to an account that has none.
 """
@@ -17,11 +21,13 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_WATCHED , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , watched
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
 from app.models.users import User
+from app.playlists import rules , runs
 
+PLAYLIST_ID = re.compile( r"^[A-Za-z0-9_-]{1,64}$" )
 VIDEO_ID = re.compile( r"^[A-Za-z0-9_-]{1,20}$" )
 DAY = re.compile( r"^\d{4}-\d{2}-\d{2}$" )
 
@@ -123,6 +129,7 @@ def import_history( tx: Transaction , user: User , reader: Iterable[ dict[ str ,
 
 def left_history( tx: Transaction , user: User ) -> None:
     tx.delete( BUCKET_HISTORY_COMPLETE , user.id )
+    tx.delete( BUCKET_HISTORY_HEARD , user.id )
     tx.delete_where( BUCKET_HISTORY , lambda _ , record: record[ "user_id" ] == user.id )
 
 
@@ -246,7 +253,79 @@ def left_subscriptions( tx: Transaction , user: User ) -> None:
     tx.delete( BUCKET_YT_SUBSCRIPTIONS , user.id )
 
 
+# ---------------------------------------------------------------------------
+# managed playlists
+# ---------------------------------------------------------------------------
+
+
+def export_managed( tx: Transaction , user: User , out: Any ) -> None:
+    found = sorted( ( record for _ , record in tx.all( BUCKET_YT_MANAGED ) if record[ "user_id" ] == user.id ) , key=lambda record: record[ "playlist_id" ] )
+    for record in found:
+        out.write( { name: record[ name ] for name in ( "playlist_id" , "rules" , "pinned" , "dropped" ) } )
+
+
+def import_managed( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """Only playlists the account has no rules for."""
+    report = PartReport()
+    for line in reader:
+        playlist_id = line.get( "playlist_id" )
+        if not isinstance( playlist_id , str ) or not PLAYLIST_ID.match( playlist_id ):
+            raise _bad( "managed" , "a line has no playlist_id" )
+        key = f"{user.id}:{playlist_id}"
+        if tx.get( BUCKET_YT_MANAGED , key ) is not None:
+            report.skipped += 1
+            continue
+        try:
+            kept = rules.checked( line.get( "rules" ) )
+        except ValueError as error:
+            raise _bad( "managed" , str( error ) ) from None
+        videos = { name: [ each for each in line.get( name ) or [] if isinstance( each , str ) and VIDEO_ID.match( each ) ][ -rules.MAX_DROPPED: ] for name in ( "pinned" , "dropped" ) }
+        tx.put( BUCKET_YT_MANAGED , key , rules.Managed( user.id , playlist_id , rules=kept , **videos ).to_record() )
+        report.copied += 1
+    return report
+
+
+def left_managed( tx: Transaction , user: User ) -> None:
+    rules.forget_tx( tx , user.id )
+    runs.forget_tx( tx , user.id )
+
+
+def export_offers( tx: Transaction , user: User , out: Any ) -> None:
+    found = sorted( ( record for _ , record in tx.all( BUCKET_YT_OFFERS ) if record[ "user_id" ] == user.id ) , key=lambda record: record[ "video" ] )
+    for record in found:
+        out.write( { name: value for name , value in record.items() if name != "user_id" } )
+
+
+def import_offers( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """An answer the account has already stays."""
+    report = PartReport()
+    for line in reader:
+        video = line.get( "video" )
+        if not isinstance( video , str ) or not VIDEO_ID.match( video ):
+            raise _bad( "offers" , "a line has no video id" )
+        key = f"{user.id}:{video}"
+        old = tx.get( BUCKET_YT_OFFERS , key )
+        answer = line.get( "answer" ) if line.get( "answer" ) in ( "yes" , "no" ) else ""
+        if old is not None and ( old[ "answer" ] or not answer ):
+            report.skipped += 1
+            continue
+        tx.put( BUCKET_YT_OFFERS , key , {
+            "user_id": user.id , "video": video , "title": _text( line.get( "title" ) ) , "channel": _text( line.get( "channel" ) ) , "channel_id": _text( line.get( "channel_id" ) , 64 ) ,
+            "duration": int( _number( line.get( "duration" ) ) ) , "homepage": bool( line.get( "homepage" ) ) , "times": int( _number( line.get( "times" ) ) ) ,
+            "first_at": _iso( "offers" , line.get( "first_at" ) ) , "last_at": _iso( "offers" , line.get( "last_at" ) ) ,
+            "answer": answer , "answered_at": _iso( "offers" , line.get( "answered_at" ) ) if answer else "" ,
+        } )
+        report.copied += 1
+    return report
+
+
+def left_offers( tx: Transaction , user: User ) -> None:
+    tx.delete_where( BUCKET_YT_OFFERS , lambda _ , record: record[ "user_id" ] == user.id )
+
+
 register_user_data( "history" , _copy_by_export( export_history , import_history ) , export=export_history , import_=import_history , left=left_history , not_mirrored="joined from YouTube for each account" )
 register_user_data( "watched" , _copy_by_export( export_watched , import_watched ) , export=export_watched , import_=import_watched , left=left_watched , not_mirrored="measured for each account" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
+register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )
+register_user_data( "offers" , _copy_by_export( export_offers , import_offers ) , export=export_offers , import_=import_offers , left=left_offers , not_mirrored="read from each account's own YouTube homepage" )

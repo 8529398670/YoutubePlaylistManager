@@ -12,6 +12,7 @@ from app.youtube import oauth , quota , web
 
 API = "https://www.googleapis.com/youtube/v3/"
 PAGE = 50
+MANUAL_SORT = "manualSortRequired"
 QUOTA_REASONS = frozenset( { "quotaExceeded" , "dailyLimitExceeded" } )
 
 
@@ -109,6 +110,22 @@ class YouTube:
         wanted = list( dict.fromkeys( ids ) )
         for start in range( 0 , len( wanted ) , PAGE ):
             yield from self.call( "GET" , path , { "part": part , "id": ",".join( wanted[ start:start + PAGE ] ) , "maxResults": PAGE } ).get( "items" , [] )
+
+    def add_to_playlist( self , playlist_id: str , video_id: str , position: int | None = None ) -> tuple[ dict[ str , Any ] , bool ]:
+        """The new entry, and whether it went where it was asked to. YouTube
+        takes a position only in a playlist sorted by hand."""
+        snippet: dict[ str , Any ] = { "playlistId": playlist_id , "resourceId": { "kind": "youtube#video" , "videoId": video_id } }
+        if position is not None:
+            try:
+                return self.call( "POST" , "playlistItems" , { "part": "snippet" } , { "snippet": { **snippet , "position": position } } , quota.WRITE ) , True
+            except ApiError as error:
+                if error.reason != MANUAL_SORT:
+                    raise
+        return self.call( "POST" , "playlistItems" , { "part": "snippet" } , { "snippet": snippet } , quota.WRITE ) , position is None
+
+    def remove_from_playlist( self , item_id: str ) -> None:
+        """item_id is the entry's own id, not the video's."""
+        self.call( "DELETE" , "playlistItems" , { "id": item_id } , units=quota.WRITE )
 
     def me( self ) -> dict[ str , Any ] | None:
         found = self.call( "GET" , "channels" , { "part": "snippet,contentDetails" , "mine": "true" } ).get( "items" , [] )

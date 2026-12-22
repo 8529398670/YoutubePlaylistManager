@@ -10,6 +10,11 @@ const HISTORY_PROBLEMS = {
   dates: "The history's dates could not be read. Set YouTube's language to English (US)." ,
   failed: "The history was not read: YouTube could not be reached. It is tried again soon.",
 };
+const HOMEPAGE_PROBLEMS = {
+  "signed-out": "The homepage was not read: this browser is not signed in to YouTube.",
+  empty: "The homepage was not read: no videos were found. YouTube may have changed the page.",
+  failed: "The homepage was not read: YouTube could not be reached. It is tried again soon.",
+};
 const get = ( id ) => document.getElementById( id );
 const tell = ( message ) => chrome.runtime.sendMessage( message );
 
@@ -24,6 +29,8 @@ async function paint() {
   get( "daily" ).checked = now.daily;
   const gap = now.gap ? " Some days since " + new Date( now.gap + "T00:00" ).toLocaleDateString( [] , { dateStyle: "medium" } ) + " are missing. Press Import history to fill them in." : "";
   get( "history" ).textContent = HISTORY_PROBLEMS[ now.historyProblem ] || ( now.historyAt ? "History last read " + new Date( now.historyAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." + gap : "" );
+  get( "homepage" ).checked = now.homepage;
+  get( "homepage-read" ).textContent = HOMEPAGE_PROBLEMS[ now.homepageProblem ] || ( now.homepageAt ? "Homepage last read " + new Date( now.homepageAt ).toLocaleString( [] , { dateStyle: "medium" , timeStyle: "short" } ) + "." : "" );
   get( "problem" ).textContent = PROBLEMS[ now.problem ] || "";
 }
 
@@ -55,6 +62,7 @@ get( "connect" ).addEventListener( "submit" , async ( event ) => {
 
 get( "paused" ).addEventListener( "change" , ( event ) => tell( { type: "pause" , on: event.target.checked } ) );
 get( "daily" ).addEventListener( "change" , ( event ) => tell( { type: "daily" , on: event.target.checked } ) );
+get( "homepage" ).addEventListener( "change" , ( event ) => tell( { type: "homepage" , on: event.target.checked } ) );
 get( "import" ).addEventListener( "click" , () => tell( { type: "import" } ) );
 get( "disconnect" ).addEventListener( "click" , async () => {
   await tell( { type: "disconnect" } );

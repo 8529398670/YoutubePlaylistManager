@@ -125,6 +125,8 @@ def send_history( request: Request , body: SendHistory ) -> SendHistoryReply:
     check_days( { *days , *( [ body.complete_to ] if body.complete_to else [] ) } )
     changed = watched.estimate( store , user_id , furthest )
     changed_days = history.read_page( store , user_id , days )
+    if body.videos:
+        history.mark_heard( store , user_id )
     if body.complete_to:
         history.set_complete( store , user_id , body.complete_to )
     if changed or changed_days:

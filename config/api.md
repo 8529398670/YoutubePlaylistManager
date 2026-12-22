@@ -20,6 +20,8 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
 - [Instances](#instances)
+- [Managed playlists](#managed-playlists)
+- [Today](#today)
 - [Watch progress](#watch-progress)
 - [Your data](#your-data)
 - [Schemas](#schemas)
@@ -5310,6 +5312,434 @@ The disk, and each instance's share
 | `instances[].bytes` | integer | yes |  | Everything in the instance's folder: database, files and log. |
 | `instances[].iid` | string | yes |  |  |
 
+## Managed playlists
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/managed`](#get-apimanaged) | List managed playlists | browser session or API key, anyone signed in |
+| GET | [`/api/playlists/{playlist_id}/managed`](#get-apiplaylistsplaylist_idmanaged) | A playlist's rules | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed`](#post-apiplaylistsplaylist_idmanaged) | Manage a playlist, or stop | browser session only, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed/approve`](#post-apiplaylistsplaylist_idmanagedapprove) | Approve a refresh | browser session only, anyone signed in |
+| GET | [`/api/playlists/{playlist_id}/managed/log`](#get-apiplaylistsplaylist_idmanagedlog) | What was changed | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed/pin`](#post-apiplaylistsplaylist_idmanagedpin) | Pin a video | browser session or API key, anyone signed in |
+| GET | [`/api/playlists/{playlist_id}/managed/preview`](#get-apiplaylistsplaylist_idmanagedpreview) | Preview a refresh | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed/refresh`](#post-apiplaylistsplaylist_idmanagedrefresh) | Refresh a playlist now | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed/rules`](#post-apiplaylistsplaylist_idmanagedrules) | Change a playlist's rules | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/managed/undo`](#post-apiplaylistsplaylist_idmanagedundo) | Undo a refresh | browser session or API key, anyone signed in |
+
+### GET /api/managed
+
+List managed playlists
+
+The playlists the app refreshes every day, the main one first, each with its rules, its next refresh and whether it waits for you.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_managed`](mcp.md#list_managed) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlists` | array of [`ManagedPlaylist`](#managedplaylist) | yes |  |  |
+
+### GET /api/playlists/{playlist_id}/managed
+
+A playlist's rules
+
+Whether the app looks after a playlist, its rules, and where its refreshing stands.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_managed`](mcp.md#get_managed) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `managed` | [`ManagedPlaylist`](#managedplaylist) or null | yes |  | Null when the playlist was never managed. |
+
+### POST /api/playlists/{playlist_id}/managed
+
+Manage a playlist, or stop
+
+Hands a playlist to the daily refresh, or takes it back. Nothing on YouTube changes until you have approved its first refresh. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `on` | boolean | yes |  |  |
+| `timezone` | string | no | at most 60 characters; default `UTC` | Your clock, as America/New_York, for a playlist's first rules. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `managed` | [`ManagedPlaylist`](#managedplaylist) or null | yes |  | Null when the playlist was never managed. |
+
+### POST /api/playlists/{playlist_id}/managed/approve
+
+Approve a refresh
+
+Runs a refresh that waits for you: a playlist's first one, or one that would remove more than half. The daily refresh goes on from there. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `remove` | array of string | yes |  | The videos that may be removed, from the preview. Any other stays, even if it has become due since. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/playlists/{playlist_id}/managed/log
+
+What was changed
+
+Every refresh of a playlist in the last 90 days that changed something, newest first, with each video and why.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`managed_log`](mcp.md#managed_log) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `runs` | array of [`RefreshRun`](#refreshrun) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/playlists/{playlist_id}/managed/pin
+
+Pin a video
+
+A pinned video never leaves the playlist, and new videos go below the pinned ones at the top. It does not move the video.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`pin_video`](mcp.md#pin_video) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `on` | boolean | yes |  |  |
+| `video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `managed` | [`ManagedPlaylist`](#managedplaylist) or null | yes |  | Null when the playlist was never managed. |
+
+### GET /api/playlists/{playlist_id}/managed/preview
+
+Preview a refresh
+
+What a refresh would remove and add now, each with its reason, going by the last sync. Changes nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`preview_refresh`](mcp.md#preview_refresh) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of [`PlannedVideo`](#plannedvideo) | yes |  | In the order they would go in, the first on top. |
+| `count` | integer | yes |  | How many videos the playlist has now. |
+| `held` | integer | yes |  | Videos left alone long enough to go, but kept while your history is out of date. |
+| `many` | boolean | yes |  | It would remove more than half, so it waits for you to approve it. |
+| `remove` | array of [`PlannedVideo`](#plannedvideo) | yes |  |  |
+| `units` | integer | yes |  | What it would cost of today's YouTube allowance. |
+
+### POST /api/playlists/{playlist_id}/managed/refresh
+
+Refresh a playlist now
+
+Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`refresh_managed`](mcp.md#refresh_managed) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/playlists/{playlist_id}/managed/rules
+
+Change a playlist's rules
+
+Changes the rules sent and leaves the others. What each one means is in GET /api/playlists/{playlist_id}/managed (get_managed over MCP). A changed time counts from the next day the playlist has not been refreshed.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_managed_rules`](mcp.md#set_managed_rules) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `adds` | integer or null | no |  |  |
+| `at` | string or null | no |  |  |
+| `channels` | array of string or null | no |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `finished` | integer or null | no |  |  |
+| `homepage` | boolean or null | no |  |  |
+| `left_days` | integer or null | no |  |  |
+| `longest` | integer or null | no |  |  |
+| `main` | boolean | no |  | Make this the main playlist. The main one stays main until another is. |
+| `per_channel` | integer or null | no |  |  |
+| `picky` | boolean or null | no |  |  |
+| `removals` | boolean or null | no |  |  |
+| `shortest` | integer or null | no |  |  |
+| `subscriptions` | boolean or null | no |  |  |
+| `timezone` | string or null | no |  |  |
+| `words` | array of string or null | no |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `managed` | [`ManagedPlaylist`](#managedplaylist) or null | yes |  | Null when the playlist was never managed. |
+
+### POST /api/playlists/{playlist_id}/managed/undo
+
+Undo a refresh
+
+Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undo_refresh`](mcp.md#undo_refresh) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `run_id` | string | yes |  | From the log. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+## Today
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/suggestions`](#get-apisuggestions) | Today's suggestions | browser session or API key, anyone signed in |
+| POST | [`/api/suggestions/answer`](#post-apisuggestionsanswer) | Answer a suggestion | browser session or API key, anyone signed in |
+| POST | [`/api/suggestions/forget`](#post-apisuggestionsforget) | Take back a no | browser session or API key, anyone signed in |
+| POST | [`/api/suggestions/homepage`](#post-apisuggestionshomepage) | Report the YouTube homepage | browser session or API key, anyone signed in |
+
+### GET /api/suggestions
+
+Today's suggestions
+
+Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_suggestions`](mcp.md#list_suggestions) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `history_fresh` | boolean | yes |  | The extension sent your history in the last two days. |
+| `homepage` | array of [`Suggestion`](#suggestion) | yes |  | From your YouTube homepage, best first, without what you have watched, answered or have in a managed playlist. |
+| `homepage_at` | string (date-time) or null | yes |  | When the extension last sent your homepage. Null if it never has. |
+| `playlists` | array of [`SuggestionTarget`](#suggestiontarget) | yes |  |  |
+| `runs` | array of [`RefreshRun`](#refreshrun) | yes |  | The latest changes to your managed playlists, newest first. |
+| `uploads` | array of [`Suggestion`](#suggestion) | yes |  | New uploads from your subscriptions that no refresh has taken, best first. |
+
+### POST /api/suggestions/answer
+
+Answer a suggestion
+
+Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`answer_suggestion`](mcp.md#answer_suggestion) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
+| `video_id` | string | yes |  |  |
+| `yes` | boolean | yes |  | Yes adds it to the playlist right away. No never offers it again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/suggestions/forget
+
+Take back a no
+
+Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`forget_answer`](mcp.md#forget_answer) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/suggestions/homepage
+
+Report the YouTube homepage
+
+What the browser extension read from your YouTube homepage. It is kept for you alone, and one you do not answer is forgotten a week after it was last there.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the browser extension, from a page only it can read. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `videos` | array of object | yes |  | At most 200, in the order of the page. |
+| `videos[].channel` | string | no | at most 300 characters | The channel's name. |
+| `videos[].channel_id` | string | no |  |  |
+| `videos[].duration` | integer | no | 0 to 10000000 | Seconds. 0 when the page does not say. |
+| `videos[].title` | string | no | at most 300 characters |  |
+| `videos[].video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `new` | integer | yes |  | How many were not seen there before. |
+| `ok` | boolean | yes |  |  |
+
 ## Watch progress
 
 | Method | Path | Summary | Who may call |
@@ -5812,6 +6242,39 @@ One of these:
 | `error` | string | yes |  |  |
 | `maintenance` | string | yes | one of `read_only`, `full` |  |
 
+### ManagedPlaylist
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `approved` | boolean | yes |  | Its first refresh was approved. Until then nothing is changed. |
+| `busy` | boolean | yes |  | A refresh or an undo is about to run or is running. |
+| `error` | string | yes |  | What stopped the last refresh. Empty when nothing did. |
+| `history_fresh` | boolean | yes |  | The browser extension sent your history in the last two days. While false, started videos are not removed for being left alone. |
+| `main` | boolean | yes |  | Where a video you say yes to goes when no playlist is named. |
+| `on` | boolean | yes |  |  |
+| `pinned` | array of string | yes |  | Video ids that never leave. New videos go below those at the top. |
+| `playlist_id` | string | yes |  |  |
+| `refresh_at` | string (date-time) or null | yes |  |  |
+| `refreshed_at` | string (date-time) or null | yes |  |  |
+| `rules` | object | yes |  |  |
+| `rules.adds` | integer | yes |  | At most this many a day, 0-50. |
+| `rules.at` | string | yes |  | When the daily refresh runs, as 06:00. |
+| `rules.channels` | array of string | yes |  | Only these channel ids. Empty is every subscription. |
+| `rules.finished` | integer | yes |  | Percent watched that counts as finished, 10-100. |
+| `rules.homepage` | boolean | yes |  | Offer this playlist on the Today screen, for the videos suggested there. |
+| `rules.left_days` | integer | yes |  | Also remove a video that was started and then left alone this many days. 0 keeps it. |
+| `rules.longest` | integer | yes |  | At most this many seconds long. 0 is any length. |
+| `rules.per_channel` | integer | yes |  | At most this many a day from one channel, 1-50. |
+| `rules.picky` | boolean | yes |  | Only from channels whose new videos you tend to play. Off fills the day's number with the next best. |
+| `rules.removals` | boolean | yes |  | Remove watched videos. Off suits a collection. |
+| `rules.shortest` | integer | yes |  | At least this many seconds long. 0 is any length. |
+| `rules.subscriptions` | boolean | yes |  | Add new uploads from subscriptions. |
+| `rules.timezone` | string | yes |  | Whose clock that is, as America/New_York. |
+| `rules.words` | array of string | yes |  | Only titles with one of these words. Empty is any title. |
+| `sorted_by_youtube` | boolean | yes |  | YouTube sorts this playlist itself, so new videos cannot be put on top. |
+| `title` | string | yes |  |  |
+| `waiting` | string | yes | one of ``, `first`, `many` | Why the next refresh waits for you to approve it: first is its first one, many would remove more than half. |
+
 ### Me
 
 | Field | Type | Required | Limits | Description |
@@ -5950,6 +6413,22 @@ One of these:
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### PlannedVideo
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_title` | string | yes |  |  |
+| `duration` | integer or null | yes |  |  |
+| `id` | string | yes |  |  |
+| `reason` | object | yes |  |  |
+| `reason.code` | string | yes | one of `finished`, `left`, `channel`, `new`, `homepage`, `hand` |  |
+| `reason.days` | integer | no |  |  |
+| `reason.finishes` | integer | no |  |  |
+| `reason.percent` | integer | no |  |  |
+| `reason.plays` | integer | no |  |  |
+| `thumbnail` | string | yes |  |  |
+| `title` | string | yes |  |  |
+
 ### Playing
 
 | Field | Type | Required | Limits | Description |
@@ -5964,7 +6443,9 @@ One of these:
 | `count` | integer | yes |  |  |
 | `description` | string | yes |  |  |
 | `id` | string | yes |  |  |
+| `managed` | boolean | yes |  | Whether the app refreshes it every day: see GET /api/managed (list_managed over MCP). |
 | `privacy` | string | yes |  |  |
+| `refresh_at` | string (date-time) or null | yes |  | When it is next refreshed. Null when it is not managed, or waits for you to approve something. |
 | `slug` | string | yes |  | Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it. |
 | `synced_at` | string (date-time) or null | yes |  |  |
 | `thumbnail` | string | yes |  |  |
@@ -5987,6 +6468,32 @@ One of these:
 | `bytes_before` | integer | yes |  |  |
 | `compressed` | integer | yes |  |  |
 | `deleted` | integer | yes |  |  |
+
+### RefreshRun
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `changes` | array of object | yes |  |  |
+| `changes[].do` | string | yes | one of `add`, `remove` |  |
+| `changes[].error` | string | yes |  | Why YouTube refused this change. Empty when it was made. |
+| `changes[].lost` | boolean | yes |  | An undo could not put it back: the video is no longer on YouTube. |
+| `changes[].reason` | object | yes |  |  |
+| `changes[].reason.code` | string | yes | one of `finished`, `left`, `channel`, `new`, `homepage`, `hand` |  |
+| `changes[].reason.days` | integer | no |  |  |
+| `changes[].reason.finishes` | integer | no |  |  |
+| `changes[].reason.percent` | integer | no |  |  |
+| `changes[].reason.plays` | integer | no |  |  |
+| `changes[].title` | string | yes |  |  |
+| `changes[].undone` | boolean | yes |  |  |
+| `changes[].video_id` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `kind` | string | yes | one of `refresh`, `hand` |  |
+| `left` | integer | yes |  | Changes left for another day, over the day's limits. |
+| `playlist_id` | string | yes |  |  |
+| `playlist_title` | string | yes |  |  |
+| `undoing` | boolean | yes |  |  |
+| `undone_at` | string (date-time) or null | yes |  |  |
 
 ### Revoked
 
@@ -6097,6 +6604,33 @@ One of these:
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 | `video_count` | integer or null | yes |  |  |
+
+### Suggestion
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_title` | string | yes |  |  |
+| `duration` | integer or null | yes |  |  |
+| `id` | string | yes |  |  |
+| `published_at` | string | yes |  | Empty when it is not known. |
+| `reason` | object | yes |  |  |
+| `reason.code` | string | yes | one of `finished`, `left`, `channel`, `new`, `homepage`, `hand` |  |
+| `reason.days` | integer | no |  |  |
+| `reason.finishes` | integer | no |  |  |
+| `reason.percent` | integer | no |  |  |
+| `reason.plays` | integer | no |  |  |
+| `thumbnail` | string | yes |  |  |
+| `title` | string | yes |  |  |
+
+### SuggestionTarget
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `homepage` | boolean | yes |  | It is offered on the Today screen. |
+| `main` | boolean | yes |  |  |
+| `playlist_id` | string | yes |  |  |
+| `title` | string | yes |  |  |
+| `waiting` | string | yes |  |  |
 
 ### Theme
 

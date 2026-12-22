@@ -57,6 +57,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
+| [`answer_suggestion`](#answer_suggestion) | [`POST /api/suggestions/answer`](api.md#post-apisuggestionsanswer) | any key | Answer a suggestion |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`clear_watch_time`](#clear_watch_time) | [`POST /api/watched/clear`](api.md#post-apiwatchedclear) | any key | Delete the watch history and progress |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
@@ -70,26 +71,36 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`forget_answer`](#forget_answer) | [`POST /api/suggestions/forget`](api.md#post-apisuggestionsforget) | any key | Take back a no |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
+| [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_history`](#list_history) | [`GET /api/history`](api.md#get-apihistory) | any key | List the watch history |
 | [`list_history_videos`](#list_history_videos) | [`GET /api/history/videos`](api.md#get-apihistoryvideos) | any key | List watched videos with their counts |
+| [`list_managed`](#list_managed) | [`GET /api/managed`](api.md#get-apimanaged) | any key | List managed playlists |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_playlists`](#list_playlists) | [`GET /api/playlists`](api.md#get-apiplaylists) | any key | List playlists |
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
+| [`list_suggestions`](#list_suggestions) | [`GET /api/suggestions`](api.md#get-apisuggestions) | any key | Today's suggestions |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
+| [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`pin_video`](#pin_video) | [`POST /api/playlists/{playlist_id}/managed/pin`](api.md#post-apiplaylistsplaylist_idmanagedpin) | any key | Pin a video |
+| [`preview_refresh`](#preview_refresh) | [`GET /api/playlists/{playlist_id}/managed/preview`](api.md#get-apiplaylistsplaylist_idmanagedpreview) | any key | Preview a refresh |
+| [`refresh_managed`](#refresh_managed) | [`POST /api/playlists/{playlist_id}/managed/refresh`](api.md#post-apiplaylistsplaylist_idmanagedrefresh) | any key | Refresh a playlist now |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`undo_refresh`](#undo_refresh) | [`POST /api/playlists/{playlist_id}/managed/undo`](api.md#post-apiplaylistsplaylist_idmanagedundo) | any key | Undo a refresh |
 | [`watch_time`](#watch_time) | [`GET /api/watched`](api.md#get-apiwatched) | any key | Watch time in all |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 | [`youtube_allowance`](#youtube_allowance) | [`GET /api/youtube/allowance`](api.md#get-apiyoutubeallowance) | any key | Today's YouTube allowance |
@@ -943,6 +954,24 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 |---|---|---|---|---|
 | `mirror_id` | integer | yes | at least 1 | The mirror's id, from GET /api/admin/mirrors (admin_list_mirrors over MCP). |
 
+## answer_suggestion
+
+Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/suggestions/answer`](api.md#post-apisuggestionsanswer) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
+| `video_id` | string | yes |  |  |
+| `yes` | boolean | yes |  | Yes adds it to the playlist right away. No never offers it again. |
+
 ## cancel_my_login_link
 
 Void your account's live login link without making a new one. Devices it already signed in stay signed in. Answers with removed: 0 or 1.
@@ -1162,6 +1191,22 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
 
+## forget_answer
+
+Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/suggestions/forget`](api.md#post-apisuggestionsforget) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  |  |
+
 ## get_history_video
 
 Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.
@@ -1177,6 +1222,22 @@ Every time you watched one video: each playing, how many there were and on how m
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `video_id` | string | yes |  | The video's id. |
+
+## get_managed
+
+Whether the app looks after a playlist, its rules, and where its refreshing stands.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
 ## get_playlist
 
@@ -1277,6 +1338,21 @@ Each video in your watch history once, with how many times and on how many days 
 | `sort` | string | no | one of `plays`, `last`, `first`, `days`, `watch_time`, `title`; default `plays` | plays (the default), last or first watched, days watched on, watch_time, or title. |
 | `until` | string | no |  | Count playings on or before this day, as 2026-12-31. |
 
+## list_managed
+
+The playlists the app refreshes every day, the main one first, each with its rules, its next refresh and whether it waits for you.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/managed`](api.md#get-apimanaged) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## list_my_sessions
 
 Where your account is signed in, a page at a time: id, when it started and was last seen, the browser, and the name you gave it. Through an API key no device is current. next is the offset of the following page, or null on the last one.
@@ -1331,6 +1407,21 @@ Every channel you subscribe to, a page at a time, with its newest upload and how
 | `q` | string | no |  | Keep channels whose name contains this, in any case. |
 | `sort` | string | no | one of `title`, `since`, `known`, `newest`; default `title` | Field to sort the whole list by. Rows without it go last. |
 
+## list_suggestions
+
+Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
+
+|  |  |
+|---|---|
+| Route | [`GET /api/suggestions`](api.md#get-apisuggestions) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## list_team
 
 People with an active account, a page at a time: id and display name. Use the id wherever another tool asks for a user. next is the offset of the following page, or null on the last one.
@@ -1374,6 +1465,24 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 | `sort` | string | no | one of `published_at`, `duration`, `title`, `views`; default `published_at` |  |
 | `until` | string | no |  | Published on or before this date, as 2026-12-31. |
 
+## managed_log
+
+Every refresh of a playlist in the last 90 days that changed something, newest first, with each video and why.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
 ## mint_api_key
 
 Makes an agent key: acts as the same account as the calling key, an hour by default (expires_in_minutes, 1-1440, never past the calling key's expiry), with the calling key's role or a lower one. Use it to call this HTTP API directly, with Authorization: Bearer <credential>, for bulk work, large data or a route that has no MCP tool. It is revoked with the calling key, cannot make agent keys itself, and a key holds at most 5 live ones. Answers the key and its credential (shown only now), the server's base_url, the API reference's address and the address that revokes it.
@@ -1406,6 +1515,56 @@ How many bytes your files use, and your quota (files.quota_bytes_per_user, alway
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## pin_video
+
+A pinned video never leaves the playlist, and new videos go below the pinned ones at the top. It does not move the video.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/managed/pin`](api.md#post-apiplaylistsplaylist_idmanagedpin) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | boolean | yes |  |  |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `video_id` | string | yes |  |  |
+
+## preview_refresh
+
+What a refresh would remove and add now, each with its reason, going by the last sync. Changes nothing.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/playlists/{playlist_id}/managed/preview`](api.md#get-apiplaylistsplaylist_idmanagedpreview) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## refresh_managed
+
+Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/managed/refresh`](api.md#post-apiplaylistsplaylist_idmanagedrefresh) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
 ## rename_account
 
@@ -1472,6 +1631,37 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## set_managed_rules
+
+Changes the rules sent and leaves the others. What each one means is in GET /api/playlists/{playlist_id}/managed (get_managed over MCP). A changed time counts from the next day the playlist has not been refreshed.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `adds` | integer or null | no |  |  |
+| `at` | string or null | no |  |  |
+| `channels` | array of string or null | no |  |  |
+| `finished` | integer or null | no |  |  |
+| `homepage` | boolean or null | no |  |  |
+| `left_days` | integer or null | no |  |  |
+| `longest` | integer or null | no |  |  |
+| `main` | boolean | no |  | Make this the main playlist. The main one stays main until another is. |
+| `per_channel` | integer or null | no |  |  |
+| `picky` | boolean or null | no |  |  |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `removals` | boolean or null | no |  |  |
+| `shortest` | integer or null | no |  |  |
+| `subscriptions` | boolean or null | no |  |  |
+| `timezone` | string or null | no |  |  |
+| `words` | array of string or null | no |  |  |
 
 ## set_shortcuts
 
@@ -1547,6 +1737,23 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## undo_refresh
+
+Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/managed/undo`](api.md#post-apiplaylistsplaylist_idmanagedundo) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `run_id` | string | yes |  | From the log. |
 
 ## watch_time
 
@@ -1653,6 +1860,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/users/{user_id}/move`](api.md#post-apiownerinstancesiidusersuser_idmove) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
+| [`POST /api/suggestions/homepage`](api.md#post-apisuggestionshomepage) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/watched`](api.md#post-apiwatched) | Sent by the browser extension while a video plays. |
 | [`POST /api/watched/history`](api.md#post-apiwatchedhistory) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/watched/takeout`](api.md#post-apiwatchedtakeout) | A whole watch history, read from a file by the History screen. |

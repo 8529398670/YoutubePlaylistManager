@@ -377,6 +377,15 @@ class Catalog:
             ).fetchall()
         return [ dict( row ) for row in rows ] , total
 
+    def uploads_since( self , channels: Iterable[ str ] , since: str ) -> list[ tuple[ str , str ] ]:
+        """(channel id, published) of each full video from these channels."""
+        with self.reading() as connection:
+            rows = connection.execute(
+                "SELECT channel_id, published_at FROM videos WHERE channel_id IN (SELECT value FROM json_each(?)) AND published_at >= ? AND kind = 'video' AND gone_at IS NULL" ,
+                ( json.dumps( list( channels ) ) , since ) ,
+            )
+            return [ ( row[ 0 ] , row[ 1 ] ) for row in rows ]
+
     def counts( self , channels: Sequence[ str ] ) -> dict[ str , int ]:
         with self.reading() as connection:
             row = connection.execute(

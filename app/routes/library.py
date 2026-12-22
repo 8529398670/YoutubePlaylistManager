@@ -15,6 +15,7 @@ from app.core.security import actor_from
 from app.library import history , insights , owned , watched
 from app.library.catalog import Catalog , Filter
 from app.models import to_iso
+from app.playlists import rules
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
 
 TAG = "Library"
@@ -149,16 +150,19 @@ class PlaylistRow( Reply ):
     thumbnail: str
     count: int
     synced_at: DateTime | None
+    managed: Annotated[ bool , Meta( description="Whether the app refreshes it every day: see GET /api/managed (list_managed over MCP)." ) ]
+    refresh_at: Annotated[ DateTime | None , Meta( description="When it is next refreshed. Null when it is not managed, or waits for you to approve something." ) ]
 
 
 class PlaylistsReply( Paged ):
     playlists: list[ PlaylistRow ]
 
 
-def playlist_row( found: owned.Playlist , slug: str ) -> PlaylistRow:
+def playlist_row( found: owned.Playlist , slug: str , managed: rules.Managed | None = None ) -> PlaylistRow:
     return PlaylistRow(
         id=found.id , slug=slug , title=found.title , description=found.description , privacy=found.privacy , thumbnail=found.thumbnail ,
         count=len( found.items ) , synced_at=to_iso( found.synced_at ) ,
+        managed=managed is not None , refresh_at=to_iso( managed.next_at() ) if managed is not None else None ,
     )
 
 
@@ -168,9 +172,11 @@ def playlist_row( found: owned.Playlist , slug: str ) -> PlaylistRow:
     mcp="list_playlists" , read_only=True ,
 )
 def list_playlists( request: Request , body: Page ) -> PlaylistsReply:
-    found = owned.playlists( get_store( request ) , actor_from( request ).user.id )
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = owned.playlists( store , user_id )
+    managed = { each.playlist_id: each for each in rules.of_person( store , user_id ) }
     slugs = owned.slugs( found )
-    page = cut_page( [ playlist_row( each , slugs[ each.id ] ) for each in found ] , body )
+    page = cut_page( [ playlist_row( each , slugs[ each.id ] , managed.get( each.id ) ) for each in found ] , body )
     return PlaylistsReply( playlists=page.pop( "rows" ) , **page )
 
 
@@ -203,7 +209,7 @@ def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     page = cut_page( rows , body )
     measured = sum( seen[ row.id ].covered for row in rows if row.id in seen )
     guessed = sum( ( row.duration or 0 ) * ( seen[ row.id ].estimate or 0 ) / 100 for row in rows if row.id in seen and seen[ row.id ].seconds == 0 )
-    return PlaylistReply( playlist=playlist_row( found , slug ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
+    return PlaylistReply( playlist=playlist_row( found , slug , next( ( each for each in rules.of_person( store , user_id ) if each.playlist_id == found.id ) , None ) ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
 
 
 class ListHistory( RequestType ):

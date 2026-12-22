@@ -81,6 +81,15 @@ BUCKET_WATCHED = "watched"
 BUCKET_HISTORY = "history"
 # How far each person's history is known to have no gaps.
 BUCKET_HISTORY_COMPLETE = "history_complete"
+# When the browser extension last sent each person's YouTube history page.
+BUCKET_HISTORY_HEARD = "history_heard"
+# The playlists the app looks after, with their rules, and what it changed in
+# them. See app/playlists/rules.py and app/playlists/runs.py.
+BUCKET_YT_MANAGED = "yt_managed"
+BUCKET_YT_RUNS = "yt_runs"
+# Videos from each person's YouTube homepage, and their yes or no to any
+# video offered. See app/library/suggestions.py.
+BUCKET_YT_OFFERS = "yt_offers"
 
 BUCKETS = (
     BUCKET_USERS ,
@@ -108,6 +117,10 @@ BUCKETS = (
     BUCKET_WATCHED ,
     BUCKET_HISTORY ,
     BUCKET_HISTORY_COMPLETE ,
+    BUCKET_HISTORY_HEARD ,
+    BUCKET_YT_MANAGED ,
+    BUCKET_YT_RUNS ,
+    BUCKET_YT_OFFERS ,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

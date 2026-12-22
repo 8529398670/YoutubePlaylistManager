@@ -82,9 +82,16 @@ const Library = {
         Dom.el( "td" , { children: [ open ] } ),
         Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( playlist.count ) } ),
         Dom.el( "td" , { text: I18n.get( "playlists.privacy_" + playlist.privacy ) || playlist.privacy } ),
+        Dom.el( "td" , { children: this.managedMark( playlist ) } ),
         Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( playlist.synced_at ) ] } ),
       ] } ) );
     } );
+  },
+
+  managedMark( playlist ) {
+    if ( !playlist.managed ) return [];
+    const next = playlist.refresh_at ? Managed.words( "playlists.refresh_at" , { when: Managed.clock( playlist.refresh_at ) } ) : I18n.get( "playlists.refresh_waits" );
+    return [ Dom.badge( I18n.get( "playlists.managed" ) , playlist.refresh_at ? "success" : "warning" ) , Dom.el( "div" , { class: "small text-body-secondary" , text: next } ) ];
   },
 
   // A plain click opens the playlist in a tab behind this one, as a Cmd or
@@ -105,10 +112,20 @@ const Library = {
       Dom.clear( Dom.get( "playlist-table" ).querySelector( "tbody" ) );
       Dom.text( Dom.get( "playlist-title" ) , I18n.get( "playlists.one_heading" ) );
       Dom.text( Dom.get( "playlist-facts" ) , "" );
+      Managed.leave( address );
     }
-    const page = await Pager.load( "playlist-table" , "videos" , ( offset ) => Api.playlist( this.playlist.id || address , offset ) ,
-      ( video ) => Dom.get( "playlist-table" ).querySelector( "tbody" ).appendChild( Videos.row( video ) ) );
-    if ( !page || Nav.current() !== "playlist" ) return;
+    const name = this.playlist.id || address;
+    const page = await Pager.load( "playlist-table" , "videos" , async ( offset ) => {
+      // Together, since a managed playlist's rows can be pinned.
+      const [ videos , found ] = await Promise.all( [ Api.playlist( name , offset ) , offset ? null : Api.managed( name ) ] );
+      if ( found && this.playlist.address === address ) Managed.take( found.managed );
+      return videos;
+    } , ( video ) => {
+      const row = Videos.row( video );
+      if ( Managed.now ) row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ Dom.el( "div" , { class: "row-actions" , children: [ Managed.pin( video ) ] } ) ] } ) );
+      Dom.get( "playlist-table" ).querySelector( "tbody" ).appendChild( row );
+    } );
+    if ( !page || Nav.current() !== "playlist" || this.playlist.address !== address ) return;
     this.playlist.id = page.playlist.id;
     Dom.text( Dom.get( "playlist-title" ) , page.playlist.title );
     const facts = [ I18n.get( "playlists.facts" ).replace( "{count}" , page.total.toLocaleString() ).replace( "{length}" , Videos.total( page.seconds ) ) ];
@@ -117,5 +134,6 @@ const Library = {
     }
     Dom.text( Dom.get( "playlist-facts" ) , facts.join( " " ) );
     Nav.announce( "playlist" );
+    await Managed.paint( page.playlist.id );
   },
 };

@@ -1054,6 +1054,173 @@
         ],
         "type": "object"
       },
+      "ManagedPlaylist": {
+        "properties": {
+          "approved": {
+            "description": "Its first refresh was approved. Until then nothing is changed.",
+            "type": "boolean"
+          },
+          "busy": {
+            "description": "A refresh or an undo is about to run or is running.",
+            "type": "boolean"
+          },
+          "error": {
+            "description": "What stopped the last refresh. Empty when nothing did.",
+            "type": "string"
+          },
+          "history_fresh": {
+            "description": "The browser extension sent your history in the last two days. While false, started videos are not removed for being left alone.",
+            "type": "boolean"
+          },
+          "main": {
+            "description": "Where a video you say yes to goes when no playlist is named.",
+            "type": "boolean"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "description": "Video ids that never leave. New videos go below those at the top.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "playlist_id": {
+            "type": "string"
+          },
+          "refresh_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refreshed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {
+            "properties": {
+              "adds": {
+                "description": "At most this many a day, 0-50.",
+                "type": "integer"
+              },
+              "at": {
+                "description": "When the daily refresh runs, as 06:00.",
+                "type": "string"
+              },
+              "channels": {
+                "description": "Only these channel ids. Empty is every subscription.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "finished": {
+                "description": "Percent watched that counts as finished, 10-100.",
+                "type": "integer"
+              },
+              "homepage": {
+                "description": "Offer this playlist on the Today screen, for the videos suggested there.",
+                "type": "boolean"
+              },
+              "left_days": {
+                "description": "Also remove a video that was started and then left alone this many days. 0 keeps it.",
+                "type": "integer"
+              },
+              "longest": {
+                "description": "At most this many seconds long. 0 is any length.",
+                "type": "integer"
+              },
+              "per_channel": {
+                "description": "At most this many a day from one channel, 1-50.",
+                "type": "integer"
+              },
+              "picky": {
+                "description": "Only from channels whose new videos you tend to play. Off fills the day's number with the next best.",
+                "type": "boolean"
+              },
+              "removals": {
+                "description": "Remove watched videos. Off suits a collection.",
+                "type": "boolean"
+              },
+              "shortest": {
+                "description": "At least this many seconds long. 0 is any length.",
+                "type": "integer"
+              },
+              "subscriptions": {
+                "description": "Add new uploads from subscriptions.",
+                "type": "boolean"
+              },
+              "timezone": {
+                "description": "Whose clock that is, as America/New_York.",
+                "type": "string"
+              },
+              "words": {
+                "description": "Only titles with one of these words. Empty is any title.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "adds",
+              "at",
+              "channels",
+              "finished",
+              "homepage",
+              "left_days",
+              "longest",
+              "per_channel",
+              "picky",
+              "removals",
+              "shortest",
+              "subscriptions",
+              "timezone",
+              "words"
+            ],
+            "type": "object"
+          },
+          "sorted_by_youtube": {
+            "description": "YouTube sorts this playlist itself, so new videos cannot be put on top.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Why the next refresh waits for you to approve it: first is its first one, many would remove more than half.",
+            "enum": [
+              "",
+              "first",
+              "many"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "approved",
+          "busy",
+          "error",
+          "history_fresh",
+          "main",
+          "on",
+          "pinned",
+          "playlist_id",
+          "refresh_at",
+          "refreshed_at",
+          "rules",
+          "sorted_by_youtube",
+          "title",
+          "waiting"
+        ],
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "account_role": {
@@ -1673,6 +1840,68 @@
         ],
         "type": "object"
       },
+      "PlannedVideo": {
+        "properties": {
+          "channel_title": {
+            "type": "string"
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "properties": {
+              "code": {
+                "enum": [
+                  "finished",
+                  "left",
+                  "channel",
+                  "new",
+                  "homepage",
+                  "hand"
+                ],
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              },
+              "finishes": {
+                "type": "integer"
+              },
+              "percent": {
+                "type": "integer"
+              },
+              "plays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "thumbnail": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_title",
+          "duration",
+          "id",
+          "reason",
+          "thumbnail",
+          "title"
+        ],
+        "type": "object"
+      },
       "Playing": {
         "properties": {
           "at": {
@@ -1704,8 +1933,20 @@
           "id": {
             "type": "string"
           },
+          "managed": {
+            "description": "Whether the app refreshes it every day: see GET /api/managed (list_managed over MCP).",
+            "type": "boolean"
+          },
           "privacy": {
             "type": "string"
+          },
+          "refresh_at": {
+            "description": "When it is next refreshed. Null when it is not managed, or waits for you to approve something.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "slug": {
             "description": "Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it.",
@@ -1729,7 +1970,9 @@
           "count",
           "description",
           "id",
+          "managed",
           "privacy",
+          "refresh_at",
           "slug",
           "synced_at",
           "thumbnail",
@@ -1785,6 +2028,128 @@
           "bytes_before",
           "compressed",
           "deleted"
+        ],
+        "type": "object"
+      },
+      "RefreshRun": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "properties": {
+                "do": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "description": "Why YouTube refused this change. Empty when it was made.",
+                  "type": "string"
+                },
+                "lost": {
+                  "description": "An undo could not put it back: the video is no longer on YouTube.",
+                  "type": "boolean"
+                },
+                "reason": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "finished",
+                        "left",
+                        "channel",
+                        "new",
+                        "homepage",
+                        "hand"
+                      ],
+                      "type": "string"
+                    },
+                    "days": {
+                      "type": "integer"
+                    },
+                    "finishes": {
+                      "type": "integer"
+                    },
+                    "percent": {
+                      "type": "integer"
+                    },
+                    "plays": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "undone": {
+                  "type": "boolean"
+                },
+                "video_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "do",
+                "error",
+                "lost",
+                "reason",
+                "title",
+                "undone",
+                "video_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "refresh",
+              "hand"
+            ],
+            "type": "string"
+          },
+          "left": {
+            "description": "Changes left for another day, over the day's limits.",
+            "type": "integer"
+          },
+          "playlist_id": {
+            "type": "string"
+          },
+          "playlist_title": {
+            "type": "string"
+          },
+          "undoing": {
+            "type": "boolean"
+          },
+          "undone_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "changes",
+          "id",
+          "kind",
+          "left",
+          "playlist_id",
+          "playlist_title",
+          "undoing",
+          "undone_at"
         ],
         "type": "object"
       },
@@ -2181,6 +2546,101 @@
           "thumbnail",
           "title",
           "video_count"
+        ],
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "channel_title": {
+            "type": "string"
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "published_at": {
+            "description": "Empty when it is not known.",
+            "type": "string"
+          },
+          "reason": {
+            "properties": {
+              "code": {
+                "enum": [
+                  "finished",
+                  "left",
+                  "channel",
+                  "new",
+                  "homepage",
+                  "hand"
+                ],
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              },
+              "finishes": {
+                "type": "integer"
+              },
+              "percent": {
+                "type": "integer"
+              },
+              "plays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "thumbnail": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_title",
+          "duration",
+          "id",
+          "published_at",
+          "reason",
+          "thumbnail",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SuggestionTarget": {
+        "properties": {
+          "homepage": {
+            "description": "It is offered on the Today screen.",
+            "type": "boolean"
+          },
+          "main": {
+            "type": "boolean"
+          },
+          "playlist_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "homepage",
+          "main",
+          "playlist_id",
+          "title",
+          "waiting"
         ],
         "type": "object"
       },
@@ -14439,6 +14899,56 @@
       },
       "x-feature": "logs"
     },
+    "/api/managed": {
+      "get": {
+        "description": "The playlists the app refreshes every day, the main one first, each with its rules, its next refresh and whether it waits for you.",
+        "operationId": "get_api_managed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlists": {
+                      "items": {
+                        "$ref": "#/components/schemas/ManagedPlaylist"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "playlists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List managed playlists",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
     "/api/mcp.json": {
       "get": {
         "operationId": "get_api_mcp_json",
@@ -18857,6 +19367,949 @@
         ]
       }
     },
+    "/api/playlists/{playlist_id}/managed": {
+      "get": {
+        "description": "Whether the app looks after a playlist, its rules, and where its refreshing stands.",
+        "operationId": "get_api_playlists_playlist_id_managed",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "managed": {
+                      "description": "Null when the playlist was never managed.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ManagedPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "A playlist's rules",
+        "tags": [
+          "Managed playlists"
+        ]
+      },
+      "post": {
+        "description": "Hands a playlist to the daily refresh, or takes it back. Nothing on YouTube changes until you have approved its first refresh. Needs a browser session.",
+        "operationId": "post_api_playlists_playlist_id_managed",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "timezone": {
+                    "default": "UTC",
+                    "description": "Your clock, as America/New_York, for a playlist's first rules.",
+                    "maxLength": 60,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "managed": {
+                      "description": "Null when the playlist was never managed.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ManagedPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Manage a playlist, or stop",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/approve": {
+      "post": {
+        "description": "Runs a refresh that waits for you: a playlist's first one, or one that would remove more than half. The daily refresh goes on from there. Needs a browser session.",
+        "operationId": "post_api_playlists_playlist_id_managed_approve",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "remove": {
+                    "description": "The videos that may be removed, from the preview. Any other stays, even if it has become due since.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "remove"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Approve a refresh",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/log": {
+      "get": {
+        "description": "Every refresh of a playlist in the last 90 days that changed something, newest first, with each video and why.",
+        "operationId": "get_api_playlists_playlist_id_managed_log",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "runs": {
+                      "items": {
+                        "$ref": "#/components/schemas/RefreshRun"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "runs",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What was changed",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/pin": {
+      "post": {
+        "description": "A pinned video never leaves the playlist, and new videos go below the pinned ones at the top. It does not move the video.",
+        "operationId": "post_api_playlists_playlist_id_managed_pin",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "video_id": {
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "on",
+                  "video_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "managed": {
+                      "description": "Null when the playlist was never managed.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ManagedPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Pin a video",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/preview": {
+      "get": {
+        "description": "What a refresh would remove and add now, each with its reason, going by the last sync. Changes nothing.",
+        "operationId": "get_api_playlists_playlist_id_managed_preview",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "add": {
+                      "description": "In the order they would go in, the first on top.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlannedVideo"
+                      },
+                      "type": "array"
+                    },
+                    "count": {
+                      "description": "How many videos the playlist has now.",
+                      "type": "integer"
+                    },
+                    "held": {
+                      "description": "Videos left alone long enough to go, but kept while your history is out of date.",
+                      "type": "integer"
+                    },
+                    "many": {
+                      "description": "It would remove more than half, so it waits for you to approve it.",
+                      "type": "boolean"
+                    },
+                    "remove": {
+                      "items": {
+                        "$ref": "#/components/schemas/PlannedVideo"
+                      },
+                      "type": "array"
+                    },
+                    "units": {
+                      "description": "What it would cost of today's YouTube allowance.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "add",
+                    "count",
+                    "held",
+                    "many",
+                    "remove",
+                    "units"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Preview a refresh",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/refresh": {
+      "post": {
+        "description": "Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).",
+        "operationId": "post_api_playlists_playlist_id_managed_refresh",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Refresh a playlist now",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/rules": {
+      "post": {
+        "description": "Changes the rules sent and leaves the others. What each one means is in GET /api/playlists/{playlist_id}/managed (get_managed over MCP). A changed time counts from the next day the playlist has not been refreshed.",
+        "operationId": "post_api_playlists_playlist_id_managed_rules",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "adds": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channels": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "finished": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "homepage": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "left_days": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "longest": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "main": {
+                    "description": "Make this the main playlist. The main one stays main until another is.",
+                    "type": "boolean"
+                  },
+                  "per_channel": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "picky": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "removals": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "shortest": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "subscriptions": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "timezone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "managed": {
+                      "description": "Null when the playlist was never managed.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ManagedPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "managed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a playlist's rules",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/managed/undo": {
+      "post": {
+        "description": "Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.",
+        "operationId": "post_api_playlists_playlist_id_managed_undo",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "run_id": {
+                    "description": "From the log.",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "run_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Undo a refresh",
+        "tags": [
+          "Managed playlists"
+        ]
+      }
+    },
     "/api/portal/owner-login-link": {
       "post": {
         "description": "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -19115,6 +20568,383 @@
         "tags": [
           "Library"
         ]
+      }
+    },
+    "/api/suggestions": {
+      "get": {
+        "description": "Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
+        "operationId": "get_api_suggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "history_fresh": {
+                      "description": "The extension sent your history in the last two days.",
+                      "type": "boolean"
+                    },
+                    "homepage": {
+                      "description": "From your YouTube homepage, best first, without what you have watched, answered or have in a managed playlist.",
+                      "items": {
+                        "$ref": "#/components/schemas/Suggestion"
+                      },
+                      "type": "array"
+                    },
+                    "homepage_at": {
+                      "description": "When the extension last sent your homepage. Null if it never has.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "playlists": {
+                      "items": {
+                        "$ref": "#/components/schemas/SuggestionTarget"
+                      },
+                      "type": "array"
+                    },
+                    "runs": {
+                      "description": "The latest changes to your managed playlists, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/RefreshRun"
+                      },
+                      "type": "array"
+                    },
+                    "uploads": {
+                      "description": "New uploads from your subscriptions that no refresh has taken, best first.",
+                      "items": {
+                        "$ref": "#/components/schemas/Suggestion"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "history_fresh",
+                    "homepage",
+                    "homepage_at",
+                    "playlists",
+                    "runs",
+                    "uploads"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Today's suggestions",
+        "tags": [
+          "Today"
+        ]
+      }
+    },
+    "/api/suggestions/answer": {
+      "post": {
+        "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.",
+        "operationId": "post_api_suggestions_answer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "playlist_id": {
+                    "description": "A managed playlist's id. Empty is your main one.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "video_id": {
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                    "type": "string"
+                  },
+                  "yes": {
+                    "description": "Yes adds it to the playlist right away. No never offers it again.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "video_id",
+                  "yes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Answer a suggestion",
+        "tags": [
+          "Today"
+        ]
+      }
+    },
+    "/api/suggestions/forget": {
+      "post": {
+        "description": "Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.",
+        "operationId": "post_api_suggestions_forget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "video_id": {
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Take back a no",
+        "tags": [
+          "Today"
+        ]
+      }
+    },
+    "/api/suggestions/homepage": {
+      "post": {
+        "description": "What the browser extension read from your YouTube homepage. It is kept for you alone, and one you do not answer is forgotten a week after it was last there.",
+        "operationId": "post_api_suggestions_homepage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "videos": {
+                    "description": "At most 200, in the order of the page.",
+                    "items": {
+                      "properties": {
+                        "channel": {
+                          "description": "The channel's name.",
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "channel_id": {
+                          "pattern": "^[A-Za-z0-9_-]{0,64}$",
+                          "type": "string"
+                        },
+                        "duration": {
+                          "description": "Seconds. 0 when the page does not say.",
+                          "maximum": 10000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "videos"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "new": {
+                      "description": "How many were not seen there before.",
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "new",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Report the YouTube homepage",
+        "tags": [
+          "Today"
+        ],
+        "x-mcp-http": "Sent by the browser extension, from a page only it can read."
       }
     },
     "/api/team": {
@@ -20468,6 +22298,12 @@
     },
     {
       "name": "Instances"
+    },
+    {
+      "name": "Managed playlists"
+    },
+    {
+      "name": "Today"
     },
     {
       "name": "Watch progress"

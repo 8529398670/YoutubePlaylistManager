@@ -2,12 +2,14 @@
 
 A private, self-hosted web app for browsing your YouTube subscriptions, videos, playlists and watch history in one place. Each person signs in and connects their own YouTube channel. A companion browser extension records how much of each video you watch, which YouTube does not share with apps.
 
-The app only reads from YouTube. It asks Google for permission to manage playlists, but editing them is not built yet.
+It can also refresh playlists on YouTube every day: watched videos leave, and the best new uploads go in. It changes only the playlists you hand over to it, and only after you approve the first refresh.
 
 ## Features
 
 - **Library:** search and filter the videos from every channel you subscribe to.
 - **Subscriptions and playlists:** synced from YouTube every hour, or on request. New uploads are found through YouTube's free channel feeds.
+- **Managed playlists:** each has its own rules, daily time and pinned videos. Every refresh can be previewed, is logged with the reason for each change, and can be undone.
+- **Today:** answer yes or no to videos from your YouTube homepage, and add new uploads the refresh left out. Both lists are ranked by what you watch.
 - **History:** what you watched, day by day. Import the past from Google Takeout; the extension adds what is new.
 - **Watch progress:** how much of each video and playlist you have watched.
 - **Quota limits:** the owner can split Google's daily API units between people.
@@ -63,7 +65,9 @@ The extension works in Chrome, Edge and other Chromium browsers, version 116 or 
 2. Open `chrome://extensions`, switch on **Developer mode**, press **Load unpacked** and choose the unzipped folder.
 3. Press **Make a connection code** on the **Connections** screen, then paste the code into the extension's popup.
 
-It records the videos played in that browser. Every half hour it also copies your YouTube history page, which covers your other devices. In the popup you can pause all tracking, or switch off only the history copy.
+It records the videos played in that browser. Every half hour it also copies your YouTube history page, which covers your other devices. It also copies the list of videos on your YouTube homepage, for the **Today** screen. In the popup you can pause everything, or switch off either copy.
+
+Chrome does not update an unpacked extension by itself. For a new version, download it again, replace the folder's contents and press reload on `chrome://extensions`.
 
 ## Run with Docker
 
@@ -94,7 +98,7 @@ All text shown in the app is in [config/language.yaml](config/language.yaml).
 
 Outside Docker, data is kept in `~/.config/youtube-playlist-manager/`. With Docker, it is in `./data`. Change these with `server.app_dir` and `docker.data_dir`.
 
-Accounts, YouTube sign-ins, subscriptions, playlists and watch history are encrypted with `config/secret.key`. Public details of videos and channels are in a separate, unencrypted catalog.
+Accounts, YouTube sign-ins, subscriptions, playlists, their rules and changes, homepage suggestions and watch history are encrypted with `config/secret.key`. Public details of videos and channels are in a separate, unencrypted catalog.
 
 A backup is made every day and the last 7 are kept, in the `backups` folder beside the data. To make one by hand:
 
@@ -116,7 +120,8 @@ Make a key on the Account screen and send it as `Authorization: Bearer <key>`.
 | Path | Contents |
 |---|---|
 | `app/youtube/` | Google sign-in, the YouTube Data API, channel feeds and the quota ledger |
-| `app/library/` | Video catalog, syncing, history and watch progress |
+| `app/library/` | Video catalog, syncing, history, watch progress and homepage suggestions |
+| `app/playlists/` | Managed playlists: rules, ranking, planning, applying and undoing refreshes |
 | `app/routes/` | HTTP routes and MCP tools |
 | `app/models/` | Accounts, sessions, keys and other stored records |
 | `app/core/` | Config, database, encryption, jobs and other server internals |

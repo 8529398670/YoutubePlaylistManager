@@ -4,6 +4,7 @@ in the encrypted store rather than the catalog."""
 from __future__ import annotations
 
 import re
+import threading
 from collections import Counter
 from dataclasses import dataclass , field
 from datetime import datetime
@@ -11,6 +12,17 @@ from typing import Any
 
 from app.core.db import BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Record , Store , Transaction
 from app.models import from_iso , to_iso , utc_now
+
+
+# A sync reads a playlist from YouTube and then saves it; a refresh changes it
+# in both places. Each holds this while it does, so neither undoes the other.
+_changing: dict[ tuple[ str , int ] , threading.Lock ] = {}
+_changing_lock = threading.Lock()
+
+
+def changing( store: Store , user_id: int ) -> threading.Lock:
+    with _changing_lock:
+        return _changing.setdefault( ( store.scope , user_id ) , threading.Lock() )
 
 
 def subscriptions( store: Store , user_id: int ) -> dict[ str , dict[ str , Any ] ]:

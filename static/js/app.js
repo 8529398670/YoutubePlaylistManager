@@ -324,6 +324,8 @@ const App = {
     // MCP, no accounts but the owner's (spec INST-8).
     const inControl = me.scope === "c";
     if ( !inControl ) {
+      Today.init();
+      Managed.init();
       Library.init();
       WatchHistory.init();
       Insights.init();

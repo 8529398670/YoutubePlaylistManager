@@ -66,6 +66,7 @@
       </div>
       <div class="offcanvas-body">
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
+          <a class="nav-link" href="/today" data-nav="today"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.today"></span></a>
           <a class="nav-link" href="/library" data-nav="library"><i class="bi bi-collection-play" aria-hidden="true"></i><span data-i18n="nav.library"></span></a>
           <a class="nav-link" href="/subscriptions" data-nav="subscriptions"><i class="bi bi-person-video2" aria-hidden="true"></i><span data-i18n="nav.subscriptions"></span></a>
           <a class="nav-link" href="/playlists" data-nav="playlists"><i class="bi bi-music-note-list" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
@@ -259,6 +260,69 @@
       <section id="signed-in" hidden>
         <!-- Everything about you: who you are, how you sign in, and what can
              act as you. A feature's card stays hidden until its own JS shows it. -->
+        <section class="view view-wide" data-view="today" data-path="/today" id="today-panel" hidden>
+          <h2 class="view-title" data-i18n="today.heading"></h2>
+          <p class="view-description" data-i18n="today.description"></p>
+          <div id="today-notes" role="status"></div>
+          <div id="today-target-box" class="mb-3" data-write hidden>
+            <label for="today-target" class="form-label" data-i18n="today.target_label"></label>
+            <select id="today-target" class="form-select w-auto mw-100"></select>
+          </div>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="today.homepage_heading"></h3>
+              <p id="today-homepage-at" class="small text-body-secondary mb-0"></p>
+              <div class="table-responsive mt-3">
+                <table id="today-homepage-table" class="table table-hover align-middle mb-0" data-empty="today.homepage_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="managed.table_reason"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="managed.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="today.uploads_heading"></h3>
+              <p class="small text-body-secondary mb-0" data-i18n="today.uploads_description"></p>
+              <div class="table-responsive mt-3">
+                <table id="today-uploads-table" class="table table-hover align-middle mb-0" data-empty="today.uploads_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="managed.table_reason"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="managed.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="today.runs_heading"></h3>
+              <div class="table-responsive mt-3">
+                <table id="today-runs-table" class="table table-hover align-middle mb-0" data-empty="today.runs_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="managed.table_changes"></th>
+                      <th scope="col" data-i18n="managed.table_at"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="managed.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
         <section class="view view-wide" data-view="library" data-path="/library" id="library-panel" hidden>
           <h2 class="view-title" data-i18n="library.heading"></h2>
           <p class="view-description" data-i18n="library.description"></p>
@@ -360,6 +424,7 @@
                       <th scope="col" data-i18n="playlists.table_title"></th>
                       <th scope="col" data-i18n="playlists.table_count"></th>
                       <th scope="col" data-i18n="playlists.table_privacy"></th>
+                      <th scope="col" data-i18n="playlists.table_managed"></th>
                       <th scope="col" data-i18n="playlists.table_synced"></th>
                     </tr>
                   </thead>
@@ -374,6 +439,59 @@
           <h2 id="playlist-title" class="view-title text-break" data-i18n="playlists.one_heading"></h2>
           <p id="playlist-facts" class="view-description"></p>
           <p><a href="/playlists" data-i18n="playlists.all_link"></a></p>
+          <section id="managed-card" class="card" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="managed.heading"></h3>
+              <div id="managed-off">
+                <p data-i18n="managed.off_description"></p>
+                <button id="managed-start" type="button" class="btn btn-primary" data-write data-i18n="managed.start_button"></button>
+              </div>
+              <div id="managed-on" hidden>
+                <p id="managed-status" class="mb-1" role="status"></p>
+                <p id="managed-summary" class="small text-body-secondary mb-0"></p>
+                <div id="managed-notes"></div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button id="managed-refresh" type="button" class="btn btn-primary" data-write data-i18n="managed.refresh_button"></button>
+                  <button id="managed-preview" type="button" class="btn btn-outline-secondary" data-i18n="managed.preview_button"></button>
+                  <button id="managed-rules" type="button" class="btn btn-outline-secondary" data-write data-i18n="managed.rules_button"></button>
+                  <button id="managed-main" type="button" class="btn btn-outline-secondary" data-write data-i18n="managed.main_button"></button>
+                  <button id="managed-stop" type="button" class="btn btn-outline-danger" data-write data-i18n="managed.stop_button"></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section id="managed-preview-card" class="card" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="managed.preview_heading"></h3>
+              <p id="managed-preview-facts" class="mb-1"></p>
+              <p id="managed-preview-held" class="small text-body-secondary mb-1" hidden></p>
+              <button id="managed-approve" type="button" class="btn btn-primary mt-2" data-write data-i18n="managed.approve_button" hidden></button>
+              <h4 class="h6 mt-4 mb-0" data-i18n="managed.preview_remove"></h4>
+              <div class="table-responsive mt-3">
+                <table id="managed-remove-table" class="table table-hover align-middle mb-0" data-empty="managed.preview_remove_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="managed.table_reason"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <h4 class="h6 mt-4 mb-0" data-i18n="managed.preview_add"></h4>
+              <div class="table-responsive mt-3">
+                <table id="managed-add-table" class="table table-hover align-middle mb-0" data-empty="managed.preview_add_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="managed.table_reason"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
           <section class="card">
             <div class="card-body">
               <div class="table-responsive">
@@ -385,6 +503,25 @@
                       <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-i18n="videos.table_published_at"></th>
                       <th scope="col" data-i18n="videos.table_views"></th>
+                      <th id="playlist-pin-head" scope="col" hidden><span class="visually-hidden" data-i18n="managed.table_pin"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section id="managed-log-card" class="card" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="managed.log_heading"></h3>
+              <p class="small text-body-secondary mb-0" data-i18n="managed.log_description"></p>
+              <div class="table-responsive mt-3">
+                <table id="managed-log-table" class="table table-hover align-middle mb-0" data-empty="managed.log_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="managed.table_changes"></th>
+                      <th scope="col" data-i18n="managed.table_at"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="managed.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -2010,6 +2147,8 @@
   <script src="/js/changes.js"></script>
   <script src="/js/live.js"></script>
   <script src="/js/videos.js"></script>
+  <script src="/js/managed.js"></script>
+  <script src="/js/today.js"></script>
   <script src="/js/library.js"></script>
   <script src="/js/takeout.js"></script>
   <script src="/js/charts.js"></script>

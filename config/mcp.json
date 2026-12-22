@@ -100,6 +100,10 @@
       "route": "POST /api/portal/owner-login-link"
     },
     {
+      "reason": "Sent by the browser extension, from a page only it can read.",
+      "route": "POST /api/suggestions/homepage"
+    },
+    {
       "reason": "Sent by the browser extension while a video plays.",
       "route": "POST /api/watched"
     },
@@ -2268,6 +2272,42 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Answer a suggestion"
+      },
+      "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "A managed playlist's id. Empty is your main one.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          },
+          "yes": {
+            "description": "Yes adds it to the playlist right away. No never offers it again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "video_id",
+          "yes"
+        ],
+        "type": "object"
+      },
+      "name": "answer_suggestion",
+      "route": "POST /api/suggestions/answer",
+      "title": "Answer a suggestion"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2691,6 +2731,32 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take back a no"
+      },
+      "description": "Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "forget_answer",
+      "route": "POST /api/suggestions/forget",
+      "title": "Take back a no"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Show a watched video's history"
       },
@@ -2712,6 +2778,32 @@
       "name": "get_history_video",
       "route": "GET /api/history/videos/{video_id}",
       "title": "Show a watched video's history"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A playlist's rules"
+      },
+      "description": "Whether the app looks after a playlist, its rules, and where its refreshing stands.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_managed",
+      "route": "GET /api/playlists/{playlist_id}/managed",
+      "title": "A playlist's rules"
     },
     {
       "adminOnly": false,
@@ -2972,6 +3064,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List managed playlists"
+      },
+      "description": "The playlists the app refreshes every day, the main one first, each with its rules, its next refresh and whether it waits for you.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_managed",
+      "route": "GET /api/managed",
+      "title": "List managed playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Your signed-in devices"
       },
       "description": "Where your account is signed in, a page at a time: id, when it started and was last seen, the browser, and the name you gave it. Through an API key no device is current. next is the offset of the following page, or null on the last one.",
@@ -3081,6 +3191,24 @@
       "name": "list_subscriptions",
       "route": "GET /api/subscriptions",
       "title": "List subscriptions"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Today's suggestions"
+      },
+      "description": "Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_suggestions",
+      "route": "GET /api/suggestions",
+      "title": "Today's suggestions"
     },
     {
       "adminOnly": false,
@@ -3208,6 +3336,44 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What was changed"
+      },
+      "description": "Every refresh of a playlist in the last 90 days that changed something, newest first, with each video and why.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "managed_log",
+      "route": "GET /api/playlists/{playlist_id}/managed/log",
+      "title": "What was changed"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Make a short-lived key for an agent"
       },
@@ -3262,6 +3428,93 @@
       "name": "my_storage",
       "route": "GET /api/account/storage",
       "title": "Your storage"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Pin a video"
+      },
+      "description": "A pinned video never leaves the playlist, and new videos go below the pinned ones at the top. It does not move the video.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "playlist_id",
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "pin_video",
+      "route": "POST /api/playlists/{playlist_id}/managed/pin",
+      "title": "Pin a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Preview a refresh"
+      },
+      "description": "What a refresh would remove and add now, each with its reason, going by the last sync. Changes nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "preview_refresh",
+      "route": "GET /api/playlists/{playlist_id}/managed/preview",
+      "title": "Preview a refresh"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Refresh a playlist now"
+      },
+      "description": "Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "refresh_managed",
+      "route": "POST /api/playlists/{playlist_id}/managed/refresh",
+      "title": "Refresh a playlist now"
     },
     {
       "adminOnly": false,
@@ -3386,6 +3639,134 @@
       "name": "revoke_my_session_bulk",
       "route": "POST /api/bulk/account/sessions/revoke",
       "title": "Sign out one of your devices, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a playlist's rules"
+      },
+      "description": "Changes the rules sent and leaves the others. What each one means is in GET /api/playlists/{playlist_id}/managed (get_managed over MCP). A changed time counts from the next day the playlist has not been refreshed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "adds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channels": {
+            "oneOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "homepage": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "left_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "longest": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "main": {
+            "description": "Make this the main playlist. The main one stays main until another is.",
+            "type": "boolean"
+          },
+          "per_channel": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "picky": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "removals": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "shortest": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subscriptions": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "oneOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "set_managed_rules",
+      "route": "POST /api/playlists/{playlist_id}/managed/rules",
+      "title": "Change a playlist's rules"
     },
     {
       "adminOnly": false,
@@ -3655,6 +4036,38 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Undo a refresh"
+      },
+      "description": "Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "run_id": {
+            "description": "From the log.",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id",
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "undo_refresh",
+      "route": "POST /api/playlists/{playlist_id}/managed/undo",
+      "title": "Undo a refresh"
     },
     {
       "adminOnly": false,

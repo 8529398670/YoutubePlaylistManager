@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YouTube Watch Tracker",
-  "version": "1.3.0",
-  "description": "Sends your YouTube watch history, and how much of each video you watch, to your own YouTube Playlist Manager.",
+  "version": "1.4.0",
+  "description": "Sends your YouTube watch history, how much of each video you watch, and your YouTube homepage to your own YouTube Playlist Manager.",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
   "action": { "default_popup": "popup.html", "default_icon": "icon.png" },

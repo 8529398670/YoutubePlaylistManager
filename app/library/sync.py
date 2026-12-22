@@ -56,19 +56,25 @@ def sync_person( store: Store , catalog: Catalog , api: YouTube , user_id: int )
     for item in list( api.items( "playlists" , { "part": "snippet,status" , "mine": "true" } ) ):
         snippet = item[ "snippet" ]
         seen.add( item[ "id" ] )
-        entries , videos = read_items( api , item[ "id" ] )
-        catalog.note_videos( videos )
-        owned.save_playlist( store , owned.Playlist(
-            id=item[ "id" ] , user_id=user_id , title=snippet.get( "title" , "" ) , description=snippet.get( "description" , "" ) ,
-            privacy=( item.get( "status" ) or {} ).get( "privacyStatus" , "private" ) , thumbnail=thumbnail_of( snippet ) , items=entries , synced_at=utc_now() ,
-        ) )
+        with owned.changing( store , user_id ):
+            entries , videos = read_items( api , item[ "id" ] )
+            catalog.note_videos( videos )
+            owned.save_playlist( store , owned.Playlist(
+                id=item[ "id" ] , user_id=user_id , title=snippet.get( "title" , "" ) , description=snippet.get( "description" , "" ) ,
+                privacy=( item.get( "status" ) or {} ).get( "privacyStatus" , "private" ) , thumbnail=thumbnail_of( snippet ) , items=entries , synced_at=utc_now() ,
+            ) )
     owned.keep_only( store , user_id , seen )
 
 
 def read_items( api: YouTube , playlist_id: str ) -> tuple[ list[ dict[ str , Any ] ] , list[ tuple[ str , str , str , str ] ] ]:
     """A playlist's entries in order, and its videos for the catalog."""
-    entries , videos = [] , []
-    for item in api.items( "playlistItems" , { "part": "snippet,contentDetails" , "playlistId": playlist_id } ):
+    entries , videos , rows = [] , [] , []
+    for page in api.pages( "playlistItems" , { "part": "snippet,contentDetails" , "playlistId": playlist_id } ):
+        # An answer cut short must not pass for a playlist someone emptied.
+        if "items" not in page:
+            raise web.WebError( "YouTube's answer could not be read" )
+        rows.extend( page[ "items" ] )
+    for item in rows:
         snippet , details = item[ "snippet" ] , item.get( "contentDetails" ) or {}
         video = details.get( "videoId" ) or snippet[ "resourceId" ][ "videoId" ]
         entries.append( { "item": item[ "id" ] , "video": video , "added": snippet.get( "publishedAt" , "" ) } )

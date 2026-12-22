@@ -16,7 +16,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any , Iterable , Sequence
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_USERS , Store , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_USERS , Store , Transaction
+from app.models import from_iso , to_iso , utc_now
 
 KIND_VIDEO = "video"
 KIND_SHORT = "short"
@@ -175,6 +176,15 @@ def set_complete( store: Store , user_id: int , day: str ) -> None:
             tx.put( BUCKET_HISTORY_COMPLETE , user_id , { "user_id": user_id , "day": day } )
 
 
+def mark_heard( store: Store , user_id: int ) -> None:
+    """The extension sent the history page, whether or not it said anything new."""
+    store.put( BUCKET_HISTORY_HEARD , user_id , { "user_id": user_id , "at": to_iso( utc_now() ) } )
+
+
+def heard_at( store: Store , user_id: int ) -> datetime | None:
+    return from_iso( ( store.get( BUCKET_HISTORY_HEARD , user_id ) or {} ).get( "at" ) )
+
+
 def count_days( store: Store , user_id: int ) -> int:
     return sum( record[ "user_id" ] == user_id for _ , record in store.all( BUCKET_HISTORY ) )
 
@@ -200,6 +210,9 @@ def sweep( store: Store ) -> int:
     for key , _ in store.all( BUCKET_HISTORY_COMPLETE ):
         if key not in people:
             store.delete( BUCKET_HISTORY_COMPLETE , key )
+    for key , _ in store.all( BUCKET_HISTORY_HEARD ):
+        if key not in people:
+            store.delete( BUCKET_HISTORY_HEARD , key )
     if all( record[ "user_id" ] in people for _ , record in store.all( BUCKET_HISTORY ) ):
         return 0
     return store.delete_where( BUCKET_HISTORY , lambda _ , record: record[ "user_id" ] not in people )

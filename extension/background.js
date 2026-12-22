@@ -5,7 +5,7 @@ const BATCH = 50;
 // The most that waits while the app cannot be reached; the oldest goes first.
 const MAX_WAITING = 2000;
 const RETRY = "retry";
-// How often the history page is read. A read soon after another is skipped.
+// How often the history page and the homepage are read. A read soon after another is skipped.
 // The alarm keeps the name it had in older versions, so there is only one.
 const READ = "daily";
 const READ_MINUTES = 30;
@@ -13,6 +13,8 @@ const SOON_MS = 25 * 60 * 1000;
 // In English, since its headings are the only dates the page has.
 const HISTORY = "https://www.youtube.com/feed/history?hl=en";
 const HISTORY_BATCH = 500;
+const HOMEPAGE = "https://www.youtube.com/?hl=en";
+const HOMEPAGE_BATCH = 200;
 
 // The key to the app stays out of reach of scripts running in web pages.
 chrome.storage.local.setAccessLevel( { accessLevel: "TRUSTED_CONTEXTS" } );
@@ -64,7 +66,7 @@ async function ask( app , path , body ) {
 
 async function send() {
   const { app } = await chrome.storage.local.get( "app" );
-  if ( app && await sendReports( app ) && await sendHistory( app ) ) await chrome.alarms.clear( RETRY );
+  if ( app && await sendReports( app ) && await sendHistory( app ) && await sendHomepage( app ) ) await chrome.alarms.clear( RETRY );
 }
 
 // Says why the app took nothing, and tries again in a minute.
@@ -92,6 +94,18 @@ async function sendHistory( app ) {
     await chrome.storage.local.set( { pages: pages } );
     await note( "" );
   }
+}
+
+// The videos last seen on the homepage. The next read replaces what waits here.
+async function sendHomepage( app ) {
+  const { homepage } = await chrome.storage.local.get( "homepage" );
+  if ( !homepage || homepage.length === 0 ) return true;
+  const reply = await ask( app , "/api/suggestions/homepage" , { videos: homepage } );
+  // 404: an app too old to know about the homepage.
+  if ( !reply || !( reply.ok || reply.status === 400 || reply.status === 404 ) ) return later( reply );
+  await chrome.storage.local.remove( "homepage" );
+  await note( "" );
+  return true;
 }
 
 // Once the app has every day before this one, it is told so.
@@ -293,6 +307,51 @@ function rowsIn( html ) {
   return rows;
 }
 
+// The videos in the homepage's source, in the order of the page. Shorts come in
+// shelves of their own, ads in slots, and neither is read. A live stream or a
+// premiere has no length, and a mix or a playlist is not a video.
+function homepageIn( html ) {
+  const videos = new Map();
+  for ( const match of html.matchAll( /"richItemRenderer"\s*:\s*(?=\{)/g ) ) {
+    let item = null;
+    try {
+      item = objectAt( html , match.index + match[ 0 ].length );
+    } catch ( error ) {
+      item = null;
+    }
+    const content = ( item || {} ).content || {};
+    const lockup = content.lockupViewModel;
+    const row = lockup && lockup.contentType === "LOCKUP_CONTENT_TYPE_VIDEO" ? lockupRow( lockup ) : content.videoRenderer ? oldRow( content.videoRenderer ) : null;
+    if ( !row || row.kind !== "video" || row.length === 0 || !/^[A-Za-z0-9_-]{1,20}$/.test( row.video_id || "" ) || videos.has( row.video_id ) ) continue;
+    videos.set( row.video_id , {
+      video_id: row.video_id , title: ( row.title || "" ).slice( 0 , 300 ) , channel: ( row.channel || "" ).slice( 0 , 300 ) ,
+      channel_id: /^UC[A-Za-z0-9_-]{1,60}$/.test( row.channel_id || "" ) ? row.channel_id : "" , duration: row.length ,
+    } );
+  }
+  return [ ...videos.values() ].slice( 0 , HOMEPAGE_BATCH );
+}
+
+async function readHomepage() {
+  let problem = "";
+  try {
+    const reply = await fetch( HOMEPAGE , { credentials: "include" , cache: "no-store" , signal: AbortSignal.timeout( 60000 ) } );
+    const html = await reply.text();
+    const videos = homepageIn( html );
+    // Signed out, it is nobody's homepage.
+    if ( !/"LOGGED_IN"\s*:\s*true/.test( html ) ) problem = "signed-out";
+    else if ( videos.length === 0 ) problem = "empty";
+    else {
+      const { paused } = await chrome.storage.local.get( "paused" );
+      if ( paused ) return;
+      await chrome.storage.local.set( { homepage: videos } );
+      await send();
+    }
+  } catch ( error ) {
+    problem = "failed";
+  }
+  await chrome.storage.local.set( { homepageProblem: problem , ...( problem ? {} : { homepageAt: Date.now() } ) } );
+}
+
 // Reads the history page the way the browser would open it, without a tab.
 async function readHistory() {
   let problem = "";
@@ -316,10 +375,18 @@ async function readHistory() {
 }
 
 async function readSometimes() {
-  const { app , paused , noDaily , historyTriedAt } = await chrome.storage.local.get( [ "app" , "paused" , "noDaily" , "historyTriedAt" ] );
-  if ( !app || paused || noDaily || Date.now() - ( historyTriedAt || 0 ) < SOON_MS ) return;
-  await chrome.storage.local.set( { historyTriedAt: Date.now() } );
-  await readHistory();
+  const { app , paused , noDaily , noHomepage , historyTriedAt , homepageTriedAt } = await chrome.storage.local.get( [ "app" , "paused" , "noDaily" , "noHomepage" , "historyTriedAt" , "homepageTriedAt" ] );
+  if ( !app || paused ) return;
+  const due = ( triedAt ) => Date.now() - ( triedAt || 0 ) >= SOON_MS;
+  // The history first, so the app knows what was watched before it suggests.
+  if ( !noDaily && due( historyTriedAt ) ) {
+    await chrome.storage.local.set( { historyTriedAt: Date.now() } );
+    await readHistory();
+  }
+  if ( !noHomepage && due( homepageTriedAt ) ) {
+    await chrome.storage.local.set( { homepageTriedAt: Date.now() } );
+    await readHomepage();
+  }
 }
 
 // Opens the history page in front, where it can scroll, and starts history.js.
@@ -361,9 +428,10 @@ async function connect( code ) {
 }
 
 async function state() {
-  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages , gap } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" , "gap" ] );
+  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages , gap , noHomepage , homepageAt , homepageProblem } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" , "gap" , "noHomepage" , "homepageAt" , "homepageProblem" ] );
   return { origin: app ? app.origin : "" , paused: Boolean( paused ) , problem: problem || "" , sentAt: sentAt || 0 , waiting: ( await waiting() ).length + Object.values( pages || {} ).flat().length ,
-    daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" , gap: gap || "" };
+    daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" , gap: gap || "" ,
+    homepage: !noHomepage , homepageAt: homepageAt || 0 , homepageProblem: homepageProblem || "" };
 }
 
 // Answers whether tracking is paused, so the page forgets what it has so far.
@@ -382,6 +450,12 @@ const ANSWERS = {
   import: () => importHistory(),
   daily: async ( message ) => {
     await chrome.storage.local.set( { noDaily: !message.on } );
+    inTurn( readSometimes );
+  },
+  homepage: async ( message ) => {
+    await chrome.storage.local.set( { noHomepage: !message.on } );
+    // What waits was read before it was switched off.
+    if ( !message.on ) await chrome.storage.local.remove( "homepage" );
     inTurn( readSometimes );
   },
   state: () => state(),
