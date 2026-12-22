@@ -15,7 +15,10 @@ from dataclasses import dataclass , field
 from datetime import date , datetime , timedelta , timezone
 from typing import Any , Iterable , Sequence
 
+from app.core.db import Store
 from app.library import history , watched
+from app.library.catalog import Catalog
+from app.models import utc_now
 
 TOP = 10
 
@@ -210,3 +213,18 @@ def summarize(
     result.top_channels = [ tuple( row ) for row in sorted( channels.values() , key=lambda row: ( row[ 2 ] , row[ 4 ] ) , reverse=True )[ :TOP ] ]  # type: ignore[misc]
     result.months = [ ( month , month_plays[ month ] , month_seconds[ month ] ) for month in _months( result.first_day[ :7 ] , result.last_day[ :7 ] ) ]
     return result
+
+
+def per_channel( store: Store , user_id: int , days: int = 90 ) -> dict[ str , tuple[ int , str ] ]:
+    """By channel id: how many videos were watched in the last days, each day
+    once, and the last day one was."""
+    entries = history.entries( store , user_id )
+    known = Catalog( store ).videos( { entry[ "video" ] for _ , entry in entries if not entry.get( "channel_id" ) } )
+    since = ( utc_now().date() - timedelta( days=days ) ).isoformat()
+    found: dict[ str , tuple[ int , str ] ] = {}
+    for day , entry in entries:
+        channel = entry.get( "channel_id" ) or ( known.get( entry[ "video" ] ) or {} ).get( "channel_id" ) or ""
+        if channel:
+            count , last = found.get( channel , ( 0 , day ) )
+            found[ channel ] = ( count + ( day >= since ) , last )
+    return found

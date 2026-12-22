@@ -21,6 +21,9 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 # Manage the account: reading private playlists and changing any of them.
 SCOPE = "https://www.googleapis.com/auth/youtube"
+# Reading and answering comments, which Google asks about separately. Only for
+# someone who switches that on.
+COMMENTS_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 RETURN_PATH = "/connections"
 
 
@@ -45,12 +48,12 @@ def redirect_uri( public_url: str ) -> str:
     return public_url.rstrip( "/" ) + RETURN_PATH
 
 
-def consent_url( client_id: str , public_url: str , state: str , verifier: str ) -> str:
+def consent_url( client_id: str , public_url: str , state: str , verifier: str , comments: bool = False ) -> str:
     return AUTHORIZE_URL + "?" + urlencode( {
         "client_id": client_id ,
         "redirect_uri": redirect_uri( public_url ) ,
         "response_type": "code" ,
-        "scope": SCOPE ,
+        "scope": f"{SCOPE} {COMMENTS_SCOPE}" if comments else SCOPE ,
         "access_type": "offline" ,
         # Google only sends a refresh token with a fresh consent.
         "prompt": "consent select_account" ,
@@ -60,8 +63,9 @@ def consent_url( client_id: str , public_url: str , state: str , verifier: str )
     } )
 
 
-def exchange( client: Client , public_url: str , code: str , verifier: str ) -> tuple[ str , str , int ]:
-    """(refresh token, access token, seconds it lasts)."""
+def exchange( client: Client , public_url: str , code: str , verifier: str ) -> tuple[ str , str , int , bool ]:
+    """(refresh token, access token, seconds it lasts, whether comments are
+    allowed)."""
     reply = web.request( "POST" , TOKEN_URL , form={
         "client_id": client.client_id , "client_secret": client.client_secret , "code": code ,
         "code_verifier": verifier , "grant_type": "authorization_code" , "redirect_uri": redirect_uri( public_url ) ,
@@ -69,11 +73,12 @@ def exchange( client: Client , public_url: str , code: str , verifier: str ) -> 
     if reply.status != 200:
         raise SignInError( f"Google refused the sign-in: {reply.reason()}" )
     body = reply.json()
-    if SCOPE not in body.get( "scope" , "" ).split():
+    allowed = body.get( "scope" , "" ).split()
+    if SCOPE not in allowed:
         raise SignInError( "YouTube access was not ticked on Google's page; connect again and allow it" )
     if not body.get( "refresh_token" ):
         raise SignInError( "Google sent no lasting sign-in; connect again" )
-    return body[ "refresh_token" ] , body[ "access_token" ] , int( body.get( "expires_in" , 0 ) )
+    return body[ "refresh_token" ] , body[ "access_token" ] , int( body.get( "expires_in" , 0 ) ) , COMMENTS_SCOPE in allowed
 
 
 def refresh( client: Client , refresh_token: str ) -> tuple[ str , int ]:

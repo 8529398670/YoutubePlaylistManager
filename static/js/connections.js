@@ -5,10 +5,13 @@
 // out of the address before anything else, then posted with this page's own
 // session: see the server's app/youtube/oauth.py for why it works this way.
 const Connections = {
+  // Whether comments were allowed, so connecting again asks for them again.
+  comments: false,
+
   async init( me ) {
     Dom.show( Dom.get( "connections-panel" ) , true );
     Dom.onPress( Dom.get( "youtube-connect" ) , () => this.connect() );
-    Dom.onPress( Dom.get( "youtube-reconnect" ) , () => this.connect() );
+    Dom.onPress( Dom.get( "youtube-reconnect" ) , () => this.connect( this.comments ) );
     Dom.onPress( Dom.get( "youtube-sync" ) , () => this.sync() );
     Dom.onPress( Dom.get( "youtube-disconnect" ) , () => this.disconnect() );
     Dom.show( Dom.get( "watch-setup" ) , me.api_keys_enabled !== false );
@@ -41,9 +44,9 @@ const Connections = {
     }
   },
 
-  async connect() {
+  async connect( comments ) {
     try {
-      const reply = await Api.connectYouTube();
+      const reply = await Api.connectYouTube( comments );
       window.location.assign( reply.url );
     } catch ( error ) {
       App.showError( error.message );
@@ -119,6 +122,7 @@ const Connections = {
     Dom.show( Dom.get( "youtube-connect" ) , !channel && status.google_ready );
     Dom.show( Dom.get( "youtube-not-ready" ) , !channel && !status.google_ready );
     Dom.show( Dom.get( "youtube-channel" ) , Boolean( channel ) );
+    this.comments = Boolean( channel ) && channel.comments;
     if ( !channel ) return;
     Dom.swap( Dom.get( "youtube-picture" ) , Videos.picture( channel.thumbnail , "channel-picture" ) );
     Dom.text( Dom.get( "youtube-title" ) , channel.title );

@@ -19,10 +19,13 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Owner](#owner)
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
+- [Find on YouTube](#find-on-youtube)
 - [Instances](#instances)
 - [Managed playlists](#managed-playlists)
+- [Playlist editing](#playlist-editing)
 - [Today](#today)
 - [Watch progress](#watch-progress)
+- [Your channel](#your-channel)
 - [Your data](#your-data)
 - [Schemas](#schemas)
 
@@ -240,6 +243,7 @@ Answers Google's sign-in page. Google sends the browser back to the Connections 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `comments` | boolean | no |  | Ask Google for comments on your channel as well. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
@@ -551,6 +555,7 @@ A playlist and its videos in order, a page at a time.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `entries` | array of string | yes |  | The id of each video's entry in the playlist, in the order of videos: what the editing routes take. |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `playlist` | [`Playlist`](#playlist) | yes |  |  |
 | `seconds` | integer | yes |  | How long the whole playlist is, counting videos whose length is known. |
@@ -578,7 +583,7 @@ Every channel you subscribe to, a page at a time, with its newest upload and how
 | `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `q` | query | string | no |  | Keep channels whose name contains this, in any case. |
-| `sort` | query | string | no | one of `title`, `since`, `known`, `newest`; default `title` | Field to sort the whole list by. Rows without it go last. |
+| `sort` | query | string | no | one of `title`, `since`, `known`, `newest`, `plays`, `last_played`; default `title` | Field to sort the whole list by. Rows without it go last. |
 | `dir` | query | string | no | one of `asc`, `desc` | Default asc. |
 
 **Reply 200**: Success
@@ -4877,6 +4882,150 @@ Prometheus metrics
 
 Text, as `text/plain`.
 
+## Find on YouTube
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| POST | [`/api/subscriptions/add`](#post-apisubscriptionsadd) | Subscribe to channels | browser session or API key, anyone signed in |
+| POST | [`/api/subscriptions/remove`](#post-apisubscriptionsremove) | Unsubscribe from channels | browser session or API key, anyone signed in |
+| GET | [`/api/youtube/liked`](#get-apiyoutubeliked) | List liked videos | browser session or API key, anyone signed in |
+| POST | [`/api/youtube/rate`](#post-apiyoutuberate) | Like or dislike videos | browser session or API key, anyone signed in |
+| GET | [`/api/youtube/search`](#get-apiyoutubesearch) | Search YouTube | browser session or API key, anyone signed in |
+
+### POST /api/subscriptions/add
+
+Subscribe to channels
+
+Subscribes you to channels on YouTube. Their videos come into the library with the next sync.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`subscribe`](mcp.md#subscribe) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_ids` | array of string | yes |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/subscriptions/remove
+
+Unsubscribe from channels
+
+Ends subscriptions on YouTube. Undoing it subscribes again, from that day.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`unsubscribe`](mcp.md#unsubscribe) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_ids` | array of string | yes |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### GET /api/youtube/liked
+
+List liked videos
+
+Videos you liked on YouTube, newest like first, 50 a page, read from YouTube now.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_liked`](mcp.md#list_liked) |
+| Errors | 400, 401, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `page` | query | string | no | at most 500 characters | The next of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `found` | array of [`Found`](#found) | yes |  |  |
+| `next` | string or null | yes |  | Send as page for more, or null. |
+
+### POST /api/youtube/rate
+
+Like or dislike videos
+
+Likes or dislikes videos on YouTube as you, or takes that back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`rate_videos`](mcp.md#rate_videos) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `rating` | string | yes | one of `like`, `dislike`, `none` | none takes a like or dislike back. |
+| `title` | string | no | at most 200 characters | The video's title, to show in your list of edits when the app does not know the video. |
+| `videos` | array of string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### GET /api/youtube/search
+
+Search YouTube
+
+Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`search_youtube`](mcp.md#search_youtube) |
+| Errors | 400, 401, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `q` | query | string | no | at most 200 characters | What to look for. |
+| `kind` | query | string | no | one of `video`, `channel`, `playlist`; default `video` |  |
+| `order` | query | string | no | one of `relevance`, `date`, `viewCount`, `rating`; default `relevance` |  |
+| `length` | query | string | no | one of `any`, `short`, `medium`, `long`; default `any` | For videos: short is under 4 minutes, long over 20. |
+| `page` | query | string | no | at most 500 characters | The next of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `found` | array of [`Found`](#found) | yes |  |  |
+| `next` | string or null | yes |  | Send as page for more, or null. |
+
 ## Instances
 
 | Method | Path | Summary | Who may call |
@@ -5625,6 +5774,505 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+## Playlist editing
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/edits`](#get-apiedits) | List your edits | browser session or API key, anyone signed in |
+| GET | [`/api/edits/{edit_id}`](#get-apieditsedit_id) | Show an edit | browser session or API key, anyone signed in |
+| POST | [`/api/edits/{edit_id}/stop`](#post-apieditsedit_idstop) | Stop an edit | browser session or API key, anyone signed in |
+| POST | [`/api/edits/{edit_id}/undo`](#post-apieditsedit_idundo) | Undo an edit | browser session or API key, anyone signed in |
+| POST | [`/api/playlists`](#post-apiplaylists) | Create a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/merge`](#post-apiplaylistsmerge) | Merge playlists | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/delete`](#post-apiplaylistsplaylist_iddelete) | Delete a playlist | browser session only, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/edit`](#post-apiplaylistsplaylist_idedit) | Edit a playlist's details | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/sort`](#post-apiplaylistsplaylist_idsort) | Sort a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/split`](#post-apiplaylistsplaylist_idsplit) | Split a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/tidy`](#post-apiplaylistsplaylist_idtidy) | Clean up a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/videos/add`](#post-apiplaylistsplaylist_idvideosadd) | Add videos to a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/videos/move`](#post-apiplaylistsplaylist_idvideosmove) | Reorder a playlist's videos | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/videos/remove`](#post-apiplaylistsplaylist_idvideosremove) | Remove videos from a playlist | browser session or API key, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/videos/send`](#post-apiplaylistsplaylist_idvideossend) | Move or copy videos to another playlist | browser session or API key, anyone signed in |
+
+### GET /api/edits
+
+List your edits
+
+What you asked to change on YouTube in the last 90 days, newest first: what is waiting, what was made, and what was refused.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_edits`](mcp.md#list_edits) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edits` | array of [`Edit`](#edit) | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+
+### GET /api/edits/{edit_id}
+
+Show an edit
+
+How far one edit is, and each of its changes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_edit`](mcp.md#get_edit) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `edit_id` | path | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/edits/{edit_id}/stop
+
+Stop an edit
+
+Leaves out what an edit has not done yet. What it did stays, and can be undone.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`stop_edit`](mcp.md#stop_edit) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `edit_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/edits/{edit_id}/undo
+
+Undo an edit
+
+Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undo_edit`](mcp.md#undo_edit) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `edit_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists
+
+Create a playlist
+
+Makes a playlist on YouTube, with videos in it if you name some. Like every edit it is made in the background: GET /api/edits/{edit_id} (get_edit over MCP) says how far it is.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`create_playlist`](mcp.md#create_playlist) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `description` | string | no | at most 5000 characters |  |
+| `privacy` | string | no | one of `public`, `unlisted`, `private`; default `private` |  |
+| `title` | string | yes | 1 to 150 characters |  |
+| `videos` | array of string | no |  | Video ids to put in it, in order. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/merge
+
+Merge playlists
+
+Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`merge_playlists`](mcp.md#merge_playlists) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `delete` | boolean | no |  | Delete the others once every video has arrived. Needs a browser session. |
+| `new_title` | string | no | at most 150 characters | Make a new playlist with this title instead of naming one. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `playlists` | array of string | yes |  | Ids or slugs of the playlists to take videos from. |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `privacy` | string | no | one of `public`, `unlisted`, `private`; default `private` | For a new playlist. |
+| `to` | string | no | at most 200 characters | The id or slug of the playlist that gets them. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/delete
+
+Delete a playlist
+
+Deletes a playlist on YouTube. The videos themselves stay. Undoing it makes a new playlist with the same videos, which has another address. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/edit
+
+Edit a playlist's details
+
+Changes a playlist's title, description or privacy on YouTube. What is not sent stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edit_playlist`](mcp.md#edit_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `description` | string or null | no | at most 5000 characters |  |
+| `privacy` | string or null | no | one of `public`, `unlisted`, `private` |  |
+| `title` | string or null | no | 1 to 150 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/sort
+
+Sort a playlist
+
+Puts a playlist's videos in order on YouTube, with as few moves as it takes. Pinned ones at the top stay there. YouTube allows it only in a playlist whose order is set to manual there. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sort_playlist`](mcp.md#sort_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by` | string | yes | one of `title`, `channel`, `published`, `added`, `duration`, `views`, `watched`, `random`, `reverse` | random is a shuffle, reverse turns the order it has now around; neither uses dir. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `dir` | string | no | one of `asc`, `desc`; default `asc` |  |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `seed` | integer | no | 0 to 2147483647 | Any number, for random: the same one gives the same order, so send the preview's again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/split
+
+Split a playlist
+
+Divides a playlist's videos over new ones, which get its title with a number or the channel's name, and its privacy. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`split_playlist`](mcp.md#split_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by` | string | yes | one of `size`, `channel` | size: parts of size videos, in order. channel: one for each channel with at least size videos. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keep` | boolean | no | default `true` | Copy the videos: the playlist stays whole. Otherwise they move, and by size the first part stays where it is. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `size` | integer | yes | 1 to 5000 |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/tidy
+
+Clean up a playlist
+
+Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`tidy_playlist`](mcp.md#tidy_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `days` | integer | no | 1 to 10000; default `365` | What counts as old. |
+| `percent` | integer | no | 10 to 100; default `90` | What counts as watched. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `what` | array of string | yes |  | duplicates: second copies. gone: deleted or private videos. watched: seen at least percent. shorts: Shorts. old: added more than days ago. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/videos/add
+
+Add videos to a playlist
+
+Adds videos to a playlist on YouTube, in the order given.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`add_to_playlist`](mcp.md#add_to_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `top` | boolean | no |  | Put them at the top, below the pinned ones, rather than at the end. |
+| `videos` | array of string | yes |  | Video ids. One that is in the playlist already is left out. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/videos/move
+
+Reorder a playlist's videos
+
+Moves entries, kept together in their order, to another place in the playlist. YouTube allows it only in a playlist whose order is set to manual there.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`move_in_playlist`](mcp.md#move_in_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `after` | string | yes | at most 200 characters | The entry they go below. Empty is the top. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/videos/remove
+
+Remove videos from a playlist
+
+Takes entries out of a playlist on YouTube.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`remove_from_playlist`](mcp.md#remove_from_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
+### POST /api/playlists/{playlist_id}/videos/send
+
+Move or copy videos to another playlist
+
+Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`send_to_playlist`](mcp.md#send_to_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
+| `keep` | boolean | no |  | Copy them: they stay here too. |
+| `new_title` | string | no | at most 150 characters | Make a new playlist with this title instead of naming one. |
+| `to` | string | no | at most 200 characters | The other playlist's id or slug. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
+| `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
+
 ## Today
 
 | Method | Path | Summary | Who may call |
@@ -5916,6 +6564,245 @@ The watch history from a Google Takeout file, in pieces, with the time of every 
 | `days` | integer | yes |  | How many days of the history changed. |
 | `ok` | boolean | yes |  |  |
 
+## Your channel
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/channel/comments`](#get-apichannelcomments) | List comments on your channel | browser session or API key, anyone signed in |
+| POST | [`/api/channel/comments/moderate`](#post-apichannelcommentsmoderate) | Publish, reject or delete a comment | browser session only, anyone signed in |
+| POST | [`/api/channel/comments/reply`](#post-apichannelcommentsreply) | Reply to a comment | browser session only, anyone signed in |
+| GET | [`/api/channel/uploads`](#get-apichanneluploads) | List your uploads | browser session or API key, anyone signed in |
+| POST | [`/api/channel/uploads`](#post-apichanneluploads) | Start uploading a video | browser session only, anyone signed in |
+| POST | [`/api/channel/uploads/{video_id}/edit`](#post-apichanneluploadsvideo_idedit) | Edit an upload | browser session only, anyone signed in |
+| POST | [`/api/channel/uploads/{video_id}/thumbnail`](#post-apichanneluploadsvideo_idthumbnail) | Set an upload's thumbnail | browser session only, anyone signed in |
+| POST | [`/api/playlists/{playlist_id}/cover`](#post-apiplaylistsplaylist_idcover) | Set a playlist's cover | browser session only, anyone signed in |
+
+### GET /api/channel/comments
+
+List comments on your channel
+
+Comments on all your videos, newest first, 50 a page, read from YouTube now. You have to have allowed comments when connecting.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_comments`](mcp.md#list_comments) |
+| Errors | 400, 401, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `held` | query | boolean | no |  | Only those held for you to look at. |
+| `q` | query | string | no | at most 200 characters | Only those with these words. |
+| `page` | query | string | no | at most 500 characters | The next of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | string or null | yes |  | Send as page for more, or null. |
+| `threads` | array of [`CommentThread`](#commentthread) | yes |  |  |
+
+### POST /api/channel/comments/moderate
+
+Publish, reject or delete a comment
+
+Lets a held comment through, hides one, or deletes one you wrote. YouTube cannot take back a reject or a delete. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `comment_id` | string | yes |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `do` | string | yes | one of `publish`, `reject`, `delete` | publish one that was held; reject hides one for good, with its replies; delete one of your own. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/channel/comments/reply
+
+Reply to a comment
+
+Answers a comment on YouTube, in public, as your channel. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `comment_id` | string | yes |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `text` | string | yes | 1 to 10000 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/channel/uploads
+
+List your uploads
+
+The videos on your own channel, newest first, 50 a page, read from YouTube now.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_uploads`](mcp.md#list_uploads) |
+| Errors | 400, 401, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `page` | query | string | no | at most 500 characters | The next of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | string or null | yes |  | Send as page for more, or null. |
+| `uploads` | array of [`Upload`](#upload) | yes |  |  |
+
+### POST /api/channel/uploads
+
+Start uploading a video
+
+Opens an upload to your channel. The file goes from the browser straight to Google. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `description` | string | no | at most 5000 characters |  |
+| `made_for_kids` | boolean | yes |  | Whether it is made for children, which YouTube needs to know. |
+| `notify` | boolean | no |  | Tell your subscribers, for a public video. |
+| `privacy` | string | no | one of `public`, `unlisted`, `private`; default `private` |  |
+| `size` | integer | yes | 1 to 274877906944 | The file's size in bytes. |
+| `tags` | array of string | no |  |  |
+| `title` | string | yes | 1 to 100 characters |  |
+| `type` | string | yes | at most 100 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `url` | string | yes |  | Google's address for this one upload. PUT the file there, with its content type. |
+
+### POST /api/channel/uploads/{video_id}/edit
+
+Edit an upload
+
+Changes the title, description, tags or privacy of a video on your channel. What is not sent stays. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `description` | string or null | no | at most 5000 characters |  |
+| `privacy` | string or null | no | one of `public`, `unlisted`, `private` |  |
+| `tags` | array of string or null | no |  |  |
+| `title` | string or null | no | 1 to 100 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/channel/uploads/{video_id}/thumbnail
+
+Set an upload's thumbnail
+
+Sets the picture of a video on your channel. YouTube allows it once the channel's phone number is verified. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `image` | string | yes | 8 to 1000000 characters | A JPEG or PNG file in base64. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/playlists/{playlist_id}/cover
+
+Set a playlist's cover
+
+Sets a playlist's own picture on YouTube, a square one. Needs a browser session.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist_id` | path | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `image` | string | yes | 8 to 1000000 characters | A JPEG or PNG file in base64. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ## Your data
 
 | Method | Path | Summary | Who may call |
@@ -6050,11 +6937,34 @@ The shapes the routes above refer to by name.
 | `seconds` | integer | yes |  |  |
 | `videos` | integer | yes |  |  |
 
+### Comment
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string | yes |  |  |
+| `author` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `likes` | integer | yes |  |  |
+| `mine` | boolean | yes |  |  |
+| `picture` | string | yes |  |  |
+| `text` | string | yes |  |  |
+
+### CommentThread
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `can_reply` | boolean | yes |  |  |
+| `comment` | [`Comment`](#comment) | yes |  |  |
+| `replies` | array of [`Comment`](#comment) | yes |  | Some of them, oldest first: YouTube sends only the first few. |
+| `reply_count` | integer | yes |  |  |
+| `video_id` | string | yes |  |  |
+
 ### ConnectedChannel
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `channel_id` | string | yes |  |  |
+| `comments` | boolean | yes |  | Whether you let the app read and answer comments on your channel. |
 | `connected_at` | string (date-time) or null | yes |  |  |
 | `status` | string | yes | one of `ok`, `revoked` | revoked: Google stopped accepting the sign-in, so it has to be connected again. |
 | `sync_error` | string | yes |  |  |
@@ -6062,6 +6972,51 @@ The shapes the routes above refer to by name.
 | `syncing` | boolean | yes |  |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
+
+### Edit
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `about` | string | yes |  |  |
+| `at` | string (date-time) | yes |  |  |
+| `can_undo` | boolean | yes |  |  |
+| `changes` | array of object | yes |  | The first 200, in order. |
+| `changes[].do` | string | yes | one of `create`, `update`, `delete`, `add`, `remove`, `move`, `subscribe`, `unsubscribe`, `rate` |  |
+| `changes[].error` | string | yes |  | Why it was refused or skipped. |
+| `changes[].playlist` | string | yes |  | The title of the playlist it is in. |
+| `changes[].state` | string | yes | one of ``, `sent`, `made`, `same`, `refused`, `skipped` | Empty: still to do. same: nothing had to change. skipped: it was stopped, or an earlier change it depends on was not made. |
+| `changes[].title` | string | yes |  | The video, playlist or channel it is about. |
+| `changes[].video_id` | string | yes |  |  |
+| `changes[].why` | string | yes |  | For tidying: duplicates, gone, watched, shorts or old. |
+| `error` | string | yes |  | What it waits for, or why it stopped. |
+| `id` | string | yes |  |  |
+| `kind` | string | yes | one of `create`, `edit`, `delete`, `add`, `remove`, `move`, `send`, `copy`, `tidy`, `sort`, `split`, `merge`, `subscribe`, `unsubscribe`, `rate`, `undo` |  |
+| `left` | integer | yes |  |  |
+| `made` | integer | yes |  |  |
+| `refused` | integer | yes |  |  |
+| `retry_at` | string (date-time) or null | yes |  |  |
+| `state` | string | yes | one of `waiting`, `done`, `stopped` | waiting: being made, or going on at retry_at. |
+| `stopping` | boolean | yes |  |  |
+| `total` | integer | yes |  |  |
+| `undo_of` | string | yes |  |  |
+| `undone_by` | string | yes |  | The edit that undoes this one. Empty when nobody asked for that. |
+
+### EditPlan
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `changes` | array of object | yes |  | The first 200, in order. |
+| `changes[].do` | string | yes | one of `create`, `update`, `delete`, `add`, `remove`, `move`, `subscribe`, `unsubscribe`, `rate` |  |
+| `changes[].error` | string | yes |  | Why it was refused or skipped. |
+| `changes[].playlist` | string | yes |  | The title of the playlist it is in. |
+| `changes[].state` | string | yes | one of ``, `sent`, `made`, `same`, `refused`, `skipped` | Empty: still to do. same: nothing had to change. skipped: it was stopped, or an earlier change it depends on was not made. |
+| `changes[].title` | string | yes |  | The video, playlist or channel it is about. |
+| `changes[].video_id` | string | yes |  |  |
+| `changes[].why` | string | yes |  | For tidying: duplicates, gone, watched, shorts or old. |
+| `name` | string | yes |  | Send this back as plan to carry it out. |
+| `total` | integer | yes |  |  |
+| `units` | integer | yes |  | What it costs of the daily YouTube allowance. |
+| `units_left` | integer | yes |  | What you can still spend today. What does not fit is made on the next days. |
 
 ### Error
 
@@ -6084,6 +7039,22 @@ The shapes the routes above refer to by name.
 | `size` | integer | yes |  |  |
 | `state` | string | yes | one of `uploading`, `ready` |  |
 | `type` | string | yes |  |  |
+
+### Found
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_id` | string | yes |  |  |
+| `channel_title` | string | yes |  |  |
+| `duration` | integer or null | no |  | Seconds, for a video. |
+| `id` | string | yes |  |  |
+| `kind` | string | yes | one of `video`, `channel`, `playlist` |  |
+| `live` | boolean | no |  | On now, or still to start. |
+| `published_at` | string | yes |  |  |
+| `subscribed` | boolean | no |  | Whether you subscribe to the channel it is, or is from. |
+| `thumbnail` | string | yes |  |  |
+| `title` | string | yes |  |  |
+| `views` | integer or null | no |  |  |
 
 ### HistoryEntry
 
@@ -6598,7 +7569,9 @@ One of these:
 | `channel_id` | string | yes |  |  |
 | `handle` | string | yes |  |  |
 | `known` | integer | yes |  | How many of its videos are in the library so far. |
+| `last_played` | string | yes |  | The last day you watched one, as 2026-12-31. Empty when your history has none. |
 | `newest` | string | yes |  | When its newest video came out. |
+| `plays` | integer | yes |  | How many of its videos your watch history has in the last 90 days, each day once. |
 | `since` | string | yes |  |  |
 | `subscribers` | integer or null | yes |  |  |
 | `thumbnail` | string | yes |  |  |
@@ -6671,6 +7644,23 @@ One of these:
 | `merged` | integer | yes |  | Records whose items went into the account's record of the same name (on_name_clash merge). |
 | `name` | string | yes |  | The part: a kind of record, as the app registered it. |
 | `skipped` | integer | yes |  | Records not imported: a name clash under skip, what the account already had of its own, or a file whose bytes the bundle does not hold. |
+
+### Upload
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `comments` | integer or null | yes |  |  |
+| `description` | string | yes |  |  |
+| `duration` | integer or null | yes |  |  |
+| `id` | string | yes |  |  |
+| `likes` | integer or null | yes |  |  |
+| `privacy` | string | yes |  |  |
+| `publish_at` | string | yes |  | When a private video goes public by itself. Empty when it does not. |
+| `published_at` | string | yes |  |  |
+| `tags` | array of string | yes |  |  |
+| `thumbnail` | string | yes |  |  |
+| `title` | string | yes |  |  |
+| `views` | integer or null | yes |  |  |
 
 ### User
 

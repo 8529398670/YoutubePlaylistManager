@@ -326,7 +326,11 @@ const App = {
     if ( !inControl ) {
       Today.init();
       Managed.init();
+      PlaylistTools.init();
       Library.init();
+      Edits.init();
+      Discover.init();
+      Channel.init();
       WatchHistory.init();
       Insights.init();
       DataImport.init();

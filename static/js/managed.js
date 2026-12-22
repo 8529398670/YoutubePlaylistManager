@@ -59,7 +59,6 @@ const Managed = {
   // Before the videos are drawn, so each row knows whether it can be pinned.
   take( managed ) {
     this.now = managed && managed.on ? managed : null;
-    Dom.show( Dom.get( "playlist-pin-head" ) , Boolean( this.now ) );
   },
 
   waits() {

@@ -12,6 +12,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 
 | Tool | Route | Who | What |
 |---|---|---|---|
+| [`add_to_playlist`](#add_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/add`](api.md#post-apiplaylistsplaylist_idvideosadd) | any key | Add videos to a playlist |
 | [`admin_cancel_login_link`](#admin_cancel_login_link) | [`POST /api/admin/users/{user_id}/cancel-login-link`](api.md#post-apiadminusersuser_idcancel-login-link) | admin keys | Stop an account's login link working (admin) |
 | [`admin_cancel_login_link_bulk`](#admin_cancel_login_link_bulk) | [`POST /api/bulk/admin/users/cancel-login-link`](api.md#post-apibulkadminuserscancel-login-link) | admin keys | Stop an account's login link working, for many at once (admin) |
 | [`admin_copy_user_data`](#admin_copy_user_data) | [`POST /api/admin/users/{user_id}/copy-from`](api.md#post-apiadminusersuser_idcopy-from) | admin keys | Copy another account's data into this one (admin) |
@@ -61,6 +62,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`clear_watch_time`](#clear_watch_time) | [`POST /api/watched/clear`](api.md#post-apiwatchedclear) | any key | Delete the watch history and progress |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
+| [`create_playlist`](#create_playlist) | [`POST /api/playlists`](api.md#post-apiplaylists) | any key | Create a playlist |
+| [`edit_playlist`](#edit_playlist) | [`POST /api/playlists/{playlist_id}/edit`](api.md#post-apiplaylistsplaylist_idedit) | any key | Edit a playlist's details |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
 | [`files_download_url`](#files_download_url) | [`GET /api/files/{file_id}/download`](api.md#get-apifilesfile_iddownload) | any key | Where to download a file |
@@ -72,40 +75,76 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
 | [`forget_answer`](#forget_answer) | [`POST /api/suggestions/forget`](api.md#post-apisuggestionsforget) | any key | Take back a no |
+| [`get_edit`](#get_edit) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | Show an edit |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
+| [`list_comments`](#list_comments) | [`GET /api/channel/comments`](api.md#get-apichannelcomments) | any key | List comments on your channel |
+| [`list_edits`](#list_edits) | [`GET /api/edits`](api.md#get-apiedits) | any key | List your edits |
 | [`list_history`](#list_history) | [`GET /api/history`](api.md#get-apihistory) | any key | List the watch history |
 | [`list_history_videos`](#list_history_videos) | [`GET /api/history/videos`](api.md#get-apihistoryvideos) | any key | List watched videos with their counts |
+| [`list_liked`](#list_liked) | [`GET /api/youtube/liked`](api.md#get-apiyoutubeliked) | any key | List liked videos |
 | [`list_managed`](#list_managed) | [`GET /api/managed`](api.md#get-apimanaged) | any key | List managed playlists |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_playlists`](#list_playlists) | [`GET /api/playlists`](api.md#get-apiplaylists) | any key | List playlists |
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
 | [`list_suggestions`](#list_suggestions) | [`GET /api/suggestions`](api.md#get-apisuggestions) | any key | Today's suggestions |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
+| [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
+| [`merge_playlists`](#merge_playlists) | [`POST /api/playlists/merge`](api.md#post-apiplaylistsmerge) | any key | Merge playlists |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
+| [`move_in_playlist`](#move_in_playlist) | [`POST /api/playlists/{playlist_id}/videos/move`](api.md#post-apiplaylistsplaylist_idvideosmove) | any key | Reorder a playlist's videos |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`pin_video`](#pin_video) | [`POST /api/playlists/{playlist_id}/managed/pin`](api.md#post-apiplaylistsplaylist_idmanagedpin) | any key | Pin a video |
 | [`preview_refresh`](#preview_refresh) | [`GET /api/playlists/{playlist_id}/managed/preview`](api.md#get-apiplaylistsplaylist_idmanagedpreview) | any key | Preview a refresh |
+| [`rate_videos`](#rate_videos) | [`POST /api/youtube/rate`](api.md#post-apiyoutuberate) | any key | Like or dislike videos |
 | [`refresh_managed`](#refresh_managed) | [`POST /api/playlists/{playlist_id}/managed/refresh`](api.md#post-apiplaylistsplaylist_idmanagedrefresh) | any key | Refresh a playlist now |
+| [`remove_from_playlist`](#remove_from_playlist) | [`POST /api/playlists/{playlist_id}/videos/remove`](api.md#post-apiplaylistsplaylist_idvideosremove) | any key | Remove videos from a playlist |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`search_youtube`](#search_youtube) | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) | any key | Search YouTube |
+| [`send_to_playlist`](#send_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) | any key | Move or copy videos to another playlist |
 | [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`sort_playlist`](#sort_playlist) | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) | any key | Sort a playlist |
+| [`split_playlist`](#split_playlist) | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) | any key | Split a playlist |
+| [`stop_edit`](#stop_edit) | [`POST /api/edits/{edit_id}/stop`](api.md#post-apieditsedit_idstop) | any key | Stop an edit |
+| [`subscribe`](#subscribe) | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) | any key | Subscribe to channels |
+| [`tidy_playlist`](#tidy_playlist) | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) | any key | Clean up a playlist |
+| [`undo_edit`](#undo_edit) | [`POST /api/edits/{edit_id}/undo`](api.md#post-apieditsedit_idundo) | any key | Undo an edit |
 | [`undo_refresh`](#undo_refresh) | [`POST /api/playlists/{playlist_id}/managed/undo`](api.md#post-apiplaylistsplaylist_idmanagedundo) | any key | Undo a refresh |
+| [`unsubscribe`](#unsubscribe) | [`POST /api/subscriptions/remove`](api.md#post-apisubscriptionsremove) | any key | Unsubscribe from channels |
 | [`watch_time`](#watch_time) | [`GET /api/watched`](api.md#get-apiwatched) | any key | Watch time in all |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 | [`youtube_allowance`](#youtube_allowance) | [`GET /api/youtube/allowance`](api.md#get-apiyoutubeallowance) | any key | Today's YouTube allowance |
 | [`youtube_status`](#youtube_status) | [`GET /api/youtube`](api.md#get-apiyoutube) | any key | YouTube connection |
 | [`youtube_sync`](#youtube_sync) | [`POST /api/youtube/sync`](api.md#post-apiyoutubesync) | any key | Sync now |
+
+## add_to_playlist
+
+Adds videos to a playlist on YouTube, in the order given.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/videos/add`](api.md#post-apiplaylistsplaylist_idvideosadd) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `top` | boolean | no |  | Put them at the top, below the pinned ones, rather than at the end. |
+| `videos` | array of string | yes |  | Video ids. One that is in the playlist already is left out. |
 
 ## admin_cancel_login_link
 
@@ -1019,6 +1058,44 @@ A link that signs your own account in on a browser or another device. An API key
 | `expires_in_minutes` | integer or null | no | 0 to 525600 | 0 never expires. Default auth.login_token_ttl_seconds for a link that works once, auth.multi_use_login_token_ttl_seconds otherwise. |
 | `max_uses` | integer or null | no | 0 to 1000 | Sign-ins the link allows: 1-1000, or 0 for unlimited. Default 1. |
 
+## create_playlist
+
+Makes a playlist on YouTube, with videos in it if you name some. Like every edit it is made in the background: GET /api/edits/{edit_id} (get_edit over MCP) says how far it is.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists`](api.md#post-apiplaylists) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `description` | string | no | at most 5000 characters |  |
+| `privacy` | string | no | one of `public`, `unlisted`, `private`; default `private` |  |
+| `title` | string | yes | 1 to 150 characters |  |
+| `videos` | array of string | no |  | Video ids to put in it, in order. |
+
+## edit_playlist
+
+Changes a playlist's title, description or privacy on YouTube. What is not sent stays.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/edit`](api.md#post-apiplaylistsplaylist_idedit) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `description` | string or null | no | at most 5000 characters |  |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `privacy` | string or null | no | one of `public`, `unlisted`, `private` |  |
+| `title` | string or null | no | 1 to 150 characters |  |
+
 ## files_delete
 
 Move one of your files to the bin. It can be restored for ten minutes; after that it is gone. files_restore brings it back.
@@ -1207,6 +1284,22 @@ Forgets your answer to a suggestion, so it can be offered again. A video you sai
 |---|---|---|---|---|
 | `video_id` | string | yes |  |  |
 
+## get_edit
+
+How far one edit is, and each of its changes.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit_id` | string | yes |  |  |
+
 ## get_history_video
 
 Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.
@@ -1294,6 +1387,41 @@ Give one of your devices a name (at most 80 characters; empty clears it). expect
 | `label` | string | yes | at most 80 characters | At most 80 characters. |
 | `session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 
+## list_comments
+
+Comments on all your videos, newest first, 50 a page, read from YouTube now. You have to have allowed comments when connecting.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/channel/comments`](api.md#get-apichannelcomments) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `held` | boolean | no |  | Only those held for you to look at. |
+| `page` | string | no | at most 500 characters | The next of the previous page. |
+| `q` | string | no | at most 200 characters | Only those with these words. |
+
+## list_edits
+
+What you asked to change on YouTube in the last 90 days, newest first: what is waiting, what was made, and what was refused.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/edits`](api.md#get-apiedits) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
 ## list_history
 
 What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.
@@ -1337,6 +1465,22 @@ Each video in your watch history once, with how many times and on how many days 
 | `since` | string | no |  | Count playings on or after this day, as 2026-12-31. |
 | `sort` | string | no | one of `plays`, `last`, `first`, `days`, `watch_time`, `title`; default `plays` | plays (the default), last or first watched, days watched on, watch_time, or title. |
 | `until` | string | no |  | Count playings on or before this day, as 2026-12-31. |
+
+## list_liked
+
+Videos you liked on YouTube, newest like first, 50 a page, read from YouTube now.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/youtube/liked`](api.md#get-apiyoutubeliked) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `page` | string | no | at most 500 characters | The next of the previous page. |
 
 ## list_managed
 
@@ -1405,7 +1549,7 @@ Every channel you subscribe to, a page at a time, with its newest upload and how
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `q` | string | no |  | Keep channels whose name contains this, in any case. |
-| `sort` | string | no | one of `title`, `since`, `known`, `newest`; default `title` | Field to sort the whole list by. Rows without it go last. |
+| `sort` | string | no | one of `title`, `since`, `known`, `newest`, `plays`, `last_played`; default `title` | Field to sort the whole list by. Rows without it go last. |
 
 ## list_suggestions
 
@@ -1438,6 +1582,22 @@ People with an active account, a page at a time: id and display name. Use the id
 |---|---|---|---|---|
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## list_uploads
+
+The videos on your own channel, newest first, 50 a page, read from YouTube now.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `page` | string | no | at most 500 characters | The next of the previous page. |
 
 ## list_videos
 
@@ -1483,6 +1643,28 @@ Every refresh of a playlist in the last 90 days that changed something, newest f
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
+## merge_playlists
+
+Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/merge`](api.md#post-apiplaylistsmerge) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `delete` | boolean | no |  | Delete the others once every video has arrived. Needs a browser session. |
+| `new_title` | string | no | at most 150 characters | Make a new playlist with this title instead of naming one. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `playlists` | array of string | yes |  | Ids or slugs of the playlists to take videos from. |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `privacy` | string | no | one of `public`, `unlisted`, `private`; default `private` | For a new playlist. |
+| `to` | string | no | at most 200 characters | The id or slug of the playlist that gets them. |
+
 ## mint_api_key
 
 Makes an agent key: acts as the same account as the calling key, an hour by default (expires_in_minutes, 1-1440, never past the calling key's expiry), with the calling key's role or a lower one. Use it to call this HTTP API directly, with Authorization: Bearer <credential>, for bulk work, large data or a route that has no MCP tool. It is revoked with the calling key, cannot make agent keys itself, and a key holds at most 5 live ones. Answers the key and its credential (shown only now), the server's base_url, the API reference's address and the address that revokes it.
@@ -1500,6 +1682,24 @@ Makes an agent key: acts as the same account as the calling key, an hour by defa
 | `expires_in_minutes` | integer or null | no | 1 to 1440 | 1-1440 (24 hours). Default 60. Never later than the calling key's own expiry. |
 | `name` | string | no | at most 80 characters | A label for the key list. Default: Agent key. |
 | `role` | string | no | one of `admin`, `user`, `viewer` | Default: the calling key's role. May be lower, never higher. |
+
+## move_in_playlist
+
+Moves entries, kept together in their order, to another place in the playlist. YouTube allows it only in a playlist whose order is set to manual there.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/videos/move`](api.md#post-apiplaylistsplaylist_idvideosmove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `after` | string | yes | at most 200 characters | The entry they go below. Empty is the top. |
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
 ## my_storage
 
@@ -1550,6 +1750,24 @@ What a refresh would remove and add now, each with its reason, going by the last
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
+## rate_videos
+
+Likes or dislikes videos on YouTube as you, or takes that back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/youtube/rate`](api.md#post-apiyoutuberate) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `rating` | string | yes | one of `like`, `dislike`, `none` | none takes a like or dislike back. |
+| `title` | string | no | at most 200 characters | The video's title, to show in your list of edits when the app does not know the video. |
+| `videos` | array of string | yes |  |  |
+
 ## refresh_managed
 
 Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).
@@ -1564,6 +1782,23 @@ Starts a refresh in the background instead of waiting for its time. It still kee
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## remove_from_playlist
+
+Takes entries out of a playlist on YouTube.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/videos/remove`](api.md#post-apiplaylistsplaylist_idvideosremove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
 ## rename_account
@@ -1631,6 +1866,46 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## search_youtube
+
+Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kind` | string | no | one of `video`, `channel`, `playlist`; default `video` |  |
+| `length` | string | no | one of `any`, `short`, `medium`, `long`; default `any` | For videos: short is under 4 minutes, long over 20. |
+| `order` | string | no | one of `relevance`, `date`, `viewCount`, `rating`; default `relevance` |  |
+| `page` | string | no | at most 500 characters | The next of the previous page. |
+| `q` | string | no | at most 200 characters | What to look for. |
+
+## send_to_playlist
+
+Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `entries` | array of string | yes |  | Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id. |
+| `keep` | boolean | no |  | Copy them: they stay here too. |
+| `new_title` | string | no | at most 150 characters | Make a new playlist with this title instead of naming one. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `to` | string | no | at most 200 characters | The other playlist's id or slug. |
 
 ## set_managed_rules
 
@@ -1738,6 +2013,117 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
 
+## sort_playlist
+
+Puts a playlist's videos in order on YouTube, with as few moves as it takes. Pinned ones at the top stay there. YouTube allows it only in a playlist whose order is set to manual there. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by` | string | yes | one of `title`, `channel`, `published`, `added`, `duration`, `views`, `watched`, `random`, `reverse` | random is a shuffle, reverse turns the order it has now around; neither uses dir. |
+| `dir` | string | no | one of `asc`, `desc`; default `asc` |  |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `seed` | integer | no | 0 to 2147483647 | Any number, for random: the same one gives the same order, so send the preview's again. |
+
+## split_playlist
+
+Divides a playlist's videos over new ones, which get its title with a number or the channel's name, and its privacy. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by` | string | yes | one of `size`, `channel` | size: parts of size videos, in order. channel: one for each channel with at least size videos. |
+| `keep` | boolean | no | default `true` | Copy the videos: the playlist stays whole. Otherwise they move, and by size the first part stays where it is. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `size` | integer | yes | 1 to 5000 |  |
+
+## stop_edit
+
+Leaves out what an edit has not done yet. What it did stays, and can be undone.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/edits/{edit_id}/stop`](api.md#post-apieditsedit_idstop) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit_id` | string | yes |  |  |
+
+## subscribe
+
+Subscribes you to channels on YouTube. Their videos come into the library with the next sync.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_ids` | array of string | yes |  |  |
+
+## tidy_playlist
+
+Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `days` | integer | no | 1 to 10000; default `365` | What counts as old. |
+| `percent` | integer | no | 10 to 100; default `90` | What counts as watched. |
+| `plan` | string | no | at most 64 characters | The plan's name from the preview. Without it, or once the plan would be another, nothing is done. |
+| `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+| `preview` | boolean | no |  | Only answer the plan. Changes nothing. |
+| `what` | array of string | yes |  | duplicates: second copies. gone: deleted or private videos. watched: seen at least percent. shorts: Shorts. old: added more than days ago. |
+
+## undo_edit
+
+Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/edits/{edit_id}/undo`](api.md#post-apieditsedit_idundo) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit_id` | string | yes |  |  |
+
 ## undo_refresh
 
 Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.
@@ -1754,6 +2140,22 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `run_id` | string | yes |  | From the log. |
+
+## unsubscribe
+
+Ends subscriptions on YouTube. Undoing it subscribes again, from that day.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/subscriptions/remove`](api.md#post-apisubscriptionsremove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_ids` | array of string | yes |  |  |
 
 ## watch_time
 

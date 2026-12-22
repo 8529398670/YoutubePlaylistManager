@@ -127,6 +127,47 @@
   ],
   "tools": [
     {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add videos to a playlist"
+      },
+      "description": "Adds videos to a playlist on YouTube, in the order given.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "top": {
+            "description": "Put them at the top, below the pinned ones, rather than at the end.",
+            "type": "boolean"
+          },
+          "videos": {
+            "description": "Video ids. One that is in the playlist already is left out.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "playlist_id",
+          "videos"
+        ],
+        "type": "object"
+      },
+      "name": "add_to_playlist",
+      "route": "POST /api/playlists/{playlist_id}/videos/add",
+      "title": "Add videos to a playlist"
+    },
+    {
       "adminOnly": true,
       "annotations": {
         "destructiveHint": true,
@@ -2381,6 +2422,111 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create a playlist"
+      },
+      "description": "Makes a playlist on YouTube, with videos in it if you name some. Like every edit it is made in the background: GET /api/edits/{edit_id} (get_edit over MCP) says how far it is.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 5000,
+            "pattern": "^[^<>]*$",
+            "type": "string"
+          },
+          "privacy": {
+            "default": "private",
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+            "type": "string"
+          },
+          "videos": {
+            "description": "Video ids to put in it, in order.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "create_playlist",
+      "route": "POST /api/playlists",
+      "title": "Create a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Edit a playlist's details"
+      },
+      "description": "Changes a playlist's title, description or privacy on YouTube. What is not sent stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 5000,
+            "pattern": "^[^<>]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "privacy": {
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "edit_playlist",
+      "route": "POST /api/playlists/{playlist_id}/edit",
+      "title": "Edit a playlist's details"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2758,6 +2904,32 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show an edit"
+      },
+      "description": "How far one edit is, and each of its changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_edit",
+      "route": "GET /api/edits/{edit_id}",
+      "title": "Show an edit"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Show a watched video's history"
       },
       "description": "Every time you watched one video: each playing, how many there were and on how many days, how far you got, the time spent, and the playings per month.",
@@ -2932,6 +3104,71 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List comments on your channel"
+      },
+      "description": "Comments on all your videos, newest first, 50 a page, read from YouTube now. You have to have allowed comments when connecting.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "held": {
+            "description": "Only those held for you to look at.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "The next of the previous page.",
+            "maxLength": 500,
+            "pattern": "^[A-Za-z0-9_=-]*$",
+            "type": "string"
+          },
+          "q": {
+            "description": "Only those with these words.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_comments",
+      "route": "GET /api/channel/comments",
+      "title": "List comments on your channel"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List your edits"
+      },
+      "description": "What you asked to change on YouTube in the last 90 days, newest first: what is waiting, what was made, and what was refused.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_edits",
+      "route": "GET /api/edits",
+      "title": "List your edits"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List the watch history"
       },
       "description": "What you watched on YouTube, newest first, a page at a time, from your Google Takeout file and from the browser extension, which reads your YouTube history page and sees what you play. A video is there once for each day you watched it, with the time of each playing that is known. Its watched field says how far you got, over all days.",
@@ -3064,6 +3301,31 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List liked videos"
+      },
+      "description": "Videos you liked on YouTube, newest like first, 50 a page, read from YouTube now.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "description": "The next of the previous page.",
+            "maxLength": 500,
+            "pattern": "^[A-Za-z0-9_=-]*$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_liked",
+      "route": "GET /api/youtube/liked",
+      "title": "List liked videos"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List managed playlists"
       },
       "description": "The playlists the app refreshes every day, the main one first, each with its rules, its next refresh and whether it waits for you.",
@@ -3181,7 +3443,9 @@
               "title",
               "since",
               "known",
-              "newest"
+              "newest",
+              "plays",
+              "last_played"
             ],
             "type": "string"
           }
@@ -3240,6 +3504,31 @@
       "name": "list_team",
       "route": "GET /api/team",
       "title": "List team"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List your uploads"
+      },
+      "description": "The videos on your own channel, newest first, 50 a page, read from YouTube now.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "description": "The next of the previous page.",
+            "maxLength": 500,
+            "pattern": "^[A-Za-z0-9_=-]*$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_uploads",
+      "route": "GET /api/channel/uploads",
+      "title": "List your uploads"
     },
     {
       "adminOnly": false,
@@ -3375,6 +3664,72 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Merge playlists"
+      },
+      "description": "Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "delete": {
+            "description": "Delete the others once every video has arrived. Needs a browser session.",
+            "type": "boolean"
+          },
+          "new_title": {
+            "description": "Make a new playlist with this title instead of naming one.",
+            "maxLength": 150,
+            "pattern": "^[^<>]*$",
+            "type": "string"
+          },
+          "plan": {
+            "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "playlists": {
+            "description": "Ids or slugs of the playlists to take videos from.",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "preview": {
+            "description": "Only answer the plan. Changes nothing.",
+            "type": "boolean"
+          },
+          "privacy": {
+            "default": "private",
+            "description": "For a new playlist.",
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "The id or slug of the playlist that gets them.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlists"
+        ],
+        "type": "object"
+      },
+      "name": "merge_playlists",
+      "route": "POST /api/playlists/merge",
+      "title": "Merge playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Make a short-lived key for an agent"
       },
       "description": "Makes an agent key: acts as the same account as the calling key, an hour by default (expires_in_minutes, 1-1440, never past the calling key's expiry), with the calling key's role or a lower one. Use it to call this HTTP API directly, with Authorization: Bearer <credential>, for bulk work, large data or a route that has no MCP tool. It is revoked with the calling key, cannot make agent keys itself, and a key holds at most 5 live ones. Answers the key and its credential (shown only now), the server's base_url, the API reference's address and the address that revokes it.",
@@ -3410,6 +3765,49 @@
       "name": "mint_api_key",
       "route": "POST /api/keys/self/mint",
       "title": "Make a short-lived key for an agent"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Reorder a playlist's videos"
+      },
+      "description": "Moves entries, kept together in their order, to another place in the playlist. YouTube allows it only in a playlist whose order is set to manual there.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The entry they go below. Empty is the top.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "entries": {
+            "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "entries",
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "move_in_playlist",
+      "route": "POST /api/playlists/{playlist_id}/videos/move",
+      "title": "Reorder a playlist's videos"
     },
     {
       "adminOnly": false,
@@ -3496,6 +3894,52 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Like or dislike videos"
+      },
+      "description": "Likes or dislikes videos on YouTube as you, or takes that back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "rating": {
+            "description": "none takes a like or dislike back.",
+            "enum": [
+              "like",
+              "dislike",
+              "none"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "The video's title, to show in your list of edits when the app does not know the video.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "videos": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rating",
+          "videos"
+        ],
+        "type": "object"
+      },
+      "name": "rate_videos",
+      "route": "POST /api/youtube/rate",
+      "title": "Like or dislike videos"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Refresh a playlist now"
       },
       "description": "Starts a refresh in the background instead of waiting for its time. It still keeps to the day's limits. What it changed is in GET /api/playlists/{playlist_id}/managed/log (managed_log over MCP).",
@@ -3515,6 +3959,43 @@
       "name": "refresh_managed",
       "route": "POST /api/playlists/{playlist_id}/managed/refresh",
       "title": "Refresh a playlist now"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Remove videos from a playlist"
+      },
+      "description": "Takes entries out of a playlist on YouTube.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_from_playlist",
+      "route": "POST /api/playlists/{playlist_id}/videos/remove",
+      "title": "Remove videos from a playlist"
     },
     {
       "adminOnly": false,
@@ -3639,6 +4120,118 @@
       "name": "revoke_my_session_bulk",
       "route": "POST /api/bulk/account/sessions/revoke",
       "title": "Sign out one of your devices, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Search YouTube"
+      },
+      "description": "Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "video",
+            "enum": [
+              "video",
+              "channel",
+              "playlist"
+            ],
+            "type": "string"
+          },
+          "length": {
+            "default": "any",
+            "description": "For videos: short is under 4 minutes, long over 20.",
+            "enum": [
+              "any",
+              "short",
+              "medium",
+              "long"
+            ],
+            "type": "string"
+          },
+          "order": {
+            "default": "relevance",
+            "enum": [
+              "relevance",
+              "date",
+              "viewCount",
+              "rating"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "description": "The next of the previous page.",
+            "maxLength": 500,
+            "pattern": "^[A-Za-z0-9_=-]*$",
+            "type": "string"
+          },
+          "q": {
+            "description": "What to look for.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "search_youtube",
+      "route": "GET /api/youtube/search",
+      "title": "Search YouTube"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Move or copy videos to another playlist"
+      },
+      "description": "Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "keep": {
+            "description": "Copy them: they stay here too.",
+            "type": "boolean"
+          },
+          "new_title": {
+            "description": "Make a new playlist with this title instead of naming one.",
+            "maxLength": 150,
+            "pattern": "^[^<>]*$",
+            "type": "string"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "to": {
+            "description": "The other playlist's id or slug.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "send_to_playlist",
+      "route": "POST /api/playlists/{playlist_id}/videos/send",
+      "title": "Move or copy videos to another playlist"
     },
     {
       "adminOnly": false,
@@ -4043,6 +4636,275 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Sort a playlist"
+      },
+      "description": "Puts a playlist's videos in order on YouTube, with as few moves as it takes. Pinned ones at the top stay there. YouTube allows it only in a playlist whose order is set to manual there. Send it with preview first, then again with the plan's name.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "description": "random is a shuffle, reverse turns the order it has now around; neither uses dir.",
+            "enum": [
+              "title",
+              "channel",
+              "published",
+              "added",
+              "duration",
+              "views",
+              "watched",
+              "random",
+              "reverse"
+            ],
+            "type": "string"
+          },
+          "dir": {
+            "default": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "plan": {
+            "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "preview": {
+            "description": "Only answer the plan. Changes nothing.",
+            "type": "boolean"
+          },
+          "seed": {
+            "description": "Any number, for random: the same one gives the same order, so send the preview's again.",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "playlist_id"
+        ],
+        "type": "object"
+      },
+      "name": "sort_playlist",
+      "route": "POST /api/playlists/{playlist_id}/sort",
+      "title": "Sort a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Split a playlist"
+      },
+      "description": "Divides a playlist's videos over new ones, which get its title with a number or the channel's name, and its privacy. Send it with preview first, then again with the plan's name.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "description": "size: parts of size videos, in order. channel: one for each channel with at least size videos.",
+            "enum": [
+              "size",
+              "channel"
+            ],
+            "type": "string"
+          },
+          "keep": {
+            "default": true,
+            "description": "Copy the videos: the playlist stays whole. Otherwise they move, and by size the first part stays where it is.",
+            "type": "boolean"
+          },
+          "plan": {
+            "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "preview": {
+            "description": "Only answer the plan. Changes nothing.",
+            "type": "boolean"
+          },
+          "size": {
+            "maximum": 5000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "playlist_id",
+          "size"
+        ],
+        "type": "object"
+      },
+      "name": "split_playlist",
+      "route": "POST /api/playlists/{playlist_id}/split",
+      "title": "Split a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Stop an edit"
+      },
+      "description": "Leaves out what an edit has not done yet. What it did stays, and can be undone.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_id"
+        ],
+        "type": "object"
+      },
+      "name": "stop_edit",
+      "route": "POST /api/edits/{edit_id}/stop",
+      "title": "Stop an edit"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Subscribe to channels"
+      },
+      "description": "Subscribes you to channels on YouTube. Their videos come into the library with the next sync.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_ids": {
+            "items": {
+              "pattern": "^UC[A-Za-z0-9_-]{10,40}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_ids"
+        ],
+        "type": "object"
+      },
+      "name": "subscribe",
+      "route": "POST /api/subscriptions/add",
+      "title": "Subscribe to channels"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Clean up a playlist"
+      },
+      "description": "Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "default": 365,
+            "description": "What counts as old.",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "percent": {
+            "default": 90,
+            "description": "What counts as watched.",
+            "maximum": 100,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "plan": {
+            "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "playlist_id": {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "type": "string"
+          },
+          "preview": {
+            "description": "Only answer the plan. Changes nothing.",
+            "type": "boolean"
+          },
+          "what": {
+            "description": "duplicates: second copies. gone: deleted or private videos. watched: seen at least percent. shorts: Shorts. old: added more than days ago.",
+            "items": {
+              "enum": [
+                "duplicates",
+                "gone",
+                "old",
+                "shorts",
+                "watched"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "playlist_id",
+          "what"
+        ],
+        "type": "object"
+      },
+      "name": "tidy_playlist",
+      "route": "POST /api/playlists/{playlist_id}/tidy",
+      "title": "Clean up a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Undo an edit"
+      },
+      "description": "Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_id"
+        ],
+        "type": "object"
+      },
+      "name": "undo_edit",
+      "route": "POST /api/edits/{edit_id}/undo",
+      "title": "Undo an edit"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Undo a refresh"
       },
       "description": "Puts back what a refresh removed, in its old place, and takes out what it added, in the background. A video taken out this way is not added again by itself.",
@@ -4068,6 +4930,37 @@
       "name": "undo_refresh",
       "route": "POST /api/playlists/{playlist_id}/managed/undo",
       "title": "Undo a refresh"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Unsubscribe from channels"
+      },
+      "description": "Ends subscriptions on YouTube. Undoing it subscribes again, from that day.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_ids": {
+            "items": {
+              "pattern": "^UC[A-Za-z0-9_-]{10,40}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_ids"
+        ],
+        "type": "object"
+      },
+      "name": "unsubscribe",
+      "route": "POST /api/subscriptions/remove",
+      "title": "Unsubscribe from channels"
     },
     {
       "adminOnly": false,

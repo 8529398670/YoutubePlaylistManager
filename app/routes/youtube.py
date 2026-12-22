@@ -73,6 +73,7 @@ class Channel( Reply ):
     synced_at: DateTime | None
     syncing: bool
     sync_error: str
+    comments: Annotated[ bool , Meta( description="Whether you let the app read and answer comments on your channel." ) ]
 
 
 class YouTubeStatus( Reply ):
@@ -98,10 +99,14 @@ def youtube_status( request: Request ) -> YouTubeStatus:
         google_ready=bool( youtube_accounts.client_id( _control( request ) ) ) ,
         channel=None if account is None else Channel(
             channel_id=account.channel_id , title=account.title , thumbnail=account.thumbnail , status=account.status ,  # type: ignore[arg-type]
-            connected_at=to_iso( account.connected_at ) , synced_at=to_iso( account.synced_at ) , syncing=account.sync_wanted , sync_error=account.sync_error ,
+            connected_at=to_iso( account.connected_at ) , synced_at=to_iso( account.synced_at ) , syncing=account.sync_wanted , sync_error=account.sync_error , comments=account.comments ,
         ) ,
         subscriptions=len( subscribed ) , playlists=len( owned.playlists( store , user_id ) ) , videos=counts[ "videos" ] , waiting=counts[ "waiting" ] ,
     )
+
+
+class Connect( RequestType , kw_only=True ):
+    comments: Annotated[ bool , Meta( description="Ask Google for comments on your channel as well." ) ] = False
 
 
 class ConnectReply( Reply ):
@@ -113,14 +118,14 @@ class ConnectReply( Reply ):
     tag=TAG , access=SESSION_ONLY , errors=( 409 , ) ,
     description="Answers Google's sign-in page. Google sends the browser back to the Connections screen, which finishes it." ,
 )
-def connect( request: Request ) -> ConnectReply:
+def connect( request: Request , body: Connect ) -> ConnectReply:
     store = get_store( request )
     client_id = youtube_accounts.client_id( _control( request ) )
     if not client_id:
         raise Refused( 409 , "the owner has to set the Google client first" )
     verifier = oauth.new_verifier()
     state = youtube_accounts.start_state( store , _me( request ) , verifier )
-    return ConnectReply( url=oauth.consent_url( client_id , get_config( request ).url , state , verifier ) )
+    return ConnectReply( url=oauth.consent_url( client_id , get_config( request ).url , state , verifier , body.comments ) )
 
 
 class FinishConnect( RequestType ):
@@ -140,7 +145,7 @@ def finish_connect( request: Request , body: FinishConnect ) -> OkReply:
     if client is None or verifier is None:
         raise Refused( 400 , "this sign-in has expired; start again" )
     try:
-        refresh_token , token , seconds = oauth.exchange( client , get_config( request ).url , body.code , verifier )
+        refresh_token , token , seconds , comments = oauth.exchange( client , get_config( request ).url , body.code , verifier )
         remember_token( store.scope , user_id , token , seconds )
         channel = YouTube( _control( request ) , store , user_id ).me()
     except ( oauth.SignInError , ApiError , web.WebError , quota.QuotaError ) as error:
@@ -156,7 +161,7 @@ def finish_connect( request: Request , body: FinishConnect ) -> OkReply:
         youtube_accounts.disconnect( store , user_id )
     from app.library.catalog import thumbnail_of
 
-    youtube_accounts.connect( store , user_id , channel[ "id" ] , channel[ "snippet" ].get( "title" , "" ) , thumbnail_of( channel[ "snippet" ] ) , refresh_token )
+    youtube_accounts.connect( store , user_id , channel[ "id" ] , channel[ "snippet" ].get( "title" , "" ) , thumbnail_of( channel[ "snippet" ] ) , refresh_token , comments )
     audit( request , KIND_ADMIN , "youtube connected" , { "channel_id": channel[ "id" ] } )
     _sync_soon( request )
     _tell( request )

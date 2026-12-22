@@ -307,7 +307,7 @@ const Api = {
   // its CSRF token goes in a header.
   // YouTube: the connection, the library read from it, and the allowance.
   youtube()                    { return this.request( "/api/youtube" ); },
-  connectYouTube()             { return this.post( "/api/youtube/connect" ); },
+  connectYouTube( comments )   { return this.post( "/api/youtube/connect" , { comments: Boolean( comments ) } ); },
   finishYouTube( code , state ) { return this.post( "/api/youtube/connect/finish" , { code: code , state: state } ); },
   disconnectYouTube()          { return this.post( "/api/youtube/disconnect" ); },
   syncYouTube()                { return this.post( "/api/youtube/sync" ); },
@@ -320,6 +320,38 @@ const Api = {
   subscriptions( offset , params ) { return this.request( "/api/subscriptions" + this.query( { offset: offset , ...params } ) ); },
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
   playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
+
+  // Changes on YouTube, made in the background as edits (edits.js).
+  playlistPath( id , rest )    { return "/api/playlists/" + encodeURIComponent( id ) + rest; },
+  createPlaylist( values )     { return this.post( "/api/playlists" , values ); },
+  editPlaylist( id , values )  { return this.post( this.playlistPath( id , "/edit" ) , values ); },
+  deletePlaylist( id )         { return this.post( this.playlistPath( id , "/delete" ) ); },
+  addVideos( id , videos , top ) { return this.post( this.playlistPath( id , "/videos/add" ) , { videos: videos , top: Boolean( top ) } ); },
+  removeVideos( id , entries ) { return this.post( this.playlistPath( id , "/videos/remove" ) , { entries: entries } ); },
+  moveVideos( id , entries , after ) { return this.post( this.playlistPath( id , "/videos/move" ) , { entries: entries , after: after } ); },
+  sendVideos( id , values )    { return this.post( this.playlistPath( id , "/videos/send" ) , values ); },
+  tidyPlaylist( id , values )  { return this.post( this.playlistPath( id , "/tidy" ) , values ); },
+  sortPlaylist( id , values )  { return this.post( this.playlistPath( id , "/sort" ) , values ); },
+  splitPlaylist( id , values ) { return this.post( this.playlistPath( id , "/split" ) , values ); },
+  mergePlaylists( values )     { return this.post( "/api/playlists/merge" , values ); },
+  edits( offset )              { return this.request( "/api/edits" + this.query( { offset: offset } ) ); },
+  stopEdit( id )               { return this.post( "/api/edits/" + encodeURIComponent( id ) + "/stop" ); },
+  undoEdit( id )               { return this.post( "/api/edits/" + encodeURIComponent( id ) + "/undo" ); },
+  subscribe( channels )        { return this.post( "/api/subscriptions/add" , { channel_ids: channels } ); },
+  unsubscribe( channels )      { return this.post( "/api/subscriptions/remove" , { channel_ids: channels } ); },
+  rateVideos( videos , rating , title ) { return this.post( "/api/youtube/rate" , { videos: videos , rating: rating , title: ( title || "" ).slice( 0 , 200 ) } ); },
+
+  // Read from YouTube at once: search, likes, and the person's own channel.
+  searchYouTube( params , page ) { return this.request( "/api/youtube/search" + this.query( { ...params , page: page || "" } ) ); },
+  liked( page )                { return this.request( "/api/youtube/liked" + this.query( { page: page || "" } ) ); },
+  setCover( id , image )       { return this.post( this.playlistPath( id , "/cover" ) , { image: image } ); },
+  uploads( page )              { return this.request( "/api/channel/uploads" + this.query( { page: page || "" } ) ); },
+  startUpload( values )        { return this.post( "/api/channel/uploads" , values ); },
+  editUpload( id , values )    { return this.post( "/api/channel/uploads/" + encodeURIComponent( id ) + "/edit" , values ); },
+  setThumbnail( id , image )   { return this.post( "/api/channel/uploads/" + encodeURIComponent( id ) + "/thumbnail" , { image: image } ); },
+  comments( params , page )    { return this.request( "/api/channel/comments" + this.query( { ...params , page: page || "" } ) ); },
+  replyToComment( id , text )  { return this.post( "/api/channel/comments/reply" , { comment_id: id , text: text } ); },
+  moderateComment( id , what ) { return this.post( "/api/channel/comments/moderate" , { comment_id: id , do: what } ); },
 
   // Playlists the app refreshes every day, and the videos it suggests.
   managedPath( id , rest )     { return "/api/playlists/" + encodeURIComponent( id ) + "/managed" + ( rest || "" ); },

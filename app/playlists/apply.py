@@ -135,7 +135,7 @@ def _settle_pending( store: Store , playlist: owned.Playlist , run: runs.Run ) -
     runs.save( store , run )
 
 
-def _insert( api: YouTube , playlist_id: str , video: str , position: int | None ) -> tuple[ dict[ str , Any ] , bool ]:
+def insert( api: YouTube , playlist_id: str , video: str , position: int | None ) -> tuple[ dict[ str , Any ] , bool ]:
     """YouTube answers 409 now and then when changes come fast, and has not
     made that one."""
     try:
@@ -147,7 +147,7 @@ def _insert( api: YouTube , playlist_id: str , video: str , position: int | None
     return api.add_to_playlist( playlist_id , video , position )
 
 
-def _entry( item: dict[ str , Any ] , video: str ) -> dict[ str , Any ]:
+def entry( item: dict[ str , Any ] , video: str ) -> dict[ str , Any ]:
     return { "item": item[ "id" ] , "video": video , "added": ( item.get( "snippet" ) or {} ).get( "publishedAt" , utc_now().strftime( "%Y-%m-%dT%H:%M:%SZ" ) ) }
 
 
@@ -196,13 +196,13 @@ class _Writer:
     def add( self , video: str , title: str , position: int | None , reason: dict[ str , Any ] ) -> bool:
         change = { "do": "add" , "video": video , "title": title , "reason": reason }
         try:
-            item , placed = self._send( change , lambda: _insert( self.api , self.playlist.id , video , position ) )
+            item , placed = self._send( change , lambda: insert( self.api , self.playlist.id , video , position ) )
         except ApiError as error:
             self._no( change , error )
             return False
         self.sorted_by_youtube = self.sorted_by_youtube or not placed
         at = ( item.get( "snippet" ) or {} ).get( "position" , position if position is not None else len( self.playlist.items ) )
-        self.playlist.items.insert( at , _entry( item , video ) )
+        self.playlist.items.insert( at , entry( item , video ) )
         self._done( { **change , "item": item[ "id" ] , "position": at } )
         return True
 
@@ -433,5 +433,5 @@ def _take_out( api: YouTube , playlist: owned.Playlist , item_id: str ) -> None:
 
 def _put_back( api: YouTube , playlist: owned.Playlist , change: dict[ str , Any ] ) -> None:
     at = min( change[ "position" ] , len( playlist.items ) )
-    item , _ = _insert( api , playlist.id , change[ "video" ] , at )
-    playlist.items.insert( ( item.get( "snippet" ) or {} ).get( "position" , at ) , _entry( item , change[ "video" ] ) )
+    item , _ = insert( api , playlist.id , change[ "video" ] , at )
+    playlist.items.insert( ( item.get( "snippet" ) or {} ).get( "position" , at ) , entry( item , change[ "video" ] ) )

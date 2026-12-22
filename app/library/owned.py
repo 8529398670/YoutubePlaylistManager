@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from collections import Counter
 from dataclasses import dataclass , field
 from datetime import datetime
@@ -23,6 +24,33 @@ _changing_lock = threading.Lock()
 def changing( store: Store , user_id: int ) -> threading.Lock:
     with _changing_lock:
         return _changing.setdefault( ( store.scope , user_id ) , threading.Lock() )
+
+
+# What the app has just changed on YouTube, by playlist id (or SUBSCRIPTIONS).
+# YouTube's lists can be some seconds behind its own changes, so a sync that
+# started before one, or right after, leaves that part for next time.
+SUBSCRIPTIONS = "subscriptions"
+SETTLE_SECONDS = 120.0
+_touched: dict[ tuple[ str , int , str ] , float ] = {}
+
+
+def touch( store: Store , user_id: int , what: str ) -> None:
+    with _changing_lock:
+        _touched[ ( store.scope , user_id , what ) ] = time.monotonic()
+
+
+def touched( store: Store , user_id: int , since: float ) -> set[ str ]:
+    """What was changed after since (time.monotonic), or shortly before it."""
+    with _changing_lock:
+        return { what for ( scope , person , what ) , at in _touched.items() if ( scope , person ) == ( store.scope , user_id ) and at > since - SETTLE_SECONDS }
+
+
+def recently( store: Store , user_id: int , what: str , seconds: float = 30.0 ) -> bool:
+    """The app changed it a moment ago, so what is held here is newer than
+    what YouTube may answer."""
+    with _changing_lock:
+        at = _touched.get( ( store.scope , user_id , what ) )
+    return at is not None and time.monotonic() - at < seconds
 
 
 def subscriptions( store: Store , user_id: int ) -> dict[ str , dict[ str , Any ] ]:
@@ -98,6 +126,10 @@ def playlist_called( store: Store , user_id: int , name: str ) -> tuple[ Playlis
 
 def save_playlist( store: Store , found: Playlist ) -> None:
     store.put( BUCKET_YT_PLAYLISTS , _key( found.user_id , found.id ) , found.to_record() )
+
+
+def drop_playlist( store: Store , user_id: int , playlist_id: str ) -> None:
+    store.delete( BUCKET_YT_PLAYLISTS , _key( user_id , playlist_id ) )
 
 
 def keep_only( store: Store , user_id: int , ids: set[ str ] ) -> int:

@@ -7,7 +7,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass , field
 from typing import Any
 from urllib.parse import urlencode , urlsplit
 
@@ -25,6 +25,7 @@ class WebError( Exception ):
 class Reply:
     status: int
     body: bytes
+    headers: dict[ str , str ] = field( default_factory=dict )
 
     def json( self ) -> dict[ str , Any ]:
         try:
@@ -58,13 +59,15 @@ _opener = urllib.request.build_opener( _NoRedirects )
 def request(
     method: str , url: str , * , query: dict[ str , Any ] | None = None , form: dict[ str , str ] | None = None ,
     body: dict[ str , Any ] | None = None , token: str = "" , tries: int = 3 ,
+    raw: tuple[ str , bytes ] | None = None , more_headers: dict[ str , str ] | None = None ,
 ) -> Reply:
+    """raw is a body sent as it is, with its content type."""
     parts = urlsplit( url )
     if parts.scheme != "https" or parts.hostname not in HOSTS:
         raise ValueError( f"not a YouTube or Google address: {url}" )
     if query:
         url = f"{url}?{urlencode(query)}"
-    headers = { "Accept": "*/*" }
+    headers = { "Accept": "*/*" , **( more_headers or {} ) }
     data = None
     if form is not None:
         data = urlencode( form ).encode( "ascii" )
@@ -72,6 +75,8 @@ def request(
     elif body is not None:
         data = json.dumps( body ).encode( "utf-8" )
         headers[ "Content-Type" ] = "application/json"
+    elif raw is not None:
+        headers[ "Content-Type" ] , data = raw
     if token:
         headers[ "Authorization" ] = f"Bearer {token}"
     # Only a read is tried again: a write that timed out may have happened.
@@ -79,7 +84,7 @@ def request(
     for attempt in range( 1 , tries + 1 ):
         try:
             with _opener.open( urllib.request.Request( url , data=data , headers=headers , method=method ) , timeout=TIMEOUT_SECONDS ) as answer:
-                return Reply( answer.status , answer.read( MAX_BYTES ) )
+                return Reply( answer.status , answer.read( MAX_BYTES ) , { name.lower(): value for name , value in answer.headers.items() } )
         except urllib.error.HTTPError as error:
             reply = Reply( error.code , error.read( MAX_BYTES ) )
             if error.code not in RETRY_STATUSES or attempt == tries:

@@ -1,7 +1,7 @@
 """The ledger of YouTube Data API units.
 
 Google gives the whole Google Cloud project 10,000 units a day, plus 100
-searches counted on their own, and starts again at midnight Pacific time. The
+searches and 100 video uploads counted on their own, and starts again at midnight Pacific time. The
 app cannot raise either. What it can do is share them: the owner gives each
 person a daily limit, or none, and "none" still ends where Google's does.
 
@@ -25,6 +25,7 @@ PACIFIC = ZoneInfo( "America/Los_Angeles" )
 
 DAILY_UNITS = 10_000
 DAILY_SEARCHES = 100
+DAILY_UPLOADS = 100
 READ = 1
 WRITE = 50
 
@@ -82,6 +83,7 @@ def resets_at( moment: datetime | None = None ) -> datetime:
 class Day:
     units: int = 0
     searches: int = 0
+    uploads: int = 0
     background: int = 0
     # Google said "quota exceeded" today, whatever the count here says: another
     # app may share the project.
@@ -89,7 +91,7 @@ class Day:
     by_user: dict[ str , int ] = field( default_factory=dict )
 
     def to_record( self ) -> Record:
-        return { "units": self.units , "searches": self.searches , "background": self.background , "exhausted": self.exhausted , "by_user": self.by_user }
+        return { "units": self.units , "searches": self.searches , "uploads": self.uploads , "background": self.background , "exhausted": self.exhausted , "by_user": self.by_user }
 
     @classmethod
     def from_record( cls , record: Record | None ) -> "Day":
@@ -97,6 +99,7 @@ class Day:
         return cls(
             units=record.get( "units" , 0 ) ,
             searches=record.get( "searches" , 0 ) ,
+            uploads=record.get( "uploads" , 0 ) ,
             background=record.get( "background" , 0 ) ,
             exhausted=bool( record.get( "exhausted" ) ) ,
             by_user=dict( record.get( "by_user" ) or {} ) ,
@@ -201,6 +204,22 @@ def charge_search( control: Store ) -> None:
             raise GoogleLimitError()
         day.searches += 1
         tx.put( BUCKET_YT_QUOTA , day_of() , day.to_record() )
+
+
+def charge_upload( control: Store ) -> None:
+    with control.transaction() as tx:
+        day = Day.from_record( tx.get( BUCKET_YT_QUOTA , day_of() ) )
+        if day.uploads + 1 > DAILY_UPLOADS:
+            raise GoogleLimitError()
+        day.uploads += 1
+        tx.put( BUCKET_YT_QUOTA , day_of() , day.to_record() )
+
+
+def left_for( control: Store , person: str ) -> int:
+    """Units this person can still spend today."""
+    day = today( control )
+    limit = limits( control ).for_person( person , people( control ) )
+    return day.left() if limit is None else max( 0 , min( day.left() , limit - day.by_user.get( person , 0 ) ) )
 
 
 def mark_exhausted( control: Store ) -> None:

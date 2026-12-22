@@ -377,10 +377,80 @@
         ],
         "type": "object"
       },
+      "Comment": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "likes": {
+            "type": "integer"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "picture": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "author",
+          "id",
+          "likes",
+          "mine",
+          "picture",
+          "text"
+        ],
+        "type": "object"
+      },
+      "CommentThread": {
+        "properties": {
+          "can_reply": {
+            "type": "boolean"
+          },
+          "comment": {
+            "$ref": "#/components/schemas/Comment"
+          },
+          "replies": {
+            "description": "Some of them, oldest first: YouTube sends only the first few.",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array"
+          },
+          "reply_count": {
+            "type": "integer"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "can_reply",
+          "comment",
+          "replies",
+          "reply_count",
+          "video_id"
+        ],
+        "type": "object"
+      },
       "ConnectedChannel": {
         "properties": {
           "channel_id": {
             "type": "string"
+          },
+          "comments": {
+            "description": "Whether you let the app read and answer comments on your channel.",
+            "type": "boolean"
           },
           "connected_at": {
             "format": "date-time",
@@ -419,6 +489,7 @@
         },
         "required": [
           "channel_id",
+          "comments",
           "connected_at",
           "status",
           "sync_error",
@@ -426,6 +497,258 @@
           "syncing",
           "thumbnail",
           "title"
+        ],
+        "type": "object"
+      },
+      "Edit": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "can_undo": {
+            "type": "boolean"
+          },
+          "changes": {
+            "description": "The first 200, in order.",
+            "items": {
+              "properties": {
+                "do": {
+                  "enum": [
+                    "create",
+                    "update",
+                    "delete",
+                    "add",
+                    "remove",
+                    "move",
+                    "subscribe",
+                    "unsubscribe",
+                    "rate"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "description": "Why it was refused or skipped.",
+                  "type": "string"
+                },
+                "playlist": {
+                  "description": "The title of the playlist it is in.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "Empty: still to do. same: nothing had to change. skipped: it was stopped, or an earlier change it depends on was not made.",
+                  "enum": [
+                    "",
+                    "sent",
+                    "made",
+                    "same",
+                    "refused",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The video, playlist or channel it is about.",
+                  "type": "string"
+                },
+                "video_id": {
+                  "type": "string"
+                },
+                "why": {
+                  "description": "For tidying: duplicates, gone, watched, shorts or old.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "do",
+                "error",
+                "playlist",
+                "state",
+                "title",
+                "video_id",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "What it waits for, or why it stopped.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "edit",
+              "delete",
+              "add",
+              "remove",
+              "move",
+              "send",
+              "copy",
+              "tidy",
+              "sort",
+              "split",
+              "merge",
+              "subscribe",
+              "unsubscribe",
+              "rate",
+              "undo"
+            ],
+            "type": "string"
+          },
+          "left": {
+            "type": "integer"
+          },
+          "made": {
+            "type": "integer"
+          },
+          "refused": {
+            "type": "integer"
+          },
+          "retry_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "waiting: being made, or going on at retry_at.",
+            "enum": [
+              "waiting",
+              "done",
+              "stopped"
+            ],
+            "type": "string"
+          },
+          "stopping": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "undo_of": {
+            "type": "string"
+          },
+          "undone_by": {
+            "description": "The edit that undoes this one. Empty when nobody asked for that.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "at",
+          "can_undo",
+          "changes",
+          "error",
+          "id",
+          "kind",
+          "left",
+          "made",
+          "refused",
+          "retry_at",
+          "state",
+          "stopping",
+          "total",
+          "undo_of",
+          "undone_by"
+        ],
+        "type": "object"
+      },
+      "EditPlan": {
+        "properties": {
+          "changes": {
+            "description": "The first 200, in order.",
+            "items": {
+              "properties": {
+                "do": {
+                  "enum": [
+                    "create",
+                    "update",
+                    "delete",
+                    "add",
+                    "remove",
+                    "move",
+                    "subscribe",
+                    "unsubscribe",
+                    "rate"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "description": "Why it was refused or skipped.",
+                  "type": "string"
+                },
+                "playlist": {
+                  "description": "The title of the playlist it is in.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "Empty: still to do. same: nothing had to change. skipped: it was stopped, or an earlier change it depends on was not made.",
+                  "enum": [
+                    "",
+                    "sent",
+                    "made",
+                    "same",
+                    "refused",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The video, playlist or channel it is about.",
+                  "type": "string"
+                },
+                "video_id": {
+                  "type": "string"
+                },
+                "why": {
+                  "description": "For tidying: duplicates, gone, watched, shorts or old.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "do",
+                "error",
+                "playlist",
+                "state",
+                "title",
+                "video_id",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Send this back as plan to carry it out.",
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "units": {
+            "description": "What it costs of the daily YouTube allowance.",
+            "type": "integer"
+          },
+          "units_left": {
+            "description": "What you can still spend today. What does not fit is made on the next days.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "name",
+          "total",
+          "units",
+          "units_left"
         ],
         "type": "object"
       },
@@ -514,6 +837,67 @@
           "size",
           "state",
           "type"
+        ],
+        "type": "object"
+      },
+      "Found": {
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "channel_title": {
+            "type": "string"
+          },
+          "duration": {
+            "description": "Seconds, for a video.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "video",
+              "channel",
+              "playlist"
+            ],
+            "type": "string"
+          },
+          "live": {
+            "description": "On now, or still to start.",
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "subscribed": {
+            "description": "Whether you subscribe to the channel it is, or is from.",
+            "type": "boolean"
+          },
+          "thumbnail": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "views": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "channel_id",
+          "channel_title",
+          "id",
+          "kind",
+          "published_at",
+          "thumbnail",
+          "title"
         ],
         "type": "object"
       },
@@ -2510,9 +2894,17 @@
             "description": "How many of its videos are in the library so far.",
             "type": "integer"
           },
+          "last_played": {
+            "description": "The last day you watched one, as 2026-12-31. Empty when your history has none.",
+            "type": "string"
+          },
           "newest": {
             "description": "When its newest video came out.",
             "type": "string"
+          },
+          "plays": {
+            "description": "How many of its videos your watch history has in the last 90 days, each day once.",
+            "type": "integer"
           },
           "since": {
             "type": "string"
@@ -2540,7 +2932,9 @@
           "channel_id",
           "handle",
           "known",
+          "last_played",
           "newest",
+          "plays",
           "since",
           "subscribers",
           "thumbnail",
@@ -2852,6 +3246,77 @@
           "merged",
           "name",
           "skipped"
+        ],
+        "type": "object"
+      },
+      "Upload": {
+        "properties": {
+          "comments": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "likes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "publish_at": {
+            "description": "When a private video goes public by itself. Empty when it does not.",
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "thumbnail": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "views": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "comments",
+          "description",
+          "duration",
+          "id",
+          "likes",
+          "privacy",
+          "publish_at",
+          "published_at",
+          "tags",
+          "thumbnail",
+          "title",
+          "views"
         ],
         "type": "object"
       },
@@ -11417,6 +11882,1052 @@
         ]
       }
     },
+    "/api/channel/comments": {
+      "get": {
+        "description": "Comments on all your videos, newest first, 50 a page, read from YouTube now. You have to have allowed comments when connecting.",
+        "operationId": "get_api_channel_comments",
+        "parameters": [
+          {
+            "description": "Only those held for you to look at.",
+            "in": "query",
+            "name": "held",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only those with these words.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next of the previous page.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maxLength": 500,
+              "pattern": "^[A-Za-z0-9_=-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Send as page for more, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "threads": {
+                      "items": {
+                        "$ref": "#/components/schemas/CommentThread"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "threads"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List comments on your channel",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/channel/comments/moderate": {
+      "post": {
+        "description": "Lets a held comment through, hides one, or deletes one you wrote. YouTube cannot take back a reject or a delete. Needs a browser session.",
+        "operationId": "post_api_channel_comments_moderate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "comment_id": {
+                    "pattern": "^[A-Za-z0-9_.-]{1,200}$",
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "do": {
+                    "description": "publish one that was held; reject hides one for good, with its replies; delete one of your own.",
+                    "enum": [
+                      "publish",
+                      "reject",
+                      "delete"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "do"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Publish, reject or delete a comment",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/channel/comments/reply": {
+      "post": {
+        "description": "Answers a comment on YouTube, in public, as your channel. Needs a browser session.",
+        "operationId": "post_api_channel_comments_reply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "comment_id": {
+                    "pattern": "^[A-Za-z0-9_.-]{1,200}$",
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reply to a comment",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/channel/uploads": {
+      "get": {
+        "description": "The videos on your own channel, newest first, 50 a page, read from YouTube now.",
+        "operationId": "get_api_channel_uploads",
+        "parameters": [
+          {
+            "description": "The next of the previous page.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maxLength": 500,
+              "pattern": "^[A-Za-z0-9_=-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Send as page for more, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "uploads": {
+                      "items": {
+                        "$ref": "#/components/schemas/Upload"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "uploads"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your uploads",
+        "tags": [
+          "Your channel"
+        ]
+      },
+      "post": {
+        "description": "Opens an upload to your channel. The file goes from the browser straight to Google. Needs a browser session.",
+        "operationId": "post_api_channel_uploads",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "pattern": "^[^<>]*$",
+                    "type": "string"
+                  },
+                  "made_for_kids": {
+                    "description": "Whether it is made for children, which YouTube needs to know.",
+                    "type": "boolean"
+                  },
+                  "notify": {
+                    "description": "Tell your subscribers, for a public video.",
+                    "type": "boolean"
+                  },
+                  "privacy": {
+                    "default": "private",
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ],
+                    "type": "string"
+                  },
+                  "size": {
+                    "description": "The file's size in bytes.",
+                    "maximum": 274877906944,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "maxLength": 100,
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/octet-stream)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "made_for_kids",
+                  "size",
+                  "title",
+                  "type"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "url": {
+                      "description": "Google's address for this one upload. PUT the file there, with its content type.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Start uploading a video",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/channel/uploads/{video_id}/edit": {
+      "post": {
+        "description": "Changes the title, description, tags or privacy of a video on your channel. What is not sent stays. Needs a browser session.",
+        "operationId": "post_api_channel_uploads_video_id_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "pattern": "^[^<>]*$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "privacy": {
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Edit an upload",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/channel/uploads/{video_id}/thumbnail": {
+      "post": {
+        "description": "Sets the picture of a video on your channel. YouTube allows it once the channel's phone number is verified. Needs a browser session.",
+        "operationId": "post_api_channel_uploads_video_id_thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "image": {
+                    "description": "A JPEG or PNG file in base64.",
+                    "maxLength": 1000000,
+                    "minLength": 8,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set an upload's thumbnail",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/edits": {
+      "get": {
+        "description": "What you asked to change on YouTube in the last 90 days, newest first: what is waiting, what was made, and what was refused.",
+        "operationId": "get_api_edits",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edits": {
+                      "items": {
+                        "$ref": "#/components/schemas/Edit"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "edits",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your edits",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/edits/{edit_id}": {
+      "get": {
+        "description": "How far one edit is, and each of its changes.",
+        "operationId": "get_api_edits_edit_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edit_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show an edit",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/edits/{edit_id}/stop": {
+      "post": {
+        "description": "Leaves out what an edit has not done yet. What it did stays, and can be undone.",
+        "operationId": "post_api_edits_edit_id_stop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edit_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop an edit",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/edits/{edit_id}/undo": {
+      "post": {
+        "description": "Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.",
+        "operationId": "post_api_edits_edit_id_undo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edit_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Undo an edit",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
     "/api/extension.zip": {
       "get": {
         "description": "The extension that records watch progress, for Chrome, Edge and other Chromium browsers.",
@@ -19247,6 +20758,270 @@
         "tags": [
           "Library"
         ]
+      },
+      "post": {
+        "description": "Makes a playlist on YouTube, with videos in it if you name some. Like every edit it is made in the background: GET /api/edits/{edit_id} (get_edit over MCP) says how far it is.",
+        "operationId": "post_api_playlists",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "pattern": "^[^<>]*$",
+                    "type": "string"
+                  },
+                  "privacy": {
+                    "default": "private",
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+                    "type": "string"
+                  },
+                  "videos": {
+                    "description": "Video ids to put in it, in order.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/merge": {
+      "post": {
+        "description": "Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.",
+        "operationId": "post_api_playlists_merge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "delete": {
+                    "description": "Delete the others once every video has arrived. Needs a browser session.",
+                    "type": "boolean"
+                  },
+                  "new_title": {
+                    "description": "Make a new playlist with this title instead of naming one.",
+                    "maxLength": 150,
+                    "pattern": "^[^<>]*$",
+                    "type": "string"
+                  },
+                  "plan": {
+                    "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "playlists": {
+                    "description": "Ids or slugs of the playlists to take videos from.",
+                    "items": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "preview": {
+                    "description": "Only answer the plan. Changes nothing.",
+                    "type": "boolean"
+                  },
+                  "privacy": {
+                    "default": "private",
+                    "description": "For a new playlist.",
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ],
+                    "type": "string"
+                  },
+                  "to": {
+                    "description": "The id or slug of the playlist that gets them.",
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "playlists"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Merge playlists",
+        "tags": [
+          "Playlist editing"
+        ]
       }
     },
     "/api/playlists/{playlist_id}": {
@@ -19290,6 +21065,13 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "entries": {
+                      "description": "The id of each video's entry in the playlist, in the order of videos: what the editing routes take.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
                     "next": {
                       "description": "Offset of the next page, or null on the last one.",
                       "type": [
@@ -19323,6 +21105,7 @@
                     }
                   },
                   "required": [
+                    "entries",
                     "next",
                     "playlist",
                     "seconds",
@@ -19364,6 +21147,336 @@
         "summary": "Show a playlist",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/cover": {
+      "post": {
+        "description": "Sets a playlist's own picture on YouTube, a square one. Needs a browser session.",
+        "operationId": "post_api_playlists_playlist_id_cover",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "image": {
+                    "description": "A JPEG or PNG file in base64.",
+                    "maxLength": 1000000,
+                    "minLength": 8,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set a playlist's cover",
+        "tags": [
+          "Your channel"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/delete": {
+      "post": {
+        "description": "Deletes a playlist on YouTube. The videos themselves stay. Undoing it makes a new playlist with the same videos, which has another address. Needs a browser session.",
+        "operationId": "post_api_playlists_playlist_id_delete",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Delete a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/edit": {
+      "post": {
+        "description": "Changes a playlist's title, description or privacy on YouTube. What is not sent stays.",
+        "operationId": "post_api_playlists_playlist_id_edit",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "pattern": "^[^<>]*$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "privacy": {
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "^[^<>]*[^<>\\s][^<>]*$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Edit a playlist's details",
+        "tags": [
+          "Playlist editing"
         ]
       }
     },
@@ -20310,6 +22423,939 @@
         ]
       }
     },
+    "/api/playlists/{playlist_id}/sort": {
+      "post": {
+        "description": "Puts a playlist's videos in order on YouTube, with as few moves as it takes. Pinned ones at the top stay there. YouTube allows it only in a playlist whose order is set to manual there. Send it with preview first, then again with the plan's name.",
+        "operationId": "post_api_playlists_playlist_id_sort",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "description": "random is a shuffle, reverse turns the order it has now around; neither uses dir.",
+                    "enum": [
+                      "title",
+                      "channel",
+                      "published",
+                      "added",
+                      "duration",
+                      "views",
+                      "watched",
+                      "random",
+                      "reverse"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "dir": {
+                    "default": "asc",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ],
+                    "type": "string"
+                  },
+                  "plan": {
+                    "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "preview": {
+                    "description": "Only answer the plan. Changes nothing.",
+                    "type": "boolean"
+                  },
+                  "seed": {
+                    "description": "Any number, for random: the same one gives the same order, so send the preview's again.",
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "by"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Sort a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/split": {
+      "post": {
+        "description": "Divides a playlist's videos over new ones, which get its title with a number or the channel's name, and its privacy. Send it with preview first, then again with the plan's name.",
+        "operationId": "post_api_playlists_playlist_id_split",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "description": "size: parts of size videos, in order. channel: one for each channel with at least size videos.",
+                    "enum": [
+                      "size",
+                      "channel"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "keep": {
+                    "default": true,
+                    "description": "Copy the videos: the playlist stays whole. Otherwise they move, and by size the first part stays where it is.",
+                    "type": "boolean"
+                  },
+                  "plan": {
+                    "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "preview": {
+                    "description": "Only answer the plan. Changes nothing.",
+                    "type": "boolean"
+                  },
+                  "size": {
+                    "maximum": 5000,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "by",
+                  "size"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Split a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/tidy": {
+      "post": {
+        "description": "Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.",
+        "operationId": "post_api_playlists_playlist_id_tidy",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "days": {
+                    "default": 365,
+                    "description": "What counts as old.",
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "percent": {
+                    "default": 90,
+                    "description": "What counts as watched.",
+                    "maximum": 100,
+                    "minimum": 10,
+                    "type": "integer"
+                  },
+                  "plan": {
+                    "description": "The plan's name from the preview. Without it, or once the plan would be another, nothing is done.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "preview": {
+                    "description": "Only answer the plan. Changes nothing.",
+                    "type": "boolean"
+                  },
+                  "what": {
+                    "description": "duplicates: second copies. gone: deleted or private videos. watched: seen at least percent. shorts: Shorts. old: added more than days ago.",
+                    "items": {
+                      "enum": [
+                        "duplicates",
+                        "gone",
+                        "old",
+                        "shorts",
+                        "watched"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Clean up a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/videos/add": {
+      "post": {
+        "description": "Adds videos to a playlist on YouTube, in the order given.",
+        "operationId": "post_api_playlists_playlist_id_videos_add",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "top": {
+                    "description": "Put them at the top, below the pinned ones, rather than at the end.",
+                    "type": "boolean"
+                  },
+                  "videos": {
+                    "description": "Video ids. One that is in the playlist already is left out.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "videos"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Add videos to a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/videos/move": {
+      "post": {
+        "description": "Moves entries, kept together in their order, to another place in the playlist. YouTube allows it only in a playlist whose order is set to manual there.",
+        "operationId": "post_api_playlists_playlist_id_videos_move",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "description": "The entry they go below. Empty is the top.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "entries": {
+                    "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "after",
+                  "entries"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Reorder a playlist's videos",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/videos/remove": {
+      "post": {
+        "description": "Takes entries out of a playlist on YouTube.",
+        "operationId": "post_api_playlists_playlist_id_videos_remove",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "entries": {
+                    "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "entries"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Remove videos from a playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/videos/send": {
+      "post": {
+        "description": "Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.",
+        "operationId": "post_api_playlists_playlist_id_videos_send",
+        "parameters": [
+          {
+            "description": "The playlist's id or slug, from GET /api/playlists (list_playlists over MCP).",
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "entries": {
+                    "description": "Entry ids, from the entries of GET /api/playlists/{playlist_id} (get_playlist over MCP). One video can be in a playlist twice, so an entry has its own id.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_=.-]{1,200}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "keep": {
+                    "description": "Copy them: they stay here too.",
+                    "type": "boolean"
+                  },
+                  "new_title": {
+                    "description": "Make a new playlist with this title instead of naming one.",
+                    "maxLength": 150,
+                    "pattern": "^[^<>]*$",
+                    "type": "string"
+                  },
+                  "to": {
+                    "description": "The other playlist's id or slug.",
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "entries"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Move or copy videos to another playlist",
+        "tags": [
+          "Playlist editing"
+        ]
+      }
+    },
     "/api/portal/owner-login-link": {
       "post": {
         "description": "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -20491,7 +23537,9 @@
                 "title",
                 "since",
                 "known",
-                "newest"
+                "newest",
+                "plays",
+                "last_played"
               ],
               "type": "string"
             }
@@ -20567,6 +23615,220 @@
         "summary": "List subscriptions",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/subscriptions/add": {
+      "post": {
+        "description": "Subscribes you to channels on YouTube. Their videos come into the library with the next sync.",
+        "operationId": "post_api_subscriptions_add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "channel_ids": {
+                    "items": {
+                      "pattern": "^UC[A-Za-z0-9_-]{10,40}$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "channel_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Subscribe to channels",
+        "tags": [
+          "Find on YouTube"
+        ]
+      }
+    },
+    "/api/subscriptions/remove": {
+      "post": {
+        "description": "Ends subscriptions on YouTube. Undoing it subscribes again, from that day.",
+        "operationId": "post_api_subscriptions_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "channel_ids": {
+                    "items": {
+                      "pattern": "^UC[A-Za-z0-9_-]{10,40}$",
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "channel_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Unsubscribe from channels",
+        "tags": [
+          "Find on YouTube"
         ]
       }
     },
@@ -21831,6 +25093,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "comments": {
+                    "description": "Ask Google for comments on your channel as well.",
+                    "type": "boolean"
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -22040,6 +25306,328 @@
         "summary": "Disconnect YouTube",
         "tags": [
           "YouTube"
+        ]
+      }
+    },
+    "/api/youtube/liked": {
+      "get": {
+        "description": "Videos you liked on YouTube, newest like first, 50 a page, read from YouTube now.",
+        "operationId": "get_api_youtube_liked",
+        "parameters": [
+          {
+            "description": "The next of the previous page.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maxLength": 500,
+              "pattern": "^[A-Za-z0-9_=-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "found": {
+                      "items": {
+                        "$ref": "#/components/schemas/Found"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Send as page for more, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "found",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List liked videos",
+        "tags": [
+          "Find on YouTube"
+        ]
+      }
+    },
+    "/api/youtube/rate": {
+      "post": {
+        "description": "Likes or dislikes videos on YouTube as you, or takes that back.",
+        "operationId": "post_api_youtube_rate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "rating": {
+                    "description": "none takes a like or dislike back.",
+                    "enum": [
+                      "like",
+                      "dislike",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "The video's title, to show in your list of edits when the app does not know the video.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "videos": {
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "rating",
+                  "videos"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "edit": {
+                      "description": "Null when nothing had to change, or for a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Edit"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "description": "For a preview.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EditPlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "edit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Like or dislike videos",
+        "tags": [
+          "Find on YouTube"
+        ]
+      }
+    },
+    "/api/youtube/search": {
+      "get": {
+        "description": "Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.",
+        "operationId": "get_api_youtube_search",
+        "parameters": [
+          {
+            "description": "What to look for.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "default": "video",
+              "enum": [
+                "video",
+                "channel",
+                "playlist"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "default": "relevance",
+              "enum": [
+                "relevance",
+                "date",
+                "viewCount",
+                "rating"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "For videos: short is under 4 minutes, long over 20.",
+            "in": "query",
+            "name": "length",
+            "schema": {
+              "default": "any",
+              "enum": [
+                "any",
+                "short",
+                "medium",
+                "long"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next of the previous page.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maxLength": 500,
+              "pattern": "^[A-Za-z0-9_=-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "found": {
+                      "items": {
+                        "$ref": "#/components/schemas/Found"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Send as page for more, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "found",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Search YouTube",
+        "tags": [
+          "Find on YouTube"
         ]
       }
     },
@@ -22297,16 +25885,25 @@
       "name": "Monitoring"
     },
     {
+      "name": "Find on YouTube"
+    },
+    {
       "name": "Instances"
     },
     {
       "name": "Managed playlists"
     },
     {
+      "name": "Playlist editing"
+    },
+    {
       "name": "Today"
     },
     {
       "name": "Watch progress"
+    },
+    {
+      "name": "Your channel"
     },
     {
       "name": "Your data"

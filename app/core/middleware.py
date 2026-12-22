@@ -46,7 +46,8 @@ CONTENT_SECURITY_POLICY = "; ".join(
         # i.ytimg.com is video thumbnails, yt3 channel pictures: images only.
         "img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" ,
         "font-src 'self'" ,
-        "connect-src 'self'" ,
+        # Google's upload address: a new video goes there from the page itself.
+        "connect-src 'self' https://www.googleapis.com/upload/" ,
         "object-src 'none'" ,
         "base-uri 'self'" ,
         "form-action 'self'" ,

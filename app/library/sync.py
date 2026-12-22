@@ -8,6 +8,7 @@ from where this one stopped.
 """
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any , Callable
@@ -42,6 +43,7 @@ def background( control: Store ) -> Calls:
 
 
 def sync_person( store: Store , catalog: Catalog , api: YouTube , user_id: int ) -> None:
+    started = time.monotonic()
     channels: dict[ str , dict[ str , Any ] ] = {}
     names: list[ tuple[ str , str , str ] ] = []
     for item in api.items( "subscriptions" , { "part": "snippet" , "mine": "true" } ):
@@ -50,20 +52,25 @@ def sync_person( store: Store , catalog: Catalog , api: YouTube , user_id: int )
         channels[ channel ] = { "id": item[ "id" ] , "since": snippet.get( "publishedAt" , "" ) }
         names.append( ( channel , snippet.get( "title" , "" ) , thumbnail_of( snippet ) ) )
     catalog.note_channels( names )
-    owned.set_subscriptions( store , user_id , channels )
+    with owned.changing( store , user_id ):
+        if owned.SUBSCRIPTIONS not in owned.touched( store , user_id , started ):
+            owned.set_subscriptions( store , user_id , channels )
 
     seen: set[ str ] = set()
     for item in list( api.items( "playlists" , { "part": "snippet,status" , "mine": "true" } ) ):
         snippet = item[ "snippet" ]
         seen.add( item[ "id" ] )
         with owned.changing( store , user_id ):
+            if item[ "id" ] in owned.touched( store , user_id , started ):
+                continue
             entries , videos = read_items( api , item[ "id" ] )
             catalog.note_videos( videos )
             owned.save_playlist( store , owned.Playlist(
                 id=item[ "id" ] , user_id=user_id , title=snippet.get( "title" , "" ) , description=snippet.get( "description" , "" ) ,
                 privacy=( item.get( "status" ) or {} ).get( "privacyStatus" , "private" ) , thumbnail=thumbnail_of( snippet ) , items=entries , synced_at=utc_now() ,
             ) )
-    owned.keep_only( store , user_id , seen )
+    with owned.changing( store , user_id ):
+        owned.keep_only( store , user_id , seen | owned.touched( store , user_id , started ) )
 
 
 def read_items( api: YouTube , playlist_id: str ) -> tuple[ list[ dict[ str , Any ] ] , list[ tuple[ str , str , str , str ] ] ]:

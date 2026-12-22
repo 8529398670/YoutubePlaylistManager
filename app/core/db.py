@@ -87,6 +87,8 @@ BUCKET_HISTORY_HEARD = "history_heard"
 # them. See app/playlists/rules.py and app/playlists/runs.py.
 BUCKET_YT_MANAGED = "yt_managed"
 BUCKET_YT_RUNS = "yt_runs"
+# Changes a person asked for on YouTube, waiting or made. See app/edits/queue.py.
+BUCKET_YT_EDITS = "yt_edits"
 # Videos from each person's YouTube homepage, and their yes or no to any
 # video offered. See app/library/suggestions.py.
 BUCKET_YT_OFFERS = "yt_offers"
@@ -120,6 +122,7 @@ BUCKETS = (
     BUCKET_HISTORY_HEARD ,
     BUCKET_YT_MANAGED ,
     BUCKET_YT_RUNS ,
+    BUCKET_YT_EDITS ,
     BUCKET_YT_OFFERS ,
 )
 

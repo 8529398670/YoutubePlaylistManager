@@ -108,11 +108,13 @@ class Subscription( Reply ):
     video_count: int | None
     known: Annotated[ int , Meta( description="How many of its videos are in the library so far." ) ]
     newest: Annotated[ str , Meta( description="When its newest video came out." ) ]
+    plays: Annotated[ int , Meta( description="How many of its videos your watch history has in the last 90 days, each day once." ) ]
+    last_played: Annotated[ str , Meta( description="The last day you watched one, as 2026-12-31. Empty when your history has none." ) ]
 
 
 class ListSubscriptions( Page ):
     q: Annotated[ str , QUERY , Meta( description="Keep channels whose name contains this, in any case." ) ] = ""
-    sort: Annotated[ Literal[ "title" , "since" , "known" , "newest" ] , QUERY , Meta( description="Field to sort the whole list by. Rows without it go last." ) ] = "title"
+    sort: Annotated[ Literal[ "title" , "since" , "known" , "newest" , "plays" , "last_played" ] , QUERY , Meta( description="Field to sort the whole list by. Rows without it go last." ) ] = "title"
     dir: Dir = ""  # type: ignore[assignment]
 
 
@@ -127,11 +129,13 @@ class SubscriptionsReply( Paged ):
 )
 def list_subscriptions( request: Request , body: ListSubscriptions ) -> SubscriptionsReply:
     store = get_store( request )
-    subscribed = owned.subscriptions( store , actor_from( request ).user.id )
+    user_id = actor_from( request ).user.id
+    subscribed , played = owned.subscriptions( store , user_id ) , insights.per_channel( store , user_id )
     rows = [
         Subscription(
             channel_id=channel , title=row[ "title" ] , handle=row[ "handle" ] , thumbnail=row[ "thumbnail" ] , since=subscribed[ channel ][ "since" ] ,
             subscribers=row[ "subscribers" ] , video_count=row[ "video_count" ] , known=row[ "known" ] , newest=row[ "newest" ] or "" ,
+            plays=played.get( channel , ( 0 , "" ) )[ 0 ] , last_played=played.get( channel , ( 0 , "" ) )[ 1 ] ,
         ) for channel , row in Catalog( store ).channels( subscribed ).items()
     ]
     page = sorted_page( match_rows( rows , body.q , "title" ) , body.sort , body.dir , body )
@@ -190,6 +194,7 @@ class PlaylistReply( Paged ):
     watched_seconds: Annotated[ int , Meta( description="How much of that you have watched at least once. A video with only an estimate counts by its estimate." ) ]
     watched_estimated: Annotated[ bool , Meta( description="Whether watched_seconds has any estimate in it." ) ]
     videos: list[ Video ]
+    entries: Annotated[ list[ str ] , Meta( description="The id of each video's entry in the playlist, in the order of videos: what the editing routes take." ) ]
 
 
 @route(
@@ -209,7 +214,8 @@ def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     page = cut_page( rows , body )
     measured = sum( seen[ row.id ].covered for row in rows if row.id in seen )
     guessed = sum( ( row.duration or 0 ) * ( seen[ row.id ].estimate or 0 ) / 100 for row in rows if row.id in seen and seen[ row.id ].seconds == 0 )
-    return PlaylistReply( playlist=playlist_row( found , slug , next( ( each for each in rules.of_person( store , user_id ) if each.playlist_id == found.id ) , None ) ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
+    entries = cut_page( [ item[ "item" ] for item in found.items if item[ "video" ] in known ] , body )[ "rows" ]
+    return PlaylistReply( entries=entries , playlist=playlist_row( found , slug , next( ( each for each in rules.of_person( store , user_id ) if each.playlist_id == found.id ) , None ) ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
 
 
 class ListHistory( RequestType ):

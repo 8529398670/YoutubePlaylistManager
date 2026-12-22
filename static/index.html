@@ -70,6 +70,9 @@
           <a class="nav-link" href="/library" data-nav="library"><i class="bi bi-collection-play" aria-hidden="true"></i><span data-i18n="nav.library"></span></a>
           <a class="nav-link" href="/subscriptions" data-nav="subscriptions"><i class="bi bi-person-video2" aria-hidden="true"></i><span data-i18n="nav.subscriptions"></span></a>
           <a class="nav-link" href="/playlists" data-nav="playlists"><i class="bi bi-music-note-list" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
+          <a class="nav-link" href="/find" data-nav="find"><i class="bi bi-search" aria-hidden="true"></i><span data-i18n="nav.find"></span></a>
+          <a class="nav-link" href="/channel" data-nav="channel"><i class="bi bi-camera-video" aria-hidden="true"></i><span data-i18n="nav.channel"></span></a>
+          <a class="nav-link" href="/edits" data-nav="edits"><i class="bi bi-pencil-square" aria-hidden="true"></i><span data-i18n="nav.edits"></span></a>
           <a class="nav-link" href="/history" data-nav="history"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.history"></span></a>
           <a class="nav-link" href="/insights" data-nav="insights"><i class="bi bi-graph-up" aria-hidden="true"></i><span data-i18n="nav.insights"></span></a>
           <a class="nav-link" href="/import" data-nav="import" data-write><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
@@ -367,6 +370,11 @@
                 <button id="videos-channel-clear" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="library.channel_clear"></button>
               </div>
               <p id="videos-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
+              <div id="videos-picked" class="pick-bar" data-write hidden>
+                <span class="pick-count" role="status"></span>
+                <button id="videos-picked-add" type="button" class="btn btn-sm btn-primary" data-i18n="edits.add_to"></button>
+                <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
+              </div>
               <div class="table-responsive mt-3">
                 <table id="videos-table" class="table table-hover align-middle mb-0" data-empty="library.empty">
                   <thead>
@@ -376,6 +384,7 @@
                       <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-sort="published_at"><button type="button" class="th-sort" data-i18n="videos.table_published_at"></button></th>
                       <th scope="col" data-sort="views"><button type="button" class="th-sort" data-i18n="videos.table_views"></button></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -394,6 +403,11 @@
                 <label for="subscriptions-search" class="form-label" data-i18n="subscriptions.search_label"></label>
                 <input id="subscriptions-search" class="form-control" type="search" autocomplete="off" />
               </div>
+              <div id="subscriptions-picked" class="pick-bar" data-write hidden>
+                <span class="pick-count" role="status"></span>
+                <button id="subscriptions-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="subscriptions.remove"></button>
+                <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
+              </div>
               <div class="table-responsive mt-3">
                 <table id="subscriptions-table" class="table table-hover align-middle mb-0" data-empty="subscriptions.empty">
                   <thead>
@@ -401,6 +415,8 @@
                       <th scope="col" data-sort="title"><button type="button" class="th-sort" data-i18n="subscriptions.table_title"></button></th>
                       <th scope="col" data-sort="known"><button type="button" class="th-sort" data-i18n="subscriptions.table_known"></button></th>
                       <th scope="col" data-sort="newest"><button type="button" class="th-sort" data-i18n="subscriptions.table_newest"></button></th>
+                      <th scope="col" data-sort="plays"><button type="button" class="th-sort" data-i18n="subscriptions.table_plays"></button></th>
+                      <th scope="col" data-sort="last_played"><button type="button" class="th-sort" data-i18n="subscriptions.table_last_played"></button></th>
                       <th scope="col" data-sort="since"><button type="button" class="th-sort" data-i18n="subscriptions.table_since"></button></th>
                     </tr>
                   </thead>
@@ -417,6 +433,10 @@
           <section class="card">
             <div class="card-body">
               <h3 class="card-title" data-i18n="playlists.list_heading"></h3>
+              <div class="d-flex flex-wrap gap-2" data-write>
+                <button id="playlist-new" type="button" class="btn btn-primary" data-i18n="tools.new"></button>
+                <button id="playlist-merge" type="button" class="btn btn-outline-secondary" data-i18n="tools.merge"></button>
+              </div>
               <div class="table-responsive mt-3">
                 <table id="playlists-table" class="table table-hover align-middle mb-0" data-empty="playlists.empty">
                   <thead>
@@ -438,7 +458,17 @@
         <section class="view view-wide" data-view="playlist" data-path-under="/playlists" data-nav-as="playlists" id="playlist-panel" hidden>
           <h2 id="playlist-title" class="view-title text-break" data-i18n="playlists.one_heading"></h2>
           <p id="playlist-facts" class="view-description"></p>
+          <p id="playlist-about" class="view-description playlist-about"></p>
           <p><a href="/playlists" data-i18n="playlists.all_link"></a></p>
+          <div id="playlist-tools" class="d-flex flex-wrap gap-2 mb-3" data-write hidden>
+            <button id="playlist-add" type="button" class="btn btn-primary" data-i18n="tools.add"></button>
+            <button id="playlist-edit" type="button" class="btn btn-outline-secondary" data-i18n="tools.edit"></button>
+            <button id="playlist-cover" type="button" class="btn btn-outline-secondary" data-i18n="tools.cover"></button>
+            <button id="playlist-sort" type="button" class="btn btn-outline-secondary" data-i18n="tools.sort"></button>
+            <button id="playlist-tidy" type="button" class="btn btn-outline-secondary" data-i18n="tools.tidy"></button>
+            <button id="playlist-split" type="button" class="btn btn-outline-secondary" data-i18n="tools.split"></button>
+            <button id="playlist-delete" type="button" class="btn btn-outline-danger" data-i18n="tools.delete"></button>
+          </div>
           <section id="managed-card" class="card" hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="managed.heading"></h3>
@@ -494,6 +524,13 @@
           </section>
           <section class="card">
             <div class="card-body">
+              <div id="playlist-picked" class="pick-bar" data-write hidden>
+                <span class="pick-count" role="status"></span>
+                <button id="playlist-picked-move" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="tools.move"></button>
+                <button id="playlist-picked-send" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="tools.send"></button>
+                <button id="playlist-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="tools.remove"></button>
+                <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
+              </div>
               <div class="table-responsive">
                 <table id="playlist-table" class="table table-hover align-middle mb-0" data-empty="playlists.videos_empty">
                   <thead>
@@ -503,7 +540,7 @@
                       <th scope="col" data-i18n="videos.table_watched"></th>
                       <th scope="col" data-i18n="videos.table_published_at"></th>
                       <th scope="col" data-i18n="videos.table_views"></th>
-                      <th id="playlist-pin-head" scope="col" hidden><span class="visually-hidden" data-i18n="managed.table_pin"></span></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -522,6 +559,192 @@
                       <th scope="col" data-i18n="managed.table_changes"></th>
                       <th scope="col" data-i18n="managed.table_at"></th>
                       <th scope="col"><span class="visually-hidden" data-i18n="managed.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view view-wide" data-view="find" data-path="/find" id="find-panel" hidden>
+          <h2 class="view-title" data-i18n="find.heading"></h2>
+          <p class="view-description" data-i18n="find.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <form id="find-form" class="row g-2" role="search" autocomplete="off">
+                <div class="col-12">
+                  <label for="find-q" class="form-label" data-i18n="find.search_label"></label>
+                  <input id="find-q" class="form-control" type="search" maxlength="200" required />
+                </div>
+                <div class="col-6 col-md-4">
+                  <label for="find-kind" class="form-label" data-i18n="find.kind_label"></label>
+                  <select id="find-kind" class="form-select"><option value="video" data-i18n="find.kind_video"></option><option value="channel" data-i18n="find.kind_channel"></option><option value="playlist" data-i18n="find.kind_playlist"></option></select>
+                </div>
+                <div class="col-6 col-md-4">
+                  <label for="find-order" class="form-label" data-i18n="find.order_label"></label>
+                  <select id="find-order" class="form-select"><option value="relevance" data-i18n="find.order_relevance"></option><option value="date" data-i18n="find.order_date"></option><option value="viewCount" data-i18n="find.order_viewCount"></option><option value="rating" data-i18n="find.order_rating"></option></select>
+                </div>
+                <div class="col-6 col-md-4">
+                  <label for="find-length" class="form-label" data-i18n="find.length_label"></label>
+                  <select id="find-length" class="form-select"><option value="any" data-i18n="find.length_any"></option><option value="short" data-i18n="find.length_short"></option><option value="medium" data-i18n="find.length_medium"></option><option value="long" data-i18n="find.length_long"></option></select>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2 mt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="find.search_button"></button>
+                  <button id="find-liked" type="button" class="btn btn-outline-secondary" data-i18n="find.liked_button"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section id="find-results" class="card" hidden>
+            <div class="card-body">
+              <h3 id="find-heading" class="card-title"></h3>
+              <div class="table-responsive mt-3">
+                <table id="find-table" class="table table-hover align-middle mb-0" data-empty="find.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="videos.table_published_at"></th>
+                      <th scope="col" data-i18n="videos.table_views"></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <button id="find-more" type="button" class="btn btn-sm btn-outline-secondary mt-2" data-i18n="ui.load_more" hidden></button>
+            </div>
+          </section>
+        </section>
+
+        <section class="view view-wide" data-view="channel" data-path="/channel" id="channel-panel" hidden>
+          <h2 class="view-title" data-i18n="channel.heading"></h2>
+          <p class="view-description" data-i18n="channel.description"></p>
+          <p id="channel-none" class="alert alert-info" hidden><span data-i18n="channel.none"></span> <a class="alert-link" href="/connections" data-i18n="nav.connections"></a></p>
+          <div id="channel-cards" hidden>
+            <section class="card">
+              <div class="card-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <h3 class="card-title mb-0" data-i18n="channel.uploads_heading"></h3>
+                  <button id="channel-refresh" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="channel.refresh"></button>
+                </div>
+              <div class="table-responsive mt-3">
+                <table id="uploads-table" class="table table-hover align-middle mb-0" data-empty="channel.uploads_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="playlists.table_privacy"></th>
+                      <th scope="col" data-i18n="videos.table_published_at"></th>
+                      <th scope="col" data-i18n="videos.table_views"></th>
+                      <th scope="col" data-i18n="channel.table_likes"></th>
+                      <th scope="col" data-i18n="channel.table_comments"></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+                <button id="uploads-more" type="button" class="btn btn-sm btn-outline-secondary mt-2" data-i18n="ui.load_more" hidden></button>
+              </div>
+            </section>
+            <section class="card" data-write>
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="channel.upload_heading"></h3>
+                <p data-i18n="channel.upload_description"></p>
+                <form id="upload-form" class="vstack gap-3" autocomplete="off">
+                  <div>
+                    <label for="upload-file" class="form-label" data-i18n="channel.file"></label>
+                    <input id="upload-file" class="form-control" type="file" accept="video/*" required />
+                  </div>
+                  <div>
+                    <label for="upload-title" class="form-label" data-i18n="channel.title"></label>
+                    <input id="upload-title" class="form-control" maxlength="100" required />
+                  </div>
+                  <div>
+                    <label for="upload-about" class="form-label" data-i18n="channel.about"></label>
+                    <textarea id="upload-about" class="form-control" rows="4" maxlength="5000"></textarea>
+                  </div>
+                  <div>
+                    <label for="upload-tags" class="form-label" data-i18n="channel.tags"></label>
+                    <input id="upload-tags" class="form-control" aria-describedby="upload-tags-help" />
+                    <div id="upload-tags-help" class="form-text" data-i18n="channel.tags_help"></div>
+                  </div>
+                  <div>
+                    <label for="upload-privacy" class="form-label" data-i18n="playlists.table_privacy"></label>
+                    <select id="upload-privacy" class="form-select"><option value="private" data-i18n="playlists.privacy_private"></option><option value="unlisted" data-i18n="playlists.privacy_unlisted"></option><option value="public" data-i18n="playlists.privacy_public"></option></select>
+                  </div>
+                  <div>
+                    <div class="form-check">
+                      <input id="upload-kids" class="form-check-input" type="checkbox" />
+                      <label for="upload-kids" class="form-check-label" data-i18n="channel.kids"></label>
+                    </div>
+                    <div class="form-check">
+                      <input id="upload-notify" class="form-check-input" type="checkbox" />
+                      <label for="upload-notify" class="form-check-label" data-i18n="channel.notify"></label>
+                    </div>
+                  </div>
+                  <div><button type="submit" class="btn btn-primary" data-i18n="channel.upload_button"></button></div>
+                </form>
+                <div id="upload-progress" class="mt-3" hidden>
+                  <progress id="upload-bar" class="w-100" max="1" value="0" aria-labelledby="upload-status"></progress>
+                  <div class="d-flex align-items-center gap-2">
+                    <span id="upload-status"></span>
+                    <button id="upload-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="channel.comments_heading"></h3>
+                <div id="comments-off">
+                  <p data-i18n="channel.comments_off"></p>
+                  <button id="comments-allow" type="button" class="btn btn-primary" data-scroll="free" data-write data-i18n="channel.comments_allow"></button>
+                </div>
+                <div id="comments-on" hidden>
+                  <form id="comments-form" class="row g-2 align-items-end" role="search" autocomplete="off">
+                    <div class="col-md-6">
+                      <label for="comments-q" class="form-label" data-i18n="channel.comments_search"></label>
+                      <input id="comments-q" class="form-control" type="search" maxlength="200" />
+                    </div>
+                <div class="col-6 col-md-3">
+                  <label for="comments-show" class="form-label" data-i18n="channel.comments_show"></label>
+                  <select id="comments-show" class="form-select"><option value="published" data-i18n="channel.comments_published"></option><option value="held" data-i18n="channel.comments_held"></option></select>
+                </div>
+                    <div class="col-auto"><button type="submit" class="btn btn-outline-secondary" data-i18n="channel.comments_button"></button></div>
+                  </form>
+              <div class="table-responsive mt-3">
+                <table id="comments-table" class="table table-hover align-middle mb-0" data-empty="channel.comments_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="channel.table_comment"></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+                  <button id="comments-more" type="button" class="btn btn-sm btn-outline-secondary mt-2" data-i18n="ui.load_more" hidden></button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view view-wide" data-view="edits" data-path="/edits" id="edits-panel" hidden>
+          <h2 class="view-title" data-i18n="edits.heading"></h2>
+          <p class="view-description" data-i18n="edits.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <div class="table-responsive mt-3">
+                <table id="edits-table" class="table table-hover align-middle mb-0" data-empty="edits.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="edits.table_edit"></th>
+                      <th scope="col" data-i18n="edits.table_state"></th>
+                      <th scope="col" data-i18n="managed.table_at"></th>
+                      <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -2148,6 +2371,10 @@
   <script src="/js/live.js"></script>
   <script src="/js/videos.js"></script>
   <script src="/js/managed.js"></script>
+  <script src="/js/edits.js"></script>
+  <script src="/js/playlist_tools.js"></script>
+  <script src="/js/discover.js"></script>
+  <script src="/js/channel.js"></script>
   <script src="/js/today.js"></script>
   <script src="/js/library.js"></script>
   <script src="/js/takeout.js"></script>

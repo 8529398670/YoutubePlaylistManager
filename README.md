@@ -2,12 +2,17 @@
 
 A private, self-hosted web app for browsing your YouTube subscriptions, videos, playlists and watch history in one place. Each person signs in and connects their own YouTube channel. A companion browser extension records how much of each video you watch, which YouTube does not share with apps.
 
-It can also refresh playlists on YouTube every day: watched videos leave, and the best new uploads go in. It changes only the playlists you hand over to it, and only after you approve the first refresh.
+You can also edit your playlists, subscriptions, likes and own channel on YouTube from the app. It can refresh playlists every day as well: watched videos leave, and the best new uploads go in. That happens only to the playlists you hand over to it, and only after you approve the first refresh.
 
 ## Features
 
 - **Library:** search and filter the videos from every channel you subscribe to.
 - **Subscriptions and playlists:** synced from YouTube every hour, or on request. New uploads are found through YouTube's free channel feeds.
+- **Playlist editing:** create, rename, delete and re-cover playlists; add, remove, reorder, move and copy videos, one or many at a time.
+- **Clean-up:** remove duplicates, watched, deleted and old videos or Shorts; sort, shuffle, split and merge. You see the changes and what they cost before they are made.
+- **Edits:** every change to playlists, subscriptions and likes is listed and can be undone. Large ones continue over several days when YouTube's daily limit is reached.
+- **Find on YouTube:** search all of YouTube, see the videos you liked, like, subscribe, and unsubscribe from many channels at once.
+- **My channel:** upload videos, edit their details and thumbnails, and answer comments. Comments need a separate permission from Google.
 - **Managed playlists:** each has its own rules, daily time and pinned videos. Every refresh can be previewed, is logged with the reason for each change, and can be undone.
 - **Today:** answer yes or no to videos from your YouTube homepage, and add new uploads the refresh left out. Both lists are ranked by what you watch.
 - **History:** what you watched, day by day. Import the past from Google Takeout; the extension adds what is new.
@@ -121,6 +126,7 @@ Make a key on the Account screen and send it as `Authorization: Bearer <key>`.
 |---|---|
 | `app/youtube/` | Google sign-in, the YouTube Data API, channel feeds and the quota ledger |
 | `app/library/` | Video catalog, syncing, history, watch progress and homepage suggestions |
+| `app/edits/` | Changes people ask for: planning, the queue, carrying them out and undoing them |
 | `app/playlists/` | Managed playlists: rules, ranking, planning, applying and undoing refreshes |
 | `app/routes/` | HTTP routes and MCP tools |
 | `app/models/` | Accounts, sessions, keys and other stored records |

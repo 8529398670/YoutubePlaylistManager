@@ -482,6 +482,9 @@ const Dom = {
   //   "select"   -- options: [ { value , label } ]
   //   "checks"   -- a group of boxes: options as above, answers the values ticked;
   //                 long: true scrolls them in a box of their own
+  //   "textarea" -- several lines
+  //   "file"     -- answers the chosen File, or null; accept as in HTML
+  //   "static"   -- not a field: shows element, to be read before saving
   form( options ) {
     const element = this.get( "form-modal" );
     if ( element._open ) return Promise.resolve( null );
@@ -527,7 +530,7 @@ const Dom = {
       };
       element.addEventListener( "hide.bs.modal" , holdWhileSaving );
       element.addEventListener( "shown.bs.modal" , () => {
-        const first = form.querySelector( "input, select" );
+        const first = form.querySelector( "input, select, textarea" );
         if ( first ) first.focus();
       } , { once: true } );
       element.addEventListener( "hidden.bs.modal" , () => {
@@ -544,6 +547,7 @@ const Dom = {
   // One Dom.form field: its element, and how to read its value back.
   formField( field , id ) {
     const type = field.type || "text";
+    if ( type === "static" ) return { name: field.name , element: field.element , read: () => undefined };
     const help = field.help ? this.el( "div" , { class: "form-text" , text: field.help , attrs: { id: id + "-help" } } ) : null;
     const box = ( option , checked , boxId ) => {
       const input = this.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , id: boxId } } );
@@ -579,7 +583,9 @@ const Dom = {
     const input = type === "select"
       ? this.el( "select" , { class: "form-select" , children: field.options.map(
           ( option ) => this.el( "option" , { text: option.label , attrs: { value: option.value } } ) ) } )
-      : this.el( "input" , { class: "form-control" , attrs: { type: type } } );
+      : type === "textarea" ? this.el( "textarea" , { class: "form-control" , attrs: { rows: "4" } } )
+        : this.el( "input" , { class: "form-control" , attrs: { type: type } } );
+    if ( field.accept ) input.accept = field.accept;
     input.id = id;
     input.required = Boolean( field.required );
     if ( help ) input.setAttribute( "aria-describedby" , help.id );
@@ -593,6 +599,7 @@ const Dom = {
       element: assemble( [ this.el( "label" , { class: "form-label" , text: field.label , attrs: { for: id } } ) , input ] ),
       read: () => {
         if ( type === "number" ) return input.value === "" ? null : Number( input.value );
+        if ( type === "file" ) return input.files[ 0 ] || null;
         return type === "select" ? input.value : input.value.trim();
       },
     };

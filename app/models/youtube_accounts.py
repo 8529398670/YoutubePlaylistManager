@@ -99,6 +99,8 @@ class Account:
     synced_at: datetime | None = None
     sync_error: str = ""
     sync_wanted: bool = False
+    # Google was asked for comments too, and the person agreed.
+    comments: bool = False
 
     def to_record( self ) -> Record:
         return {
@@ -112,6 +114,7 @@ class Account:
             "synced_at": to_iso( self.synced_at ) ,
             "sync_error": self.sync_error ,
             "sync_wanted": self.sync_wanted ,
+            "comments": self.comments ,
         }
 
     @classmethod
@@ -127,6 +130,7 @@ class Account:
             synced_at=from_iso( record.get( "synced_at" ) ) ,
             sync_error=record.get( "sync_error" , "" ) ,
             sync_wanted=bool( record.get( "sync_wanted" ) ) ,
+            comments=bool( record.get( "comments" ) ) ,
         )
 
 
@@ -139,10 +143,10 @@ def list_accounts( store: Store ) -> list[ Account ]:
     return [ Account.from_record( record ) for _ , record in store.all( BUCKET_YT_ACCOUNTS ) ]
 
 
-def connect( store: Store , user_id: int , channel_id: str , title: str , thumbnail: str , refresh_token: str ) -> Account:
+def connect( store: Store , user_id: int , channel_id: str , title: str , thumbnail: str , refresh_token: str , comments: bool = False ) -> Account:
     account = Account(
         user_id=user_id , channel_id=channel_id , title=title , thumbnail=thumbnail ,
-        sealed_token=_seal( store , refresh_token ) , connected_at=utc_now() , sync_wanted=True ,
+        sealed_token=_seal( store , refresh_token ) , connected_at=utc_now() , sync_wanted=True , comments=comments ,
     )
     store.put( BUCKET_YT_ACCOUNTS , user_id , account.to_record() )
     return account
@@ -167,6 +171,7 @@ def mark_synced( store: Store , user_id: int , error: str ) -> None:
 def disconnect( store: Store , user_id: int ) -> None:
     """Forget the sign-in and everything read with it."""
     from app.library import owned  # here: they import this module's neighbours
+    from app.edits import queue
     from app.playlists import rules , runs
 
     with store.transaction() as tx:
@@ -174,6 +179,7 @@ def disconnect( store: Store , user_id: int ) -> None:
         owned.forget_tx( tx , user_id )
         rules.forget_tx( tx , user_id )
         runs.forget_tx( tx , user_id )
+        queue.forget_tx( tx , user_id )
 
 
 def sweep( store: Store ) -> int:
