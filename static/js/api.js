@@ -365,7 +365,8 @@ const Api = {
   managedLog( id , offset )    { return this.request( this.managedPath( id , "/log" ) + this.query( { offset: offset } ) ); },
   undoManaged( id , run )      { return this.post( this.managedPath( id , "/undo" ) , { run_id: run } ); },
   suggestions()                { return this.request( "/api/suggestions" ); },
-  answerSuggestion( video , yes , playlist ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist } ); },
+  suggestionTrends()           { return this.request( "/api/suggestions/trends" ); },
+  answerSuggestion( video , yes , playlist , passed ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist , passed: passed } ); },
   forgetAnswer( video )        { return this.post( "/api/suggestions/forget" , { video_id: video } ); },
 
   // The history, from Google Takeout and the browser extension, and how much

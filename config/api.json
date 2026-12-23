@@ -2262,6 +2262,14 @@
               },
               "plays": {
                 "type": "integer"
+              },
+              "trend": {
+                "enum": [
+                  "",
+                  "more",
+                  "less"
+                ],
+                "type": "string"
               }
             },
             "required": [
@@ -2463,6 +2471,14 @@
                     },
                     "plays": {
                       "type": "integer"
+                    },
+                    "trend": {
+                      "enum": [
+                        "",
+                        "more",
+                        "less"
+                      ],
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2985,6 +3001,14 @@
               },
               "plays": {
                 "type": "integer"
+              },
+              "trend": {
+                "enum": [
+                  "",
+                  "more",
+                  "less"
+                ],
+                "type": "string"
               }
             },
             "required": [
@@ -3246,6 +3270,48 @@
           "merged",
           "name",
           "skipped"
+        ],
+        "type": "object"
+      },
+      "Trend": {
+        "properties": {
+          "added": {
+            "description": "Videos like this you added.",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "What it is about: the channel, a word in the title, or the video's length.",
+            "enum": [
+              "channel",
+              "word",
+              "length"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "description": "The channel's name; otherwise the same as value.",
+            "type": "string"
+          },
+          "lean": {
+            "description": "-1 to 1: above 0 is added more often than your usual, below 0 less often.",
+            "type": "number"
+          },
+          "not_added": {
+            "description": "Videos like this you said no to, took out unwatched or passed over.",
+            "type": "integer"
+          },
+          "value": {
+            "description": "The channel's id, the word, or under_5, 5_to_20, 20_to_60 or over_60 (minutes).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "kind",
+          "label",
+          "lean",
+          "not_added",
+          "value"
         ],
         "type": "object"
       },
@@ -23922,7 +23988,7 @@
     },
     "/api/suggestions/answer": {
       "post": {
-        "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.",
+        "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
         "operationId": "post_api_suggestions_answer",
         "requestBody": {
           "content": {
@@ -23933,6 +23999,15 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "passed": {
+                    "description": "Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
                   },
                   "playlist_id": {
                     "description": "A managed playlist's id. Empty is your main one.",
@@ -24207,6 +24282,67 @@
           "Today"
         ],
         "x-mcp-http": "Sent by the browser extension, from a page only it can read."
+      }
+    },
+    "/api/suggestions/trends": {
+      "get": {
+        "description": "Leanings learned from the videos you added to your managed playlists and those you did not. They are trends, not rules: use them to inform a judgment, never to rule a video in or out. In the app they only move suggestions up or down a little, and they fade with time.",
+        "operationId": "get_api_suggestions_trends",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "added": {
+                      "description": "Videos learned from that you added: a yes, or put in by hand.",
+                      "type": "integer"
+                    },
+                    "not_added": {
+                      "description": "Videos learned from that you did not add.",
+                      "type": "integer"
+                    },
+                    "trends": {
+                      "description": "The clearest first, at most 20. Empty until there is enough to go by.",
+                      "items": {
+                        "$ref": "#/components/schemas/Trend"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "not_added",
+                    "trends"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What you tend to add",
+        "tags": [
+          "Today"
+        ]
       }
     },
     "/api/team": {

@@ -6281,6 +6281,7 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 | POST | [`/api/suggestions/answer`](#post-apisuggestionsanswer) | Answer a suggestion | browser session or API key, anyone signed in |
 | POST | [`/api/suggestions/forget`](#post-apisuggestionsforget) | Take back a no | browser session or API key, anyone signed in |
 | POST | [`/api/suggestions/homepage`](#post-apisuggestionshomepage) | Report the YouTube homepage | browser session or API key, anyone signed in |
+| GET | [`/api/suggestions/trends`](#get-apisuggestionstrends) | What you tend to add | browser session or API key, anyone signed in |
 
 ### GET /api/suggestions
 
@@ -6309,7 +6310,7 @@ Videos you could add to a managed playlist, from your YouTube homepage and your 
 
 Answer a suggestion
 
-Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.
+Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
 
 |  |  |
 |---|---|
@@ -6322,6 +6323,7 @@ Yes adds a suggested video to a managed playlist on YouTube right away, below th
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `passed` | array of string | no |  | Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them. |
 | `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
 | `video_id` | string | yes |  |  |
 | `yes` | boolean | yes |  | Yes adds it to the playlist right away. No never offers it again. |
@@ -6387,6 +6389,26 @@ What the browser extension read from your YouTube homepage. It is kept for you a
 |---|---|---|---|---|
 | `new` | integer | yes |  | How many were not seen there before. |
 | `ok` | boolean | yes |  |  |
+
+### GET /api/suggestions/trends
+
+What you tend to add
+
+Leanings learned from the videos you added to your managed playlists and those you did not. They are trends, not rules: use them to inform a judgment, never to rule a video in or out. In the app they only move suggestions up or down a little, and they fade with time.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_trends`](mcp.md#list_trends) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | integer | yes |  | Videos learned from that you added: a yes, or put in by hand. |
+| `not_added` | integer | yes |  | Videos learned from that you did not add. |
+| `trends` | array of [`Trend`](#trend) | yes |  | The clearest first, at most 20. Empty until there is enough to go by. |
 
 ## Watch progress
 
@@ -7397,6 +7419,7 @@ One of these:
 | `reason.finishes` | integer | no |  |  |
 | `reason.percent` | integer | no |  |  |
 | `reason.plays` | integer | no |  |  |
+| `reason.trend` | string | no | one of ``, `more`, `less` |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 
@@ -7455,6 +7478,7 @@ One of these:
 | `changes[].reason.finishes` | integer | no |  |  |
 | `changes[].reason.percent` | integer | no |  |  |
 | `changes[].reason.plays` | integer | no |  |  |
+| `changes[].reason.trend` | string | no | one of ``, `more`, `less` |  |
 | `changes[].title` | string | yes |  |  |
 | `changes[].undone` | boolean | yes |  |  |
 | `changes[].video_id` | string | yes |  |  |
@@ -7592,6 +7616,7 @@ One of these:
 | `reason.finishes` | integer | no |  |  |
 | `reason.percent` | integer | no |  |  |
 | `reason.plays` | integer | no |  |  |
+| `reason.trend` | string | no | one of ``, `more`, `less` |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 
@@ -7644,6 +7669,17 @@ One of these:
 | `merged` | integer | yes |  | Records whose items went into the account's record of the same name (on_name_clash merge). |
 | `name` | string | yes |  | The part: a kind of record, as the app registered it. |
 | `skipped` | integer | yes |  | Records not imported: a name clash under skip, what the account already had of its own, or a file whose bytes the bundle does not hold. |
+
+### Trend
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | integer | yes |  | Videos like this you added. |
+| `kind` | string | yes | one of `channel`, `word`, `length` | What it is about: the channel, a word in the title, or the video's length. |
+| `label` | string | yes |  | The channel's name; otherwise the same as value. |
+| `lean` | number | yes |  | -1 to 1: above 0 is added more often than your usual, below 0 less often. |
+| `not_added` | integer | yes |  | Videos like this you said no to, took out unwatched or passed over. |
+| `value` | string | yes |  | The channel's id, the word, or under_5, 5_to_20, 20_to_60 or over_60 (minutes). |
 
 ### Upload
 

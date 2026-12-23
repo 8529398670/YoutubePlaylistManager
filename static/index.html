@@ -309,6 +309,24 @@
           </section>
           <section class="card">
             <div class="card-body">
+              <h3 class="card-title" data-i18n="today.trends_heading"></h3>
+              <p class="small text-body-secondary mb-0"><span data-i18n="today.trends_description"></span> <span id="today-trends-count"></span></p>
+              <div class="table-responsive mt-3">
+                <table id="today-trends-table" class="table table-hover align-middle mb-0" data-empty="today.trends_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="today.table_trend"></th>
+                      <th scope="col" data-i18n="today.table_lean"></th>
+                      <th scope="col" data-i18n="today.table_counts"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
               <h3 class="card-title" data-i18n="today.runs_heading"></h3>
               <div class="table-responsive mt-3">
                 <table id="today-runs-table" class="table table-hover align-middle mb-0" data-empty="today.runs_empty">

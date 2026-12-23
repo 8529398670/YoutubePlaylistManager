@@ -92,6 +92,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
 | [`list_suggestions`](#list_suggestions) | [`GET /api/suggestions`](api.md#get-apisuggestions) | any key | Today's suggestions |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
+| [`list_trends`](#list_trends) | [`GET /api/suggestions/trends`](api.md#get-apisuggestionstrends) | any key | What you tend to add |
 | [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
@@ -995,7 +996,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## answer_suggestion
 
-Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.
+Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
 
 |  |  |
 |---|---|
@@ -1007,6 +1008,7 @@ Yes adds a suggested video to a managed playlist on YouTube right away, below th
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `passed` | array of string | no |  | Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them. |
 | `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
 | `video_id` | string | yes |  |  |
 | `yes` | boolean | yes |  | Yes adds it to the playlist right away. No never offers it again. |
@@ -1582,6 +1584,21 @@ People with an active account, a page at a time: id and display name. Use the id
 |---|---|---|---|---|
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## list_trends
+
+Leanings learned from the videos you added to your managed playlists and those you did not. They are trends, not rules: use them to inform a judgment, never to rule a video in or out. In the app they only move suggestions up or down a little, and they fade with time.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/suggestions/trends`](api.md#get-apisuggestionstrends) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## list_uploads
 

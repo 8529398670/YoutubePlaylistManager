@@ -9,9 +9,9 @@ const Today = {
   },
 
   async refresh() {
-    let today;
+    let today , learned;
     try {
-      today = await Api.suggestions();
+      [ today , learned ] = await Promise.all( [ Api.suggestions() , Api.suggestionTrends() ] );
     } catch ( error ) {
       App.showError( error.message );
       return;
@@ -24,6 +24,8 @@ const Today = {
     this.fill( "today-homepage-table" , today.homepage , ( video ) => this.row( video , "today.yes_button" ) );
     this.fill( "today-uploads-table" , today.uploads , ( video ) => this.row( video , "today.add_button" ) );
     this.fill( "today-runs-table" , today.runs , ( run ) => Managed.runRow( run , true , () => this.refresh() ) );
+    this.fill( "today-trends-table" , learned.trends , ( trend ) => this.trendRow( trend ) );
+    Dom.text( Dom.get( "today-trends-count" ) , Managed.words( "today.trends_count" , { added: learned.added , not_added: learned.not_added } ) );
     const read = Dom.get( "today-homepage-at" );
     Dom.text( read , today.homepage_at ? Managed.words( "today.homepage_at" , { when: Dom.ago( new Date( today.homepage_at ) ) } ) : I18n.get( "today.homepage_never" ) );
   },
@@ -81,17 +83,35 @@ const Today = {
     ] } );
   },
 
+  trendRow( trend ) {
+    const label = trend.kind === "length" ? I18n.get( "today.length_" + trend.value ) : trend.label;
+    return Dom.el( "tr" , { attrs: { "data-key": trend.kind + ":" + trend.value } , children: [
+      Dom.el( "td" , { class: "text-break" , text: Managed.words( "today.trend_" + trend.kind , { value: label } ) } ),
+      Dom.el( "td" , { text: I18n.get( trend.lean > 0 ? "today.trend_more" : "today.trend_less" ) } ),
+      Dom.el( "td" , { text: Managed.words( "today.trend_counts" , { added: trend.added , not_added: trend.not_added } ) } ),
+    ] } );
+  },
+
+  // The videos above this one in its table: seen, and left to answer this.
+  above( video ) {
+    const row = [ ...document.querySelectorAll( "#today-homepage-table tbody tr, #today-uploads-table tbody tr" ) ].find( ( each ) => each.dataset.key === video.id );
+    if ( !row ) return [];
+    const rows = [ ...row.parentElement.children ];
+    return rows.slice( 0 , rows.indexOf( row ) ).map( ( each ) => each.dataset.key ).filter( Boolean );
+  },
+
   async answer( video , yes ) {
+    const passed = this.above( video );
     try {
       if ( yes ) {
         const target = this.playlists.find( ( each ) => each.playlist_id === Dom.get( "today-target" ).value );
-        await Api.answerSuggestion( video.id , true , target.playlist_id );
+        await Api.answerSuggestion( video.id , true , target.playlist_id , passed );
         Dom.toast( Managed.words( "today.added" , { playlist: target.title } ) , "ok" );
       } else {
         await Undo.run( {
           label: I18n.get( "undo.suggestion_no" ),
           toast: true,
-          do: () => Api.answerSuggestion( video.id , false , "" ),
+          do: () => Api.answerSuggestion( video.id , false , "" , passed ),
           undo: async () => {
             await Api.forgetAnswer( video.id );
             await this.refresh();

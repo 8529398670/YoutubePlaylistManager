@@ -11,7 +11,8 @@ so a copy, a move to another instance, and a person's own export and import
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
-- offers: videos offered from the YouTube homepage, and each yes or no.
+- offers: videos offered from the YouTube homepage, each yes or no, and those
+  passed over.
 - playlists and subscriptions: as last synced from YouTube. Sync owns them, so
   an import gives them only to an account that has none.
 """
@@ -314,6 +315,7 @@ def import_offers( tx: Transaction , user: User , reader: Iterable[ dict[ str , 
             "duration": int( _number( line.get( "duration" ) ) ) , "homepage": bool( line.get( "homepage" ) ) , "times": int( _number( line.get( "times" ) ) ) ,
             "first_at": _iso( "offers" , line.get( "first_at" ) ) , "last_at": _iso( "offers" , line.get( "last_at" ) ) ,
             "answer": answer , "answered_at": _iso( "offers" , line.get( "answered_at" ) ) if answer else "" ,
+            "passed_at": _iso( "offers" , line[ "passed_at" ] ) if line.get( "passed_at" ) else "" ,
         } )
         report.copied += 1
     return report

@@ -4,8 +4,10 @@ any video offered, from the homepage or a subscription.
 
 A title from the homepage stays here and never goes in the shared catalog,
 which would otherwise tell everyone using the app what YouTube thinks someone
-likes. An unanswered one is dropped a week after it was last on the homepage;
-an answer is kept, since a no is for good and both teach the ranking.
+likes. An unanswered one is offered for a week after it was last on the
+homepage. An answer is kept, since a no is for good and both teach the ranking.
+One passed over (left unanswered while another below it was answered) is kept
+for KEEP_PASSED: app/playlists/trends.py learns from those too.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from app.core.db import BUCKET_USERS , BUCKET_YT_OFFERS , Record , Store
 from app.models import to_iso , utc_now
 
 KEEP = timedelta( days=7 )
+KEEP_PASSED = timedelta( days=90 )
 YES = "yes"
 NO = "no"
 
@@ -27,7 +30,7 @@ def _key( user_id: int , video_id: str ) -> str:
 def _new( user_id: int , video: Mapping[ str , Any ] , now: str ) -> Record:
     return {
         "user_id": user_id , "video": video[ "video" ] , "title": video.get( "title" , "" ) , "channel": video.get( "channel" , "" ) , "channel_id": video.get( "channel_id" , "" ) ,
-        "duration": video.get( "duration" , 0 ) , "homepage": False , "times": 0 , "first_at": now , "last_at": now , "answer": "" , "answered_at": "" ,
+        "duration": video.get( "duration" , 0 ) , "homepage": False , "times": 0 , "first_at": now , "last_at": now , "answer": "" , "answered_at": "" , "passed_at": "" ,
     }
 
 
@@ -55,6 +58,22 @@ def answer( store: Store , user_id: int , video: Mapping[ str , Any ] , yes: boo
         tx.put( BUCKET_YT_OFFERS , key , { **record , "answer": YES if yes else NO , "answered_at": now } )
 
 
+def pass_over( store: Store , user_id: int , videos: Iterable[ Mapping[ str , Any ] ] ) -> None:
+    """Note videos the person saw and left to answer another."""
+    now = to_iso( utc_now() ) or ""
+    with store.transaction() as tx:
+        for video in videos:
+            key = _key( user_id , video[ "video" ] )
+            record = tx.get( BUCKET_YT_OFFERS , key ) or _new( user_id , video , now )
+            if not record[ "answer" ]:
+                tx.put( BUCKET_YT_OFFERS , key , { **record , "passed_at": now } )
+
+
+def is_offered( record: Record ) -> bool:
+    """It was on the homepage in the last week and has no answer."""
+    return record[ "homepage" ] and not record[ "answer" ] and record[ "last_at" ] >= ( to_iso( utc_now() - KEEP ) or "" )
+
+
 def take_back( store: Store , user_id: int , video_id: str ) -> bool:
     """Unanswered again."""
     return store.update_value( BUCKET_YT_OFFERS , _key( user_id , video_id ) , lambda record: record.update( answer="" , answered_at="" , last_at=to_iso( utc_now() ) ) ) is not None
@@ -69,13 +88,14 @@ def everything( store: Store , user_id: int ) -> list[ Record ]:
 
 
 def sweep( store: Store ) -> int:
-    """Drop the unanswered ones that are old, and those of accounts that no
-    longer exist."""
+    """Drop the unanswered ones that are old, later if they were passed over,
+    and those of accounts that no longer exist."""
     people = { key for key , _ in store.all( BUCKET_USERS ) }
     oldest = to_iso( utc_now() - KEEP ) or ""
+    oldest_passed = to_iso( utc_now() - KEEP_PASSED ) or ""
 
     def done( _: Any , record: Record ) -> bool:
-        return record[ "user_id" ] not in people or ( not record[ "answer" ] and record[ "last_at" ] < oldest )
+        return record[ "user_id" ] not in people or ( not record[ "answer" ] and record[ "last_at" ] < oldest and ( record.get( "passed_at" ) or "" ) < oldest_passed )
 
     if not any( done( key , record ) for key , record in store.all( BUCKET_YT_OFFERS ) ):
         return 0

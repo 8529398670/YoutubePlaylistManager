@@ -16,7 +16,7 @@ from app.library import history , owned , suggestions
 from app.library.catalog import Catalog , Filter
 from app.library.sync import read_items
 from app.models import utc_now
-from app.playlists import planner , rules , runs , scoring
+from app.playlists import planner , rules , runs , scoring , trends
 from app.playlists.planner import Pick , Plan
 from app.playlists.rules import Managed
 from app.youtube import oauth , quota , web
@@ -74,13 +74,16 @@ def candidates( store: Store , user_id: int , watching: scoring.Watching , now: 
         if words and not any( word in row[ "title" ].lower() for word in words ):
             continue
         channel = row[ "channel_id" ]
-        picks.append( Pick( row[ "id" ] , channel , row[ "title" ] , row[ "duration" ] , watching.taste.reason( channel ) , watching.taste.score( channel , row[ "duration" ] ) , bool( want.channels ) or watching.taste.rate( channel ) >= scoring.LIKELY ) )
+        traits = ( channel , row[ "duration" ] , row[ "title" ] , row[ "channel_title" ] or "" )
+        picks.append( Pick( row[ "id" ] , channel , row[ "title" ] , row[ "duration" ] , watching.taste.reason( *traits ) , watching.taste.score( *traits ) , bool( want.channels ) or watching.taste.rate( channel ) >= scoring.LIKELY ) )
     return sorted( picks , key=lambda pick: pick.score , reverse=True )
 
 
 def watching_of( store: Store , user_id: int , now: datetime ) -> scoring.Watching:
-    answers = [ record for record in suggestions.everything( store , user_id ) if record[ "answer" ] ]
-    return scoring.read( store , user_id , owned.subscriptions( store , user_id ) , answers , now )
+    offers = suggestions.everything( store , user_id )
+    watching = scoring.read( store , user_id , owned.subscriptions( store , user_id ) , [ record for record in offers if record[ "answer" ] ] , now )
+    watching.taste.trends = trends.learn( trends.evidence( store , user_id , rules.of_person( store , user_id ) , offers , watching.played , now ) , now )
+    return watching
 
 
 def is_fresh( store: Store , user_id: int , now: datetime ) -> bool:

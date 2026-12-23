@@ -56,13 +56,14 @@ class RulesRow( msgspec.Struct ):
 
 
 class Reason( msgspec.Struct , omit_defaults=True ):
-    """Why a video goes in or out: finished (percent), left (days, percent), channel (plays and finishes in 90 days), new (a channel not played in 90 days), homepage, or hand."""
+    """Why a video goes in or out: finished (percent), left (days, percent), channel (plays and finishes in 90 days), new (a channel not played in 90 days), homepage, or hand. trend is set when it resembles what you tend to add (more) or not to add (less)."""
 
     code: Literal[ "finished" , "left" , "channel" , "new" , "homepage" , "hand" ]
     percent: int = 0
     days: int = 0
     plays: int = 0
     finishes: int = 0
+    trend: Literal[ "" , "more" , "less" ] = ""
 
 
 class ManagedRow( Reply ):

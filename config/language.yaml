@@ -1098,6 +1098,23 @@ today:
   uploads_heading: "More from your subscriptions"
   uploads_description: "Uploads from the last three days that no refresh has added."
   uploads_empty: "Nothing new from your subscriptions."
+  trends_heading: "What you tend to add"
+  trends_description: "Learned from the videos you add and those you leave out. These only move suggestions up or down a little; they never rule a video in or out."
+  trends_count: "So far: {added} added, {not_added} not."
+  trends_empty: "No trends yet. They show once a few videos you added or left out have something in common."
+  table_trend: "Videos"
+  table_lean: "You add them"
+  table_counts: "Learned from"
+  trend_channel: "From {value}"
+  trend_word: "With \"{value}\" in the title"
+  trend_length: "{value}"
+  trend_more: "More than usual"
+  trend_less: "Less than usual"
+  trend_counts: "{added} added, {not_added} not"
+  length_under_5: "Shorter than 5 minutes"
+  length_5_to_20: "5 to 20 minutes long"
+  length_20_to_60: "20 to 60 minutes long"
+  length_over_60: "An hour or longer"
   runs_heading: "Latest changes"
   runs_empty: "Nothing has been changed yet."
   yes_button: "Yes"
@@ -1193,6 +1210,9 @@ managed:
   reason_new: "Not played from this channel in 90 days"
   reason_homepage: "On your YouTube homepage"
   reason_hand: "Added by you"
+  # Added to a reason when the video is like others the person did or did not add.
+  trend_more: "Like videos you tend to add"
+  trend_less: "Like videos you tend to leave out"
 
 # From Google Takeout and the browser extension.
 history:

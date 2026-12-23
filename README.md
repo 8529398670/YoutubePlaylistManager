@@ -14,7 +14,7 @@ You can also edit your playlists, subscriptions, likes and own channel on YouTub
 - **Find on YouTube:** search all of YouTube, see the videos you liked, like, subscribe, and unsubscribe from many channels at once.
 - **My channel:** upload videos, edit their details and thumbnails, and answer comments. Comments need a separate permission from Google.
 - **Managed playlists:** each has its own rules, daily time and pinned videos. Every refresh can be previewed, is logged with the reason for each change, and can be undone.
-- **Today:** answer yes or no to videos from your YouTube homepage, and add new uploads the refresh left out. Both lists are ranked by what you watch.
+- **Today:** answer yes or no to videos from your YouTube homepage, and add new uploads the refresh left out. Both lists are ranked by what you watch, with a small nudge from trends in what you add and leave out.
 - **History:** what you watched, day by day. Import the past from Google Takeout; the extension adds what is new.
 - **Watch progress:** how much of each video and playlist you have watched.
 - **Quota limits:** the owner can split Google's daily API units between people.

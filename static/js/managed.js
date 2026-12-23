@@ -38,7 +38,8 @@ const Managed = {
 
   // Left out when zero, so a reason is worded with the zeros put back.
   reason( reason ) {
-    return this.words( "managed.reason_" + reason.code , { percent: 0 , days: 0 , plays: 0 , finishes: 0 , ...reason } );
+    const why = this.words( "managed.reason_" + reason.code , { percent: 0 , days: 0 , plays: 0 , finishes: 0 , ...reason } );
+    return reason.trend ? why + ". " + I18n.get( "managed.trend_" + reason.trend ) : why;
   },
 
   clock( value ) {

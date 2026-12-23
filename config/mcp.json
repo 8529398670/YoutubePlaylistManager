@@ -2318,10 +2318,19 @@
         "readOnlyHint": false,
         "title": "Answer a suggestion"
       },
-      "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like.",
+      "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "passed": {
+            "description": "Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
           "playlist_id": {
             "description": "A managed playlist's id. Empty is your main one.",
             "maxLength": 64,
@@ -3504,6 +3513,24 @@
       "name": "list_team",
       "route": "GET /api/team",
       "title": "List team"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What you tend to add"
+      },
+      "description": "Leanings learned from the videos you added to your managed playlists and those you did not. They are trends, not rules: use them to inform a judgment, never to rule a video in or out. In the app they only move suggestions up or down a little, and they fade with time.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_trends",
+      "route": "GET /api/suggestions/trends",
+      "title": "What you tend to add"
     },
     {
       "adminOnly": false,

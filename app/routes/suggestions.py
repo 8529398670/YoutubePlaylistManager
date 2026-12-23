@@ -2,7 +2,7 @@
 last refreshes did. The browser extension sends the YouTube homepage here."""
 from __future__ import annotations
 
-from typing import Annotated , Any , ClassVar
+from typing import Annotated , Any , ClassVar , Literal
 
 import msgspec
 from msgspec import Meta
@@ -10,11 +10,12 @@ from starlette.requests import Request
 
 from app.apidocs import Reply , route
 from app.apidocs import Request as RequestType
+from app.core.db import Store
 from app.core.security import actor_from , manager_from , scope_from
 from app.library import owned , suggestions
 from app.library.catalog import KIND_VIDEO , Catalog
 from app.models import to_iso , utc_now
-from app.playlists import apply , rules , runs
+from app.playlists import apply , rules , runs , trends
 from app.playlists.job import TOPIC , of_person
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Refused , get_store
@@ -26,6 +27,7 @@ TAG = "Today"
 # How many of each kind are offered at once, and how many refreshes are shown.
 MOST = 30
 RUNS = 5
+TRENDS = 20
 
 
 class HomepageVideo( msgspec.Struct ):
@@ -99,6 +101,10 @@ def _suggestion( video: str , title: str , channel: str , duration: int | None ,
     return Suggestion( id=video , title=title or video , channel_title=channel , duration=duration or None , published_at=published , thumbnail=f"https://i.ytimg.com/vi/{video}/mqdefault.jpg" , reason=Reason( **reason ) )
 
 
+def _traits( record: dict[ str , Any ] ) -> tuple[ str , int , str , str ]:
+    return record[ "channel_id" ] , record[ "duration" ] , record[ "title" ] , record[ "channel" ]
+
+
 @route(
     "GET /api/suggestions" , summary="Today's suggestions" ,
     tag=TAG , description="Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP)." ,
@@ -114,13 +120,13 @@ def list_suggestions( request: Request ) -> TodayReply:
     dropped = { video for each in managed for video in each.dropped }
 
     seen = [ record for record in suggestions.everything( store , user_id ) if record[ "homepage" ] ]
-    open_ones = [ record for record in seen if not record[ "answer" ] and record[ "video" ] not in watching.played and record[ "video" ] not in held | dropped ]
+    open_ones = [ record for record in seen if suggestions.is_offered( record ) and record[ "video" ] not in watching.played and record[ "video" ] not in held | dropped ]
     known = catalog.videos( record[ "video" ] for record in open_ones )
     # The catalog knows a Short or a live stream the page did not say was one.
     open_ones = [ record for record in open_ones if ( known.get( record[ "video" ] ) or { "kind": KIND_VIDEO } )[ "kind" ] == KIND_VIDEO ]
-    open_ones.sort( key=lambda record: taste.score( record[ "channel_id" ] , record[ "duration" ] ) , reverse=True )
+    open_ones.sort( key=lambda record: taste.score( *_traits( record ) ) , reverse=True )
     homepage = [
-        _suggestion( record[ "video" ] , record[ "title" ] , record[ "channel" ] , record[ "duration" ] , ( known.get( record[ "video" ] ) or {} ).get( "published_at" , "" ) , taste.reason( record[ "channel_id" ] ) )
+        _suggestion( record[ "video" ] , record[ "title" ] , record[ "channel" ] , record[ "duration" ] , ( known.get( record[ "video" ] ) or {} ).get( "published_at" , "" ) , taste.reason( *_traits( record ) ) )
         for record in open_ones[ :MOST ]
     ]
     offered = { each.id for each in homepage }
@@ -138,22 +144,31 @@ class AnswerSuggestion( RequestType ):
     video_id: VideoID
     yes: Annotated[ bool , Meta( description="Yes adds it to the playlist right away. No never offers it again." ) ]
     playlist_id: Annotated[ str , Meta( max_length=64 , description="A managed playlist's id. Empty is your main one." ) ] = ""
+    passed: Annotated[ list[ VideoID ] , Meta( max_length=MOST , description="Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them." ) ] = []
+
+
+def _offered( store: Store , user_id: int , videos: list[ str ] ) -> dict[ str , dict[ str , Any ] ]:
+    """Those of the videos that could have been suggested to this person."""
+    found = { video: record for video in videos if ( record := suggestions.get( store , user_id , video ) ) is not None }
+    subscribed = owned.subscriptions( store , user_id )
+    for video , row in Catalog( store ).videos( set( videos ) - set( found ) ).items():
+        # The catalog is everyone's here, so only a subscription's video counts.
+        if row[ "channel_id" ] in subscribed:
+            found[ video ] = { "video": video , "title": row[ "title" ] , "channel": row[ "channel_title" ] or "" , "channel_id": row[ "channel_id" ] , "duration": row[ "duration" ] or 0 }
+    return found
 
 
 @route(
     "POST /api/suggestions/answer" , summary="Answer a suggestion" ,
-    tag=TAG , errors=( 404 , 409 ) , description="Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like." ,
+    tag=TAG , errors=( 404 , 409 ) , description="Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends)." ,
     mcp="answer_suggestion" ,
 )
 def answer_suggestion( request: Request , body: AnswerSuggestion ) -> OkReply:
     store , user_id = get_store( request ) , actor_from( request ).user.id
-    record , row = suggestions.get( store , user_id , body.video_id ) , Catalog( store ).videos( [ body.video_id ] ).get( body.video_id )
-    # The catalog is everyone's here, so only a subscription's video counts.
-    if row is not None and record is None and row[ "channel_id" ] not in owned.subscriptions( store , user_id ):
-        row = None
-    if record is None and row is None:
+    offered = _offered( store , user_id , [ body.video_id , *body.passed ] )
+    video = offered.pop( body.video_id , None )
+    if video is None:
         raise Refused( 404 , "no such suggestion" )
-    video = record or { "video": body.video_id , "title": row[ "title" ] , "channel": row[ "channel_title" ] or "" , "channel_id": row[ "channel_id" ] , "duration": row[ "duration" ] or 0 }
     if body.yes:
         managed = rules.of_person( store , user_id )
         target = next( ( each for each in managed if each.playlist_id == body.playlist_id or ( not body.playlist_id and each.main ) ) , None )
@@ -161,10 +176,11 @@ def answer_suggestion( request: Request , body: AnswerSuggestion ) -> OkReply:
             raise Refused( 409 , "that playlist is not managed" if body.playlist_id else "choose a playlist to manage first" )
         try:
             api = of_person( manager_from( request ).control )( store , user_id )
-            apply.add_one( store , api , target , body.video_id , video[ "title" ] , { "code": "homepage" if record and record[ "homepage" ] else "hand" } )
+            apply.add_one( store , api , target , body.video_id , video[ "title" ] , { "code": "homepage" if video.get( "homepage" ) else "hand" } )
         except ( apply.ApplyError , ApiError , *apply.STOPS ) as error:
             raise Refused( 409 , str( error ) ) from None
     suggestions.answer( store , user_id , video , body.yes )
+    suggestions.pass_over( store , user_id , offered.values() )
     request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return OkReply( ok=True )
 
@@ -183,3 +199,35 @@ def forget_answer( request: Request , body: TakeBackAnswer ) -> OkReply:
         raise Refused( 404 , "no such suggestion" )
     request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return OkReply( ok=True )
+
+
+class Trend( Reply ):
+    """One thing the videos you add, or do not add, have in common."""
+
+    api_name: ClassVar[ str ] = "Trend"
+    kind: Annotated[ Literal[ "channel" , "word" , "length" ] , Meta( description="What it is about: the channel, a word in the title, or the video's length." ) ]
+    value: Annotated[ str , Meta( description="The channel's id, the word, or under_5, 5_to_20, 20_to_60 or over_60 (minutes)." ) ]
+    label: Annotated[ str , Meta( description="The channel's name; otherwise the same as value." ) ]
+    lean: Annotated[ float , Meta( description="-1 to 1: above 0 is added more often than your usual, below 0 less often." ) ]
+    added: Annotated[ int , Meta( description="Videos like this you added." ) ]
+    not_added: Annotated[ int , Meta( description="Videos like this you said no to, took out unwatched or passed over." ) ]
+
+
+class TrendsReply( Reply ):
+    added: Annotated[ int , Meta( description="Videos learned from that you added: a yes, or put in by hand." ) ]
+    not_added: Annotated[ int , Meta( description="Videos learned from that you did not add." ) ]
+    trends: Annotated[ list[ Trend ] , Meta( description="The clearest first, at most 20. Empty until there is enough to go by." ) ]
+
+
+@route(
+    "GET /api/suggestions/trends" , summary="What you tend to add" ,
+    tag=TAG , description="Leanings learned from the videos you added to your managed playlists and those you did not. They are trends, not rules: use them to inform a judgment, never to rule a video in or out. In the app they only move suggestions up or down a little, and they fade with time." ,
+    mcp="list_trends" , read_only=True ,
+)
+def list_trends( request: Request ) -> TrendsReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = apply.watching_of( store , user_id , utc_now() ).taste.trends
+    return TrendsReply( added=found.added , not_added=found.not_added , trends=[
+        Trend( kind=kind , value=value , label=( found.names.get( value ) or value ) if kind == trends.CHANNEL else value , lean=round( lean , 2 ) , added=tally.added , not_added=tally.not_added )
+        for kind , value , lean , tally in found.strongest( TRENDS )
+    ] )
