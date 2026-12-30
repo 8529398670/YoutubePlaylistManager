@@ -137,6 +137,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
 | [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
+| [`set_video_volume`](#set_video_volume) | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) | any key | Set the sound and captions of a video |
 | [`skip_video`](#skip_video) | [`POST /api/lists/{name}/skip`](api.md#post-apilistsnameskip) | any key | Skip a video |
 | [`sort_playlist`](#sort_playlist) | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) | any key | Sort a playlist |
 | [`split_playlist`](#split_playlist) | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) | any key | Split a playlist |
@@ -2455,6 +2456,25 @@ Corrects what the mixes take a video, or its whole channel, for. It holds until 
 | `kind` | string | yes | one of ``, `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` | Empty takes back what you said. |
 | `video` | string | yes |  |  |
 | `whole_channel` | boolean | no |  | Say it of all videos of its channel, instead of this one. |
+
+## set_video_volume
+
+Kept for this video, on all your devices. It lowers the video below the device's own volume, which no web page can change. An iPhone does not let a page change a YouTube video's volume, so there the player says to turn it down. What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
+| `video_id` | string | yes |  | The video's id. |
+| `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
 
 ## skip_video
 

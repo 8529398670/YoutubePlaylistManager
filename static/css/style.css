@@ -986,6 +986,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-choice { display: inline-flex; align-items: center; gap: 0.375rem; color: #b4b9bd; font-size: 0.875rem; white-space: nowrap; }
 .player .form-select { width: auto; border-color: #495057; background-color: #1b1e21; color: #f1f1f1; }
 .player .btn-link { color: #9ec5fe; }
+.player-volume { width: 7rem; }
+.player-volume-now { min-width: 3rem; font-variant-numeric: tabular-nums; }
 .player-places { max-height: 30vh; overflow-y: auto; }
 .player .player-place { display: flex; width: 100%; gap: 1rem; color: #f1f1f1; text-align: start; }
 .player .player-place:hover { background: #2b2f33; }
@@ -1024,7 +1026,7 @@ html.player-full { overflow: hidden; scrollbar-gutter: auto; }
   .player[data-mode="full"] .player-buttons .btn { grid-column: span 3; min-width: 0; }
   .player[data-mode="full"] .player-buttons .player-big { grid-column: span 4; order: -1; }
   .player[data-mode="full"] .player-choice { width: 100%; }
-  .player[data-mode="full"] .player-choice .form-select { flex: 1; min-width: 0; }
+  .player[data-mode="full"] .player-choice .form-select, .player[data-mode="full"] .player-volume { flex: 1; min-width: 0; }
 }
 /* A phone held upright: the video at its own height, and the buttons under it. */
 @media (orientation: portrait) and (max-width: 600px) {

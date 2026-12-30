@@ -5,7 +5,7 @@ browser extension feeds too (app/routes/watched.py)."""
 from __future__ import annotations
 
 from datetime import UTC , datetime
-from typing import Annotated
+from typing import Annotated , Literal
 
 import msgspec
 from msgspec import Meta
@@ -14,7 +14,7 @@ from starlette.requests import Request
 from app.apidocs import PATH , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from , scope_from
-from app.library import history , places , watched
+from app.library import history , places , volumes , watched
 from app.library.sync import TOPIC
 from app.lists import keeping
 from app.models import to_iso
@@ -87,6 +87,11 @@ def send_places( request: Request , body: SendPlaces ) -> OkReply:
     return OkReply( ok=True )
 
 
+Effect = Annotated[ Literal[ "" , "stable" , "voice" , "off" ] , Meta( description="Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them." ) ]
+
+Captions = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether YouTube's captions show. Empty: as YouTube has it." ) ]
+
+
 class LeftAt( Reply ):
     """A place the video was left at."""
 
@@ -102,6 +107,9 @@ class PlaceReply( Reply ):
     guessed: Annotated[ bool , Meta( description="Whether spot comes from your YouTube history page, because the video was never played here." ) ]
     duration: Annotated[ float , Meta( description="0 when it is not known." ) ]
     trail: Annotated[ list[ LeftAt ] , Meta( description="The last places it was left at, newest first." ) ]
+    volume: Annotated[ int , Meta( description="How loud to play it, in percent of the device's volume." ) ]
+    effect: Effect
+    captions: Captions
 
 
 class ShowPlace( RequestType ):
@@ -116,10 +124,11 @@ class ShowPlace( RequestType ):
 def get_place( request: Request , body: ShowPlace ) -> PlaceReply:
     store , user_id = get_store( request ) , actor_from( request ).user.id
     found = places.of_video( store , user_id , body.video_id )
+    sound = volumes.of_video( store , user_id , body.video_id )
     if found is not None:
         return PlaceReply(
             video_id=body.video_id , spot=found.spot , finished=found.finished , guessed=False , duration=found.duration ,
-            trail=[ LeftAt( at=each[ "end" ] , left_at=places.when( each ) , device=each[ "device" ] ) for each in found.trail ] ,
+            trail=[ LeftAt( at=each[ "end" ] , left_at=places.when( each ) , device=each[ "device" ] ) for each in found.trail ] , volume=sound.volume , effect=sound.effect , captions=sound.captions ,
         )
     seen = watched.of_videos( store , user_id , [ body.video_id ] ).get( body.video_id )
     length = seen.duration if seen else 0.0
@@ -128,4 +137,22 @@ def get_place( request: Request , body: ShowPlace ) -> PlaceReply:
     estimate = ( seen.estimate or 0 ) if seen else 0
     # The page rounds, and a video it calls 95% watched is over.
     spot = length * estimate / 100 if 0 < estimate < 95 else 0.0
-    return PlaceReply( video_id=body.video_id , spot=spot , finished=False , guessed=spot > 0 , duration=length , trail=[] )
+    return PlaceReply( video_id=body.video_id , spot=spot , finished=False , guessed=spot > 0 , duration=length , trail=[] , volume=sound.volume , effect=sound.effect , captions=sound.captions )
+
+
+class SetVolume( RequestType ):
+    video_id: Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" , description="The video's id." ) ]
+    volume: Annotated[ int , Meta( ge=0 , le=volumes.FULL , description="In percent of the device's volume. 100: as loud as the device is set. Left out: as it was." ) ] | None = None
+    effect: Effect | None = None
+    captions: Captions | None = None
+
+
+@route(
+    "POST /api/volumes/{video_id}" , summary="Set the sound and captions of a video" ,
+    tag=TAG , description="Kept for this video, on all your devices. It lowers the video below the device's own volume, which no web page can change. An iPhone does not let a page change a YouTube video's volume, so there the player says to turn it down. What is left out stays as it was." ,
+    mcp="set_video_volume" ,
+)
+def set_volume( request: Request , body: SetVolume ) -> OkReply:
+    volumes.put( get_store( request ) , actor_from( request ).user.id , body.video_id , body.volume , body.effect , body.captions )
+    request.app.state.changes.tell( scope_from( request ) or "" , volumes.TOPIC )
+    return OkReply( ok=True )

@@ -423,6 +423,7 @@ const Api = {
   unfinished( offset )         { return this.request( "/api/unfinished" + this.query( { offset: offset } ) ); },
   // Where each video was left, and what the player played (player.js).
   place( video )               { return this.request( "/api/places/" + encodeURIComponent( video ) ); },
+  setVolume( video , values )  { return this.post( "/api/volumes/" + encodeURIComponent( video ) , values ); },
   sendPlaces( reports , leaving ) {
     return this.request( "/api/places" , { method: "POST" , body: { reports: reports , csrf_token: this.csrfToken } , keepalive: leaving } );
   },

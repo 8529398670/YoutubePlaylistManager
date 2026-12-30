@@ -122,6 +122,7 @@ const Menu = {
         item( "menu.queue" , "music-note-list" , () => this.enqueue( video , false ) , write ),
         item( "menu.from_start" , "arrow-counterclockwise" , () => Player.playAt( title , 0 ) ),
         item( "menu.places" , "signpost" , () => this.places( title ) , { opens: true } ),
+        item( "menu.volume" , "volume-down" , () => this.volumes( title ) , { opens: true , write: true } ),
       ] : [],
       [
         item( "lists.add_to" , "plus-lg" , () => this.lists( title ) , { opens: true , write: true } ),
@@ -202,6 +203,15 @@ const Menu = {
         Mixes.KINDS.map( ( kind ) => ( { key: "mixes.kind_" + kind , icon: kind === now.kind ? "check2" : "dot" , note: kind === now.kind ? I18n.get( "mixes.kind_by_" + now.why ) : "" , write: true , run: () => Mixes.setKind( video , kind ) } ) ),
         now.why === "said" ? [ { key: "mixes.kind_forget" , icon: "arrow-counterclockwise" , write: true , run: () => Mixes.setKind( video , "" ) } ] : [],
       ];
+    } );
+  },
+
+  volumes( title ) {
+    const id = title.video.id;
+    return this.page( "menu.volume" , title , async () => {
+      const now = ( await Api.place( id ) ).volume;
+      const levels = [ ...new Set( [ ...Volume.LEVELS , now ] ) ].sort( ( a , b ) => b - a );
+      return [ levels.map( ( level ) => ( { words: level + "%" , icon: level === now ? "check2" : "dot" , note: level === 100 ? I18n.get( "menu.volume_full" ) : "" , write: true , run: () => Volume.choose( id , level ) } ) ) ];
     } );
   },
 

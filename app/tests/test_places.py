@@ -6,8 +6,9 @@ import time
 import unittest
 from typing import Any
 
-from app.library import history , places , watched
+from app.library import history , parts , places , volumes , watched
 from app.models import api_keys , users
+from app.models.user_data import CopyOptions , IDMap
 from app.tests.route_support import RoutesTestCase
 
 NOW = 1_800_000_000.0
@@ -109,6 +110,36 @@ class PlacesRouteTest( RoutesTestCase ):
         self.assertEqual( reply[ "spot" ] , 0 )
         self.call( "POST" , "/api/watched/clear" , key=self.key , body={} )
         self.assertEqual( self.place()[ "spot" ] , 0 )
+
+    def test_a_video_keeps_its_volume( self ) -> None:
+        def put( expect: int = 200 , **values: Any ) -> None:
+            status , reply = self.call( "POST" , "/api/volumes/v1" , key=self.key , body=values )
+            self.assertEqual( status , expect , reply )
+
+        def sound() -> tuple[ int , str ]:
+            return self.place()[ "volume" ] , self.place()[ "effect" ]
+
+        self.assertEqual( sound() , ( 100 , "" ) )
+        put( volume=0 )
+        self.assertEqual( sound() , ( 0 , "" ) )
+        put( volume=40 )
+        self.send( ( 0 , 0 , 300 , 0 ) )
+        put( effect="off" )
+        put( captions="on" )
+        self.assertEqual( self.place()[ "captions" ] , "on" )
+        self.assertEqual( sound() , ( 40 , "off" ) )
+        self.assertEqual( self.place( "v2" )[ "volume" ] , 100 )
+        put( volume=101 , expect=400 )
+        put( effect="x" , expect=400 )
+        self.assertEqual( volumes.of_video( self.store , self.admin.id , "v1" ) , volumes.Sound() )
+        with self.store.transaction() as tx:
+            for copied in ( 1 , 0 ):
+                self.assertEqual( parts._copy_by_export( parts.export_volumes , parts.import_volumes )( tx , self.user , self.admin , IDMap() , CopyOptions() ).copied , copied )
+        self.assertEqual( volumes.of_video( self.store , self.admin.id , "v1" ) , volumes.Sound( 40 , "off" , "on" ) )
+        put( volume=100 , effect="" , captions="" )
+        self.assertEqual( sound() , ( 100 , "" ) )
+        self.store.delete( "users" , self.admin.id )
+        self.assertEqual( ( volumes.sweep( self.store ) , volumes.sweep( self.store ) ) , ( 1 , 0 ) )
 
     def test_places_of_a_deleted_account_go( self ) -> None:
         self.send( ( 0 , 0 , 300 , 0 ) )

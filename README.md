@@ -6,6 +6,9 @@ You can also edit your playlists, subscriptions, likes and own channel on YouTub
 
 ## Features
 
+- **Player:** plays YouTube videos and direct links to audio or video in one queue, on computers, iPhone and iPad. It remembers every place you left a video at. Devices of one account that play the same playlist stay in step.
+- **Volume, captions and sound for each video:** a volume in percent of the device's own, captions on or off, and YouTube's Stable volume or Voice boost where the extension runs and YouTube offers them. An iPhone does not let a page change the volume of a YouTube video, so there the player tells you to turn it down.
+- **Playlists of its own:** kept in the app, not on YouTube. They can fill themselves every day from what you watch, and each has an address you can put on a Home Screen.
 - **Library:** search and filter the videos from every channel you subscribe to.
 - **Subscriptions and playlists:** synced from YouTube every hour, or on request. New uploads are found through YouTube's free channel feeds.
 - **Playlist editing:** create, rename, delete and re-cover playlists; add, remove, reorder, move and copy videos, one or many at a time.
@@ -71,6 +74,8 @@ The extension works in Chrome, Edge and other Chromium browsers, version 116 or 
 3. Press **Make a connection code** on the **Connections** screen, then paste the code into the extension's popup.
 
 It records the videos played in that browser. Every half hour it also copies your YouTube history page, which covers your other devices. It also copies the list of videos on your YouTube homepage, for the **Today** screen. In the popup you can pause everything, or switch off either copy.
+
+From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set.
 
 Chrome does not update an unpacked extension by itself. For a new version, download it again, replace the folder's contents and press reload on `chrome://extensions`.
 

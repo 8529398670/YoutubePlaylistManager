@@ -139,6 +139,19 @@ const PlayerYouTube = {
     const data = this.data();
     return data.isLive ? 0 : this.player.getDuration() || 0;
   },
+  frame() { return Dom.get( "player-youtube" ).querySelector( "iframe" ); },
+  // Null while the player cannot say.
+  volume() {
+    const now = this.ready ? this.player.getVolume() : null;
+    return Number.isFinite( now ) ? now : null;
+  },
+  // Null until the video's list of captions is there.
+  captions() {
+    if ( !this.ready || !( this.player.getOptions() || [] ).includes( "captions" ) ) return null;
+    return { all: this.player.getOption( "captions" , "tracklist" ) || [] , now: this.player.getOption( "captions" , "track" ) || {} };
+  },
+  setCaptions( track ) { this.player.setOption( "captions" , "track" , track ); },
+  setVolume( level ) { this.player.setVolume( level ); },
   rate() { return this.ready ? this.player.getPlaybackRate() || 1 : 1; },
   setRate( rate ) { if ( this.ready ) this.player.setPlaybackRate( rate ); },
 

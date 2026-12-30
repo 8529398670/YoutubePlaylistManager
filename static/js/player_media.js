@@ -5,21 +5,60 @@ const PlayerMedia = {
   // While the silent sound plays, nothing it does is news.
   quiet: false,
   native: false,
+  // Whether the element that plays is the one behind the sound mixer.
+  soft: false,
+  mixer: null,
+  // Links whose site does not let the mixer have them: it would be silent.
+  refused: new Set(),
+  last: null,
   heard: () => {},
 
-  element() { return Dom.get( "player-media" ); },
+  // A link that went through the mixer once always does, so that is an element
+  // of its own: the other links must not depend on it.
+  element() { return Dom.get( this.soft ? "player-media-soft" : "player-media" ); },
 
-  init() {
-    const media = this.element();
+  show( shown ) {
+    Dom.show( Dom.get( "player-media" ) , shown && !this.soft );
+    Dom.show( Dom.get( "player-media-soft" ) , shown && this.soft );
+  },
+
+  init() { [ "player-media" , "player-media-soft" ].forEach( ( id ) => this.listen( Dom.get( id ) ) ); },
+
+  listen( media ) {
     const say = ( name , what ) => media.addEventListener( name , () => {
-      if ( !this.quiet && media.src ) this.heard( what );
+      if ( !this.quiet && media.src && media === this.element() ) this.heard( what );
     } );
     say( "playing" , "playing" );
     say( "pause" , "paused" );
     say( "ended" , "ended" );
     media.addEventListener( "error" , () => {
-      if ( !this.quiet && media.getAttribute( "src" ) ) this.heard( "error" , "media" );
+      if ( this.quiet || !media.getAttribute( "src" ) || media !== this.element() ) return;
+      if ( this.soft && !this.refused.has( this.last.item.url ) ) {
+        this.refused.add( this.last.item.url );
+        this.load( this.last.item , this.last.at , this.last.play , !this.native );
+      } else this.heard( "error" , "media" );
     } );
+  },
+
+  // Only where the volume of an element cannot be changed (Volume.locked).
+  wantsSoft( item = this.last && this.last.item ) {
+    return Boolean( item && item.url && Volume.level < 100 && Volume.locked() && window.AudioContext && !this.refused.has( item.url ) );
+  },
+
+  setVolume( level ) {
+    if ( this.mixer ) this.mixer.gain.gain.value = level / 100;
+    if ( !Volume.locked() ) this.element().volume = level / 100;
+  },
+
+  // It makes a sound only once it was started in a tap.
+  startMixer() {
+    if ( !this.mixer ) {
+      const context = new AudioContext();
+      const gain = context.createGain();
+      context.createMediaElementSource( Dom.get( "player-media-soft" ) ).connect( gain ).connect( context.destination );
+      this.mixer = { context: context , gain: gain };
+    }
+    if ( this.mixer.context.state !== "running" ) this.mixer.context.resume().catch( () => {} );
   },
 
   // iPhone and iPad let this element start by itself only once it has played
@@ -27,6 +66,13 @@ const PlayerMedia = {
   // from a YouTube video to a link later on.
   unlock() {
     if ( this.unlocked || this.element().getAttribute( "src" ) ) return;
+    if ( Volume.locked() && window.AudioContext ) {
+      this.startMixer();
+      const other = Dom.get( "player-media-soft" );
+      other.src = URL.createObjectURL( new Blob( [ this.silence() ] , { type: "audio/wav" } ) );
+      other.play().catch( () => {} );
+    }
+    this.soft = false;
     const media = this.element();
     this.quiet = true;
     media.src = URL.createObjectURL( new Blob( [ this.silence() ] , { type: "audio/wav" } ) );
@@ -61,6 +107,15 @@ const PlayerMedia = {
 
   // inline is false for Apple's own fullscreen player.
   async load( item , at , play , inline ) {
+    this.last = { item: item , at: at , play: play };
+    const soft = this.wantsSoft( item );
+    if ( soft !== this.soft ) {
+      this.clear( this.element() );
+      this.soft = soft;
+      this.show( true );
+    }
+    if ( soft ) this.startMixer();
+    this.setVolume( Volume.level );
     const media = this.element();
     this.quiet = false;
     this.native = !inline;
@@ -72,6 +127,7 @@ const PlayerMedia = {
 
   play() {
     const media = this.element();
+    if ( this.soft ) this.startMixer();
     media.play().then( () => {
       this.unlocked = true;
       // Only a video has a picture to fill the screen with.
@@ -102,8 +158,9 @@ const PlayerMedia = {
   title() { return ""; },
   channel() { return ""; },
 
-  stop() {
-    const media = this.element();
+  stop() { this.clear( this.element() ); },
+
+  clear( media ) {
     media.pause();
     media.removeAttribute( "src" );
     media.load();

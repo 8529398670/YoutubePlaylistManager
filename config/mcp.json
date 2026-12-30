@@ -5682,6 +5682,67 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Set the sound and captions of a video"
+      },
+      "description": "Kept for this video, on all your devices. It lowers the video below the device's own volume, which no web page can change. An iPhone does not let a page change a YouTube video's volume, so there the player says to turn it down. What is left out stays as it was.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "captions": {
+            "description": "Whether YouTube's captions show. Empty: as YouTube has it.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect": {
+            "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them.",
+            "enum": [
+              "",
+              "stable",
+              "voice",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          },
+          "volume": {
+            "description": "In percent of the device's volume. 100: as loud as the device is set. Left out: as it was.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "set_video_volume",
+      "route": "POST /api/volumes/{video_id}",
+      "title": "Set the sound and captions of a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Skip a video"
       },
       "description": "Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). It leaves a daily or watch playlist, and stays in one that keeps its videos.",

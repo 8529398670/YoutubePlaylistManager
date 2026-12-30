@@ -15,6 +15,9 @@ so a copy, a move to another instance, and a person's own export and import
 - skips: videos skipped, and why.
 - kinds: what the person said a video or a channel is, one line each. What the
   account says already stays.
+- volumes: how loud the person set a video, its sound setting and its
+  captions, one line each. What the account
+  set already stays.
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
@@ -29,8 +32,8 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SKIPS , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
-from app.library import history , places , watched
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.library import history , places , volumes , watched
 from app.lists import skips
 from app.lists import store as lists
 from app.mixes import kinds , recipe
@@ -384,6 +387,38 @@ def left_kinds( tx: Transaction , user: User ) -> None:
     tx.delete( BUCKET_KINDS , user.id )
 
 
+def export_volumes( tx: Transaction , user: User , out: Any ) -> None:
+    record = tx.get( BUCKET_VOLUMES , user.id ) or volumes.empty( user.id )
+    for video in sorted( { *record[ "volume" ] , *record[ "effect" ] , *record[ "captions" ] } ):
+        out.write( { "video": video , "volume": record[ "volume" ].get( video , volumes.FULL ) , "effect": record[ "effect" ].get( video , "" ) , "captions": record[ "captions" ].get( video , "" ) } )
+
+
+def import_volumes( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    report = PartReport()
+    record = tx.get( BUCKET_VOLUMES , user.id ) or volumes.empty( user.id )
+    for line in reader:
+        video , volume , effect , captions = line.get( "video" ) , line.get( "volume" ) , line.get( "effect" ) , line.get( "captions" )
+        if not isinstance( video , str ) or not VIDEO_ID.match( video ) or type( volume ) is not int or not 0 <= volume <= volumes.FULL or effect not in volumes.EFFECTS or captions not in volumes.CAPTIONS:
+            raise _bad( "volumes" , "a line needs a video, a volume from 0 to 100, an effect and captions" )
+        if any( video in record[ part ] for part in ( "volume" , "effect" , "captions" ) ):
+            report.skipped += 1
+            continue
+        if volume != volumes.FULL:
+            record[ "volume" ][ video ] = volume
+        if effect:
+            record[ "effect" ][ video ] = effect
+        if captions:
+            record[ "captions" ][ video ] = captions
+        report.copied += 1
+    if report.copied:
+        tx.put( BUCKET_VOLUMES , user.id , record )
+    return report
+
+
+def left_volumes( tx: Transaction , user: User ) -> None:
+    tx.delete( BUCKET_VOLUMES , user.id )
+
+
 # ---------------------------------------------------------------------------
 # playlists and subscriptions
 # ---------------------------------------------------------------------------
@@ -523,6 +558,7 @@ register_user_data( "places" , _copy_by_export( export_places , import_places ) 
 register_user_data( "lists" , _copy_by_export( export_lists , import_lists ) , export=export_lists , import_=import_lists , left=left_lists , not_mirrored="each account's lists change as it watches" )
 register_user_data( "skips" , _copy_by_export( export_skips , import_skips ) , export=export_skips , import_=import_skips , left=left_skips , not_mirrored="each account's own" )
 register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , export=export_kinds , import_=import_kinds , left=left_kinds , not_mirrored="each account's own" )
+register_user_data( "volumes" , _copy_by_export( export_volumes , import_volumes ) , export=export_volumes , import_=import_volumes , left=left_volumes , not_mirrored="each account's own" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

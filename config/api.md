@@ -7383,6 +7383,7 @@ Leanings learned from the videos you added to your managed playlists and those y
 | GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
 | POST | [`/api/places`](#post-apiplaces) | Report what the player played | browser session or API key, anyone signed in |
 | GET | [`/api/places/{video_id}`](#get-apiplacesvideo_id) | Where you are in a video | browser session or API key, anyone signed in |
+| POST | [`/api/volumes/{video_id}`](#post-apivolumesvideo_id) | Set the sound and captions of a video | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
 | POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete the watch history and progress | browser session or API key, anyone signed in |
@@ -7468,7 +7469,9 @@ Where to open a video, and the places it was left at. An accidental jump does no
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `captions` | string | yes | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
 | `duration` | number | yes |  | 0 when it is not known. |
+| `effect` | string | yes | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
 | `finished` | boolean | yes |  |  |
 | `guessed` | boolean | yes |  | Whether spot comes from your YouTube history page, because the video was never played here. |
 | `spot` | number | yes |  | Where to open the video, in seconds. 0 when it was finished or never played. |
@@ -7477,6 +7480,40 @@ Where to open a video, and the places it was left at. An accidental jump does no
 | `trail[].device` | string | yes |  | The kind of device, such as iPad. |
 | `trail[].left_at` | string (date-time) | yes |  |  |
 | `video_id` | string | yes |  |  |
+| `volume` | integer | yes |  | How loud to play it, in percent of the device's volume. |
+
+### POST /api/volumes/{video_id}
+
+Set the sound and captions of a video
+
+Kept for this video, on all your devices. It lowers the video below the device's own volume, which no web page can change. An iPhone does not let a page change a YouTube video's volume, so there the player says to turn it down. What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_video_volume`](mcp.md#set_video_volume) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
+| `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### GET /api/watched
 

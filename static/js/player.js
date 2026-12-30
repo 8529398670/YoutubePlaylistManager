@@ -76,6 +76,7 @@ const Player = {
 
   init() {
     PlayerMedia.init();
+    Volume.init();
     [ PlayerYouTube , PlayerMedia ].forEach( ( driver ) => {
       driver.heard = ( what , detail ) => { if ( this.driver === driver ) this.onHeard( what , detail ); };
     } );
@@ -580,7 +581,8 @@ const Player = {
     if ( this.driver && this.driver !== driver ) this.driver.stop();
     this.driver = driver;
     Dom.show( Dom.get( "player-youtube" ) , driver === PlayerYouTube );
-    Dom.show( Dom.get( "player-media" ) , driver === PlayerMedia );
+    PlayerMedia.show( driver === PlayerMedia );
+    Volume.begin( place );
     try {
       await driver.load( item , at , options.play , this.screen() !== "apple" );
     } catch ( error ) {
@@ -729,6 +731,7 @@ const Player = {
   onHeard( what , detail ) {
     if ( what === "playing" && this.driver.current() ) {
       this.loading = false;
+      Volume.playing();
       Dom.get( "player" ).classList.remove( "player-blocked" );
       const rate = Together.lead || !Together.state ? Number( this.setting( "rate" , "1" ) ) : Together.state.rate;
       // YouTube starts every video at its usual speed.
@@ -742,6 +745,7 @@ const Player = {
       this.say( I18n.get( this.driver === PlayerYouTube ? "player.tap_video" : "player.tap_play" ) );
     }
     if ( what === "error" ) this.failed( detail );
+    if ( what === "other" ) Volume.apply();
     this.look();
     if ( what === "paused" ) {
       this.last = null;
@@ -770,6 +774,8 @@ const Player = {
     if ( !this.item || !this.driver || this.loading ) return;
     if ( this.sleepAt > 0 && Date.now() >= this.sleepAt ) this.fallAsleep();
     Together.tick();
+    Volume.heed();
+    Volume.useCaptions();
     if ( !this.driver.playing() || !this.driver.current() ) {
       this.last = null;
       this.paintTime();
@@ -803,6 +809,13 @@ const Player = {
     if ( length > 0 && length - now.place < 20 ) this.lookAhead();
     // Apple's fullscreen has to be handed the next video before this one ends.
     if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.following() && !this.sleepAtEnd ) this.ended();
+  },
+
+  // The same link again, where it is.
+  reload() {
+    const at = this.driver.time();
+    this.last = null;
+    this.driver.load( this.item , at , !this.driver.paused() , this.screen() !== "apple" );
   },
 
   // So the next video can start at its place without a wait.
