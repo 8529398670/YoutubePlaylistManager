@@ -1019,8 +1019,10 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 
 html.player-full { overflow: hidden; scrollbar-gutter: auto; }
 /* An installed app on an iPhone or iPad has no real fullscreen, and its status
-   bar takes the page's color: black, so it goes with the video. */
+   bar takes the color of the bar at the top of the page, or else the page's:
+   black, so it goes with the video. */
 html.player-full, html.player-full body { background: #000; }
+html.player-full .app-navbar { visibility: hidden; }
 .player[data-mode="full"] { inset: 0; }
 .player[data-mode="full"] .player-in-mini { display: none; }
 .player[data-mode="full"] .player-stage { flex: 1; min-height: 200px; }
