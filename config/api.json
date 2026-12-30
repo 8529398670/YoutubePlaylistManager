@@ -2650,6 +2650,16 @@
             ],
             "type": "string"
           },
+          "design": {
+            "description": "How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm.",
+            "enum": [
+              "",
+              "calm",
+              "bar",
+              "big"
+            ],
+            "type": "string"
+          },
           "effect": {
             "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
             "enum": [
@@ -17385,6 +17395,19 @@
                               "null"
                             ]
                           },
+                          "design": {
+                            "description": "How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm.",
+                            "enum": [
+                              "",
+                              "calm",
+                              "bar",
+                              "big"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "effect": {
                             "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
                             "enum": [
@@ -25263,6 +25286,19 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "design": {
+                    "description": "How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm.",
+                    "enum": [
+                      "",
+                      "calm",
+                      "bar",
+                      "big"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "effect": {
                     "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",

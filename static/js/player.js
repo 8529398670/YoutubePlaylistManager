@@ -87,6 +87,16 @@ const Player = {
   // YouTube's own button. Not again after someone left fullscreen.
   fullAtPlay: false,
   leftFull: false,
+  // Safari did not count the tap on YouTube's frame: the next one here does it.
+  fullDue: false,
+  // Where the buttons are: under the video, or in one of the designs over it.
+  arranged: "",
+  PLACES: {
+    under: { words: [] , buttons: [ "previous" , "back60" , "back15" , "play" , "forward15" , "forward60" , "next" ] , tools: [ "skip" , "takeback" , "places" , "fullscreen" , "lock" , "more" ] , acts: [] },
+    calm: { words: [ "lock" , "more" ] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
+    bar: { words: [] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "more" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
+    big: { words: [] , buttons: [ "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "fullscreen" , "more" ] , acts: [ "takeback" , "places" , "previous" , "back60" , "forward60" ] },
+  },
   // The pauses undone lately, and the place an accidental scrub goes back to.
   undone: [],
   puttingBack: null,
@@ -120,6 +130,8 @@ const Player = {
     press( "player-part-next" , () => this.goOn( "next" , false ) );
     press( "player-lock" , () => this.toggleLock() );
     press( "player-more" , () => this.showMore( !this.more ) );
+    press( "player-more-close" , () => this.showMore( false ) );
+    press( "player-places-close" , () => this.showPlaces( false ) );
     this.initSeek();
     press( "player-strip" , () => this.touched() );
     this.initTouch();
@@ -132,10 +144,17 @@ const Player = {
       Together.goodbye();
     } );
     document.addEventListener( "visibilitychange" , () => { if ( document.hidden ) this.report( true ); } );
-    document.addEventListener( "fullscreenchange" , () => {
+    // Older Safari has only the second.
+    [ "fullscreenchange" , "webkitfullscreenchange" ].forEach( ( name ) => document.addEventListener( name , () => {
+      this.fullDue = false;
       if ( !this.fullscreenElement() ) this.leftFull = true;
       this.paintFullscreen();
-    } );
+    } ) );
+    // A tap on YouTube's frame reaches this page only as a loss of focus. It
+    // counts for fullscreen for a moment, which is over once the video plays.
+    window.addEventListener( "blur" , () => window.setTimeout( () => {
+      if ( this.fullAtPlay && this.driver === PlayerYouTube && document.activeElement === PlayerYouTube.frame() ) this.goFull( false );
+    } ) );
     window.addEventListener( "online" , () => this.send( false ) );
     window.setInterval( () => this.look() , this.TICK_MS );
     window.setInterval( () => this.report( false ) , this.REPORT_MS );
@@ -161,6 +180,7 @@ const Player = {
   touch() { return navigator.maxTouchPoints > 1; },
   // An iPad says it is a Mac.
   apple() { return /iPhone|iPod|iPad/.test( navigator.userAgent ) || ( /Mac/.test( navigator.platform ) && this.touch() ); },
+  safari() { return navigator.vendor === "Apple Computer, Inc."; },
   canFullscreen() { return Boolean( document.fullscreenEnabled || document.webkitFullscreenEnabled ); },
 
   // The ways to fill the screen here: "fill" the window, "real" fullscreen
@@ -661,12 +681,19 @@ const Player = {
   tapped() {
     const box = Dom.get( "player" );
     if ( box.dataset.mode !== "full" ) return;
+    if ( this.fullDue && this.pressedWith !== "mouse" ) {
+      this.fullDue = false;
+      this.say( "" );
+      this.goFull( true );
+      return;
+    }
     if ( this.pressedWith === "mouse" && this.isOver() && !this.locked ) {
       this.toggle();
       this.touched();
       return;
     }
     if ( this.more ) this.showMore( false );
+    else if ( this.isOver() && !Dom.get( "player-places" ).hidden ) this.showPlaces( false );
     else if ( PlayerPrefs.get( "buttons" ) !== "always" && !box.classList.contains( "player-idle" ) && this.driver && this.driver.playing() ) this.setIdle( true );
     else this.touched();
   },
@@ -919,7 +946,8 @@ const Player = {
     if ( !this.driver ) return;
     if ( this.driver.playing() ) this.driver.pause();
     else {
-      this.goFull( false );
+      // In Safari every press of play does, also after fullscreen was left.
+      this.goFull( this.safari() );
       // A link may come after a video: the tap counts for it too.
       if ( this.driver !== PlayerMedia ) PlayerMedia.unlock();
       this.driver.play();
@@ -994,7 +1022,10 @@ const Player = {
       this.loading = false;
       Volume.playing();
       Dom.get( "player" ).classList.remove( "player-blocked" );
-      if ( this.fullAtPlay ) this.goFull( false );
+      if ( this.fullAtPlay ) {
+        this.goFull( false );
+        window.setTimeout( () => this.missedFull() , 700 );
+      }
       this.fullAtPlay = false;
       const rate = Together.lead || !Together.state ? Number( this.setting( "rate" , "1" ) ) : Together.state.rate;
       // YouTube starts every video at its usual speed.
@@ -1304,6 +1335,14 @@ const Player = {
     if ( this.screen() === "real" && !this.leftFull && Dom.get( "player" ).dataset.mode === "full" ) this.enterFullscreen();
   },
 
+  // It plays, but the browser did not let it go to fullscreen.
+  missedFull() {
+    if ( this.fullscreenElement() || this.leftFull || !this.touch() || !this.isOver() || this.screen() !== "real" || Dom.get( "player" ).dataset.mode !== "full" ) return;
+    this.fullDue = true;
+    this.say( I18n.get( "player.tap_fullscreen" ) );
+    this.touched();
+  },
+
   enterFullscreen() {
     const box = Dom.get( "player" );
     const enter = box.requestFullscreen || box.webkitRequestFullscreen;
@@ -1384,6 +1423,11 @@ const Player = {
     const buttons = Dom.get( "player-show" );
     buttons.replaceChildren( ...PlayerPrefs.options( "buttons" ).map( ( each ) => option( each.value , each.label ) ) );
     buttons.addEventListener( "change" , () => PlayerPrefs.set( "buttons" , buttons.value ) );
+    [ "design" , "history" ].forEach( ( name ) => {
+      const select = Dom.get( "player-" + name );
+      select.replaceChildren( ...PlayerPrefs.options( name ).map( ( each ) => option( each.value , each.label ) ) );
+      select.addEventListener( "change" , () => PlayerPrefs.set( name , select.value ) );
+    } );
     Dom.show( Dom.get( "player-screen-box" ) , this.screens().length > 1 );
     Dom.show( Dom.get( "player-fullscreen" ) , this.canFullscreen() );
   },
@@ -1423,6 +1467,7 @@ const Player = {
     Dom.show( box , open );
     Dom.get( "player-places-button" ).setAttribute( "aria-expanded" , String( open ) );
     if ( !open || !this.item ) return;
+    if ( this.more ) this.showMore( false );
     this.report( true );
     const list = Dom.get( "player-places-list" );
     let place;
@@ -1444,6 +1489,26 @@ const Player = {
   },
 
   // ---- Drawing ----
+
+  // Puts each button where the design has it. They are the same buttons in all.
+  // Until the first tap on the video, the corners at the foot are YouTube's, so
+  // fullscreen is at the top.
+  arrange( design , cold ) {
+    if ( this.arranged === design + cold ) return;
+    this.arranged = design + cold;
+    const box = Dom.get( "player" );
+    const held = box.contains( document.activeElement ) ? document.activeElement : null;
+    const named = { previous: "player-previous" , play: "player-play" , next: "player-next" , skip: "player-skip" , takeback: "player-takeback" , places: "player-places-button" , fullscreen: "player-fullscreen" , lock: "player-lock" , more: "player-more" };
+    const jumps = { back60: -60 , back15: -15 , forward15: 15 , forward60: 60 };
+    const find = ( name ) => ( named[ name ] ? Dom.get( named[ name ] ) : box.querySelector( `[data-player-jump="${ jumps[ name ] }"]` ) );
+    const places = this.PLACES[ design ];
+    places.words.forEach( ( name ) => Dom.get( "player-shrink" ).before( find( name ) ) );
+    box.querySelector( ".player-buttons" ).append( ...places.buttons.map( find ) );
+    box.querySelector( ".player-foot > .player-tools" ).append( ...places.tools.map( find ) );
+    box.querySelector( ".player-acts" ).append( ...places.acts.map( find ) );
+    if ( cold ) Dom.get( "player-shrink" ).before( find( "fullscreen" ) );
+    if ( held && document.activeElement !== held ) held.focus();
+  },
 
   setMode( mode ) {
     const box = Dom.get( "player" );
@@ -1476,6 +1541,12 @@ const Player = {
     const box = Dom.get( "player" );
     const over = this.isOver();
     box.dataset.buttons = over ? "over" : PlayerPrefs.get( "buttons" ) === "fold" ? "fold" : "always";
+    box.dataset.design = over ? PlayerPrefs.get( "design" ) : "";
+    this.arrange( over ? box.dataset.design : "under" , over && this.cold() );
+    if ( !over && this.more ) this.showMore( false );
+    Dom.show( Dom.get( "player-design-box" ) , over );
+    Dom.show( Dom.get( "player-history-box" ) , this.driver === PlayerYouTube );
+    [ "design" , "history" ].forEach( ( name ) => { Dom.get( "player-" + name ).value = PlayerPrefs.get( name ); } );
     // Where nothing else has a bar to choose a place on.
     box.dataset.seek = String( over || this.driver === PlayerMedia || PlayerYouTube.bare );
     box.dataset.shade = String( over && !this.loading && !this.cold() );
@@ -1547,6 +1618,7 @@ const Player = {
       play.dataset.playing = String( playing );
       play.querySelector( "i" ).className = playing ? "bi bi-pause-fill" : "bi bi-play-fill";
       play.setAttribute( "aria-label" , I18n.get( playing ? "player.pause" : "player.play" ) );
+      Dom.text( Dom.get( "player-play-word" ) , I18n.get( playing ? "player.pause" : "player.play" ) );
     }
     const length = this.driver.length();
     const left = this.item && this.item.limit > 0 ? Managed.words( "player.time_left" , { time: Videos.length( Math.max( 0 , Math.ceil( this.item.limit - this.spent ) ) ) } ) : "";

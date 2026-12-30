@@ -2538,7 +2538,7 @@
         </div>
         <button id="player-shrink" type="button" class="btn player-small player-in-full" data-i18n-attr="aria-label:player.shrink,title:player.shrink"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         <button id="player-expand" type="button" class="btn player-small player-in-mini" data-i18n-attr="aria-label:player.expand,title:player.expand"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
-        <button id="player-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close,title:player.close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        <button id="player-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close,title:player.close"><i class="bi bi-x-lg" aria-hidden="true"></i> <span class="player-word" data-i18n="player.word_close"></span></button>
       </div>
       <p id="player-says" class="player-says" role="status"></p>
       <div id="player-offer" class="player-offer" role="alert" hidden>
@@ -2557,14 +2557,15 @@
         <span data-i18n="player.unlock"></span>
       </div>
       <button id="player-strip" type="button" class="btn player-strip" data-i18n-attr="aria-label:player.show_buttons"><i class="bi bi-chevron-up" aria-hidden="true"></i> <span id="player-strip-title" class="player-title"></span></button>
+      <div class="player-foot">
       <div class="player-buttons">
-        <button id="player-previous" type="button" class="btn player-in-full" data-i18n-attr="aria-label:player.previous,title:player.previous"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+        <button id="player-previous" type="button" class="btn player-in-full" data-i18n-attr="aria-label:player.previous,title:player.previous"><i class="bi bi-skip-start-fill" aria-hidden="true"></i> <span class="player-word" data-i18n="player.word_previous"></span></button>
         <button type="button" class="btn player-in-full" data-player-jump="-60" data-i18n-attr="aria-label:player.back_60,title:player.back_60"><i class="bi bi-chevron-double-left" aria-hidden="true"></i><span>60</span></button>
-        <button type="button" class="btn player-big" data-player-jump="-15" data-i18n-attr="aria-label:player.back_15,title:player.back_15"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>15</span></button>
-        <button id="player-play" type="button" class="btn player-big player-main" data-i18n-attr="aria-label:player.play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-        <button type="button" class="btn player-big" data-player-jump="15" data-i18n-attr="aria-label:player.forward_15,title:player.forward_15"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>15</span></button>
+        <button type="button" class="btn player-big" data-player-jump="-15" data-i18n-attr="aria-label:player.back_15,title:player.back_15"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="player-number">15</span> <span class="player-word" data-i18n="player.word_back"></span></button>
+        <button id="player-play" type="button" class="btn player-big player-main" data-i18n-attr="aria-label:player.play"><i class="bi bi-play-fill" aria-hidden="true"></i> <span id="player-play-word" class="player-word"></span></button>
+        <button type="button" class="btn player-big" data-player-jump="15" data-i18n-attr="aria-label:player.forward_15,title:player.forward_15"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span class="player-number">15</span> <span class="player-word" data-i18n="player.word_forward"></span></button>
         <button type="button" class="btn player-in-full" data-player-jump="60" data-i18n-attr="aria-label:player.forward_60,title:player.forward_60"><span>60</span><i class="bi bi-chevron-double-right" aria-hidden="true"></i></button>
-        <button id="player-next" type="button" class="btn" data-i18n-attr="aria-label:player.next,title:player.next"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+        <button id="player-next" type="button" class="btn" data-i18n-attr="aria-label:player.next,title:player.next"><i class="bi bi-skip-end-fill" aria-hidden="true"></i> <span class="player-word" data-i18n="player.word_next"></span></button>
       </div>
       <div class="player-seek-row player-in-full">
         <input id="player-seek" type="range" class="player-seek" min="0" max="1" step="1" value="0" data-i18n-attr="aria-label:player.seek">
@@ -2574,22 +2575,29 @@
         <button id="player-skip" type="button" class="btn btn-outline-light" data-i18n-attr="title:skips.button_title"><i class="bi bi-hand-thumbs-down" aria-hidden="true"></i> <span data-i18n="skips.button"></span></button>
         <button id="player-takeback" type="button" class="btn btn-outline-light"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i> <span data-i18n="player.take_back"></span></button>
         <button id="player-places-button" type="button" class="btn btn-outline-light" aria-expanded="false" aria-controls="player-places"><i class="bi bi-signpost-split" aria-hidden="true"></i> <span data-i18n="player.places"></span></button>
-        <button id="player-fullscreen" type="button" class="btn btn-outline-light" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
-        <button id="player-lock" type="button" class="btn btn-outline-light" aria-pressed="false" data-i18n-attr="title:player.lock_title"><i class="bi bi-unlock" aria-hidden="true"></i> <span data-i18n="player.lock"></span></button>
-        <button id="player-more" type="button" class="btn btn-outline-light player-more" aria-expanded="false" aria-controls="player-options"><i class="bi bi-sliders" aria-hidden="true"></i> <span data-i18n="player.more"></span></button>
+        <button id="player-fullscreen" type="button" class="btn btn-outline-light player-in-full" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> <span class="player-word" data-i18n="player.fullscreen"></span></button>
+        <button id="player-lock" type="button" class="btn btn-outline-light player-in-full" aria-pressed="false" data-i18n-attr="title:player.lock_title"><i class="bi bi-unlock" aria-hidden="true"></i> <span data-i18n="player.lock"></span></button>
+        <button id="player-more" type="button" class="btn btn-outline-light player-more player-in-full" aria-expanded="false" aria-controls="player-options"><i class="bi bi-sliders" aria-hidden="true"></i> <span data-i18n="player.more"></span></button>
       </div>
-      <div id="player-options" class="player-tools player-options player-in-full">
-        <label class="player-choice" data-write data-i18n-attr="title:player.volume_title"><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="5"> <span id="player-volume-now" class="player-volume-now"></span></label>
-        <label id="player-effect-box" class="player-choice" data-write hidden><span data-i18n="player.effect"></span> <select id="player-effect" class="form-select form-select-sm"></select></label>
-        <label id="player-captions-box" class="player-choice" data-write><span data-i18n="player.captions"></span> <select id="player-captions" class="form-select form-select-sm"></select></label>
-        <label class="player-choice"><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>
-        <label class="player-choice"><span data-i18n="player.sleep"></span> <select id="player-sleep" class="form-select form-select-sm"></select></label>
-        <label id="player-screen-box" class="player-choice"><span data-i18n="player.screen"></span> <select id="player-screen" class="form-select form-select-sm"></select></label>
-        <label class="player-choice"><span data-i18n="player.show"></span> <select id="player-show" class="form-select form-select-sm"></select></label>
-        <label id="player-together-box" class="player-choice"><span data-i18n="player.together"></span> <select id="player-together" class="form-select form-select-sm"></select></label>
+      </div>
+      <!-- Under "More" when the buttons lie over the video. -->
+      <div id="player-options" class="player-tools player-options player-in-full" role="group" data-i18n-attr="aria-label:player.more">
+        <div class="player-sheet-head"><span data-i18n="player.more"></span><button id="player-more-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close_more,title:player.close_more"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+        <div class="player-acts"></div>
+        <label class="player-choice" data-write data-i18n-attr="title:player.volume_title"><i class="bi bi-volume-up player-sign" aria-hidden="true"></i><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="5"> <span id="player-volume-now" class="player-volume-now"></span></label>
+        <label id="player-effect-box" class="player-choice" data-write hidden><i class="bi bi-soundwave player-sign" aria-hidden="true"></i><span data-i18n="player.effect"></span> <select id="player-effect" class="form-select form-select-sm"></select></label>
+        <label id="player-captions-box" class="player-choice" data-write><i class="bi bi-badge-cc player-sign" aria-hidden="true"></i><span data-i18n="player.captions"></span> <select id="player-captions" class="form-select form-select-sm"></select></label>
+        <label class="player-choice"><i class="bi bi-speedometer2 player-sign" aria-hidden="true"></i><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>
+        <label class="player-choice"><i class="bi bi-moon player-sign" aria-hidden="true"></i><span data-i18n="player.sleep"></span> <select id="player-sleep" class="form-select form-select-sm"></select></label>
+        <label id="player-screen-box" class="player-choice"><i class="bi bi-display player-sign" aria-hidden="true"></i><span data-i18n="player.screen"></span> <select id="player-screen" class="form-select form-select-sm"></select></label>
+        <label class="player-choice"><i class="bi bi-ui-radios-grid player-sign" aria-hidden="true"></i><span data-i18n="player.show"></span> <select id="player-show" class="form-select form-select-sm"></select></label>
+        <label id="player-design-box" class="player-choice"><i class="bi bi-palette player-sign" aria-hidden="true"></i><span data-i18n="player.design"></span> <select id="player-design" class="form-select form-select-sm"></select></label>
+        <label id="player-history-box" class="player-choice" data-write><i class="bi bi-clock-history player-sign" aria-hidden="true"></i><span data-i18n="player.history"></span> <select id="player-history" class="form-select form-select-sm"></select></label>
+        <label id="player-together-box" class="player-choice"><i class="bi bi-people player-sign" aria-hidden="true"></i><span data-i18n="player.together"></span> <select id="player-together" class="form-select form-select-sm"></select></label>
         <a id="player-youtube-link" class="btn btn-link" target="_blank" rel="noopener noreferrer" data-i18n="player.open_youtube"></a>
       </div>
       <div id="player-places" class="player-places" hidden>
+        <div class="player-sheet-head"><span data-i18n="player.places"></span><button id="player-places-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close_more,title:player.close_more"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
         <p class="player-under" data-i18n="player.places_description"></p>
         <div id="player-places-list"></div>
       </div>

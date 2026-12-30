@@ -1016,6 +1016,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-seek:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; border-radius: 999px; }
 .player-shade { display: none; }
 .player:not([data-buttons="over"]) .player-more { display: none; }
+.player-word, .player-sign, .player-sheet-head, .player-acts { display: none; }
+.player-foot { display: contents; }
 
 html.player-full { overflow: hidden; scrollbar-gutter: auto; }
 /* An installed app on an iPhone or iPad has no real fullscreen, and its status
@@ -1069,36 +1071,87 @@ html.player-full .app-navbar { visibility: hidden; }
 .player[data-mode="full"][data-buttons="over"].player-idle { cursor: none; }
 .player[data-mode="full"][data-buttons="over"] .player-panel > * { flex-shrink: 0; }
 .player[data-mode="full"][data-buttons="over"] .player-panel :is(button, a, input, select, label, .player-places, .player-options, .player-lockbar) { pointer-events: auto; }
-.player[data-mode="full"][data-buttons="over"] .player-buttons { display: flex; align-self: center; gap: clamp(0.25rem, 2vw, 1.25rem); margin-block: auto; }
-.player[data-mode="full"][data-buttons="over"] .player-buttons .btn { background: rgba(0, 0, 0, 0.6); }
-.player[data-mode="full"][data-buttons="over"] .player-buttons .btn:hover { background: rgba(70, 76, 82, 0.8); }
-.player[data-mode="full"][data-buttons="over"] .player-buttons .player-main { min-width: 4.75rem; min-height: 4.75rem; order: 0; background: rgba(255, 255, 255, 0.92); font-size: 2.5rem; }
-.player[data-mode="full"][data-buttons="over"] .player-tools .btn-outline-light:not([aria-pressed="true"]) { border-color: rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.6); }
+.player[data-mode="full"][data-buttons="over"] .player-word { display: none; }
+.player[data-mode="full"][data-buttons="over"] .player-foot { display: contents; }
+.player[data-mode="full"][data-buttons="over"] .player-buttons { display: flex; align-self: center; gap: clamp(0.5rem, 2.5vw, 1.75rem); margin-block: auto; }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .btn { order: 0; min-width: 3.25rem; min-height: 3.25rem; background: rgba(0, 0, 0, 0.6); font-size: 1.375rem; }
+/* Only for a mouse: after a tap, a touch screen would leave the button lit. */
+@media (hover: hover) { .player[data-mode="full"][data-buttons="over"] .player-buttons .btn:hover, .player[data-mode="full"][data-buttons="over"] .player-words .btn:hover, .player[data-mode="full"][data-buttons="over"] .player-tools .btn-outline-light:not([aria-pressed="true"]):hover { background: rgba(70, 76, 82, 0.85); } }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .player-big { flex-direction: column; gap: 0; min-width: 4.25rem; min-height: 4.25rem; font-size: 1.5rem; line-height: 1.1; }
+.player[data-mode="full"][data-buttons="over"] .player-number { font-size: 0.8125rem; }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .player-main { min-width: 5.5rem; min-height: 5.5rem; background: rgba(255, 255, 255, 0.94); font-size: 2.75rem; }
+@media (hover: hover) { .player[data-mode="full"][data-buttons="over"] .player-buttons .player-main:hover { background: #fff; } }
+.player[data-mode="full"][data-buttons="over"] .player-words { gap: 0.5rem; }
+.player[data-mode="full"][data-buttons="over"] .player-title { white-space: nowrap; }
+.player[data-mode="full"][data-buttons="over"] .player-words .btn:not(.player-in-mini), .player[data-mode="full"][data-buttons="over"] .player-foot > .player-tools .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.6); }
+.player[data-mode="full"][data-buttons="over"] .player-words .btn[aria-pressed="true"], .player[data-mode="full"][data-buttons="over"] .player-tools .btn[aria-pressed="true"] { background: #f1f1f1; color: #111; }
+/* Its picture says which way it goes. */
+.player[data-mode="full"][data-buttons="over"] #player-fullscreen[aria-pressed="true"] { background: rgba(0, 0, 0, 0.6); color: #f1f1f1; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] #player-fullscreen[aria-pressed="true"] { min-width: 2.75rem; min-height: 2.75rem; background: transparent; }
+.player[data-mode="full"][data-buttons="over"] .player-foot > .player-tools { flex-wrap: nowrap; justify-content: flex-start; gap: 0.5rem; }
+.player[data-mode="full"][data-buttons="over"] #player-fullscreen { margin-inline-start: auto; font-size: 1.125rem; }
+/* Bar: the foot is one box, with the seek bar over the buttons. */
+.player[data-mode="full"][data-buttons="over"][data-design="bar"]:not(.player-cold) .player-foot { display: grid; grid-template: "seek seek" auto "play tools" auto / 1fr auto; gap: 0.25rem 1rem; margin-top: auto; padding: 0.625rem 1rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 1.25rem; background: rgba(14, 18, 20, 0.88); pointer-events: auto; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-seek-row { grid-area: seek; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-buttons { grid-area: play; justify-self: start; gap: 0.25rem; margin: 0; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-foot > .player-tools { grid-area: tools; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-foot .btn:not(.player-main, [aria-pressed="true"]) { min-width: 2.75rem; min-height: 2.75rem; background: transparent; }
+@media (hover: hover) { .player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-foot .btn:not(.player-main, [aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.15); } }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-buttons .player-big { flex-direction: row; gap: 0.125rem; font-size: 1.25rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-buttons .player-main { min-width: 3.25rem; min-height: 3.25rem; font-size: 1.75rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] #player-fullscreen { margin-inline-start: 0; }
+.player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-shade { background: transparent; }
+/* Big: tiles with words. */
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-word { display: inline; font-size: 0.9375rem; font-weight: 500; line-height: 1.2; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-words .player-word, .player[data-mode="full"][data-buttons="over"][data-design="big"] .player-tools .player-word { font-size: inherit; font-weight: 400; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-number { display: none; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-buttons { gap: clamp(0.375rem, 1.5vw, 1rem); }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-buttons .btn { flex-direction: column; gap: 0.375rem; width: clamp(4.75rem, 15vw, 8.5rem); min-height: clamp(5rem, 15vw, 7.5rem); border-radius: 1.25rem; font-size: 2rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-buttons :is(#player-play, #player-next) i { font-size: 2.75rem; line-height: 2rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-words #player-close, .player[data-mode="full"][data-buttons="over"][data-design="big"] .player-foot > .player-tools .btn { padding-inline: 1rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-foot > .player-tools { justify-content: center; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] .player-foot > .player-tools .btn { min-height: 3rem; font-size: 1rem; }
+.player[data-mode="full"][data-buttons="over"][data-design="big"] #player-fullscreen { margin-inline-start: 0; }
 .player[data-mode="full"][data-buttons="over"] .player-under { color: #d5d9dc; }
 /* Before the first tap, the middle belongs to YouTube's play button. */
-.player[data-mode="full"][data-buttons="over"].player-cold :is(.player-buttons, .player-seek-row, .player-tools) { display: none; }
+.player[data-mode="full"][data-buttons="over"].player-cold :is(.player-buttons, .player-seek-row, .player-foot, #player-lock, #player-more) { display: none; }
 /* YouTube shows its own title there. What to do is said at the foot. */
 .player[data-mode="full"][data-buttons="over"].player-cold .player-names { visibility: hidden; }
+.player[data-mode="full"][data-buttons="over"].player-cold #player-fullscreen { margin-inline-start: 0; }
 .player[data-mode="full"][data-buttons="over"].player-cold .player-says { align-self: center; margin-top: auto; text-align: center; }
 /* A tap in Safari's fullscreen on an iPad also shows the clock along the top
    and Safari's own buttons in the left corner. */
 .player-apple[data-mode="full"][data-buttons="over"]:fullscreen .player-words { margin-top: 1.25rem; padding-left: 8.5rem; }
+/* More and Places: a sheet over the right side, one setting on each line. */
+.player[data-mode="full"][data-buttons="over"] :is(.player-options, .player-places) { position: absolute; right: max(0.75rem, env(safe-area-inset-right)); bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 3; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; padding: 0.25rem 1rem 0.75rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 1.25rem; background: #141618; }
 .player[data-mode="full"][data-buttons="over"] .player-options { display: none; }
-.player[data-mode="full"][data-buttons="over"].player-more-open .player-options { display: flex; max-height: 45vh; overflow-y: auto; }
-.player[data-mode="full"][data-buttons="over"] :is(.player-options, .player-places) { align-self: center; max-width: 52rem; padding: 0.75rem 1rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 1rem; background: rgba(20, 22, 24, 0.92); }
-.player[data-mode="full"][data-buttons="over"] .player-places { width: 100%; }
+.player[data-mode="full"][data-buttons="over"].player-more-open .player-options { display: block; }
+.player[data-mode="full"][data-buttons="over"] .player-sheet-head { display: flex; position: sticky; top: -0.25rem; z-index: 1; align-items: center; justify-content: space-between; margin-inline: -1rem; padding: 0.25rem 0.25rem 0.25rem 1rem; background: #141618; font-weight: 600; }
+.player[data-mode="full"][data-buttons="over"] .player-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-bottom: 0.5rem; }
+.player[data-mode="full"][data-buttons="over"] .player-acts .btn { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.375rem; min-height: 2.75rem; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #f1f1f1; }
+.player[data-mode="full"][data-buttons="over"] .player-acts .player-word { display: inline; font-size: 1rem; font-weight: 400; }
+.player[data-mode="full"][data-buttons="over"] .player-choice { display: flex; gap: 0.625rem; min-height: 3rem; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #f1f1f1; font-size: 1rem; }
+.player[data-mode="full"][data-buttons="over"] .player-choice[hidden] { display: none; }
+.player[data-mode="full"][data-buttons="over"] .player-sign { display: inline; color: #b4b9bd; }
+.player[data-mode="full"][data-buttons="over"] .player-choice > :is(select, .player-volume) { min-width: 0; max-width: 60%; margin-inline-start: auto; }
+.player[data-mode="full"][data-buttons="over"] .player-choice > select { min-height: 2.5rem; border-color: transparent; background-color: transparent; text-align: end; text-overflow: ellipsis; }
+.player[data-mode="full"][data-buttons="over"] .player-choice > select option { background: #1b1e21; }
 /* The slider to unlock, alone at the foot of the screen. */
 .player[data-mode="full"][data-buttons="over"].player-locked .player-panel { background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 9rem); }
 .player[data-mode="full"][data-buttons="over"].player-locked .player-panel > :not(.player-lockbar) { display: none; }
 .player[data-mode="full"][data-buttons="over"] .player-lockbar:not([hidden]) { align-self: center; width: min(26rem, 100%); margin-top: auto; padding: 0.375rem 1.25rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 999px; background: rgba(20, 22, 24, 0.85); }
 @media (max-width: 600px), (max-height: 500px) {
-  .player[data-mode="full"][data-buttons="over"] .player-tools:not(.player-options) .btn span { display: none; }
-  .player[data-mode="full"][data-buttons="over"] .player-tools:not(.player-options) .btn { min-width: 2.75rem; min-height: 2.75rem; }
-  .player[data-mode="full"][data-buttons="over"] .player-buttons .btn { min-width: 2.5rem; padding: 0.25rem; }
-  .player[data-mode="full"][data-buttons="over"] .player-buttons .player-big { min-width: 3.25rem; min-height: 3.25rem; }
-  .player[data-mode="full"][data-buttons="over"] .player-buttons .player-main { min-width: 4rem; min-height: 4rem; }
-  .player[data-mode="full"][data-buttons="over"]:is(.player-more-open, :has(.player-places:not([hidden]))) .player-buttons { display: none; }
-  .player[data-mode="full"][data-buttons="over"]:is(.player-more-open, :has(.player-places:not([hidden]))) .player-seek-row { margin-top: auto; }
+  .player[data-mode="full"][data-buttons="over"]:not([data-design="big"]) :is(.player-words, .player-foot > .player-tools) .btn > span { display: none; }
+  .player[data-mode="full"][data-buttons="over"][data-design="calm"] .player-buttons .btn { min-width: 2.75rem; min-height: 2.75rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="calm"] .player-buttons .player-big { min-width: 3.5rem; min-height: 3.5rem; font-size: 1.25rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="calm"] .player-buttons .player-main { min-width: 4.5rem; min-height: 4.5rem; font-size: 2.25rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="big"] .player-foot > .player-tools .btn { flex-direction: column; flex: 1 1 0; gap: 0; min-width: 0; padding: 0.25rem; border-radius: 1rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="big"] .player-foot > .player-tools .btn span { font-size: 0.75rem; }
+}
+@media (max-width: 600px) {
+  .player[data-mode="full"][data-buttons="over"][data-design="bar"]:not(.player-cold) .player-foot { grid-template: "seek" auto "play" auto "tools" auto / 1fr; padding-inline: 0.75rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-buttons { justify-self: center; gap: 0.5rem; }
+  .player[data-mode="full"][data-buttons="over"][data-design="bar"] .player-foot > .player-tools { justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) {
   .player[data-mode="full"][data-buttons="over"] :is(.player-panel, .player-shade), .player[data-mode="full"][data-buttons="over"].player-idle .player-panel { transition: none; }

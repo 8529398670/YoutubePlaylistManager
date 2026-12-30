@@ -10,6 +10,7 @@ const PlayerPrefs = {
     captions: [ "" , "on" , "off" ],
     effect: [ "" , "stable" , "voice" , "off" ],
     buttons: [ "over" , "fold" , "always" ],
+    design: [ "calm" , "bar" , "big" ],
     fullscreen: [ "on" , "off" ],
     history: [ "on" , "off" ],
   },

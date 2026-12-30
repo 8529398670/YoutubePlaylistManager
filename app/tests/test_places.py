@@ -147,7 +147,7 @@ class PlacesRouteTest( RoutesTestCase ):
             self.assertEqual( status , expect , reply )
             return reply.get( "player" )
 
-        usual = { "captions": "" , "effect": "" , "buttons": "" , "fullscreen": "" , "history": "" }
+        usual = { "captions": "" , "effect": "" , "buttons": "" , "design": "" , "fullscreen": "" , "history": "" }
         self.assertEqual( ask( "GET" ) , usual )
         ask( "POST" , { "captions": "off" } )
         self.assertEqual( ask( "POST" , { "buttons": "fold" } ) , { **usual , "captions": "off" , "buttons": "fold" } )
