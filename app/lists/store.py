@@ -60,6 +60,11 @@ LINK_ID = re.compile( r"^f-[0-9a-f]{16}$" )
 
 Item = dict[ str , Any ]
 
+# How an item plays: limit is how many seconds it plays before the next one is
+# on, start_at where it begins the first time, and it is played only from
+# from_time to to_time ("21:00"), when those are set.
+TIMING: dict[ str , Any ] = { "limit": 0 , "start_at": 0 , "from_time": "" , "to_time": "" }
+
 
 class ListError( ValueError ):
     """What was asked cannot be done, in words for the person."""
@@ -73,7 +78,7 @@ class OwnList:
     slug: str
     kind: str = KIND_KEEP
     # In order: { id , video , url , title , channel , duration , stays ,
-    # batch , day , added_at }. day is the person's own day it went in, and
+    # batch , day , added_at , and TIMING }. day is the person's own day it went in, and
     # batch whether it came as part of that day's batch.
     items: list[ Item ] = field( default_factory=list )
     # The item playing, or played last. "" is the first.
@@ -101,7 +106,11 @@ class OwnList:
     @classmethod
     def from_record( cls , record: Record ) -> "OwnList":
         known = { each.name for each in fields( cls ) }
-        return cls( **{ **{ name: value for name , value in record.items() if name in known } , **{ name: from_iso( record.get( name ) ) for name in TIMES } } )
+        found = cls( **{ **{ name: value for name , value in record.items() if name in known } , **{ name: from_iso( record.get( name ) ) for name in TIMES } } )
+        # Items from before there was a timing.
+        found.items = [ { **TIMING , **each } for each in found.items ]
+        found.gone = [ { **each , "item": { **TIMING , **each[ "item" ] } } for each in found.gone ]
+        return found
 
     def index( self , item_id: str ) -> int:
         return next( ( at for at , each in enumerate( self.items ) if each[ "id" ] == item_id ) , -1 )
@@ -243,7 +252,7 @@ def read_link( link: str ) -> tuple[ str , str , str ]:
 def new_item( video: str , url: str = "" , title: str = "" , channel: str = "" , duration: int = 0 , stays: str = "" , batch: bool = False , day: str = "" ) -> Item:
     return {
         "id": secrets.token_hex( 6 ) , "video": video , "url": url , "title": title[ :300 ] , "channel": channel[ :300 ] , "duration": duration ,
-        "stays": stays , "batch": batch , "day": day , "added_at": to_iso( utc_now() ) ,
+        "stays": stays , "batch": batch , "day": day , "added_at": to_iso( utc_now() ) , **TIMING ,
     }
 
 

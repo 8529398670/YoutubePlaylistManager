@@ -69,6 +69,10 @@ const Player = {
   // The pauses undone lately, and the place an accidental scrub goes back to.
   undone: [],
   puttingBack: null,
+  // How long this video played for its time limit, in seconds.
+  spent: 0,
+  // Whether the video that is loading is to play at once.
+  starting: false,
 
   init() {
     PlayerMedia.init();
@@ -96,7 +100,11 @@ const Player = {
     Changes.watch( "lists" , { refresh: () => this.refreshQueue() } );
     this.fillMenus();
     window.addEventListener( "nav" , ( event ) => this.onNav( event.detail.screen ) );
-    window.addEventListener( "pagehide" , () => this.report( true ) );
+    window.addEventListener( "pagehide" , () => {
+      this.report( true );
+      this.keepSpent();
+      Together.goodbye();
+    } );
     document.addEventListener( "visibilitychange" , () => { if ( document.hidden ) this.report( true ); } );
     document.addEventListener( "fullscreenchange" , () => this.paintFullscreen() );
     window.addEventListener( "online" , () => this.send( false ) );
@@ -199,6 +207,7 @@ const Player = {
     if ( chosen ) {
       this.queue = chosen.queue;
       this.useList( chosen.list );
+      if ( chosen.list ) Together.join( chosen.list , false );
     } else if ( !this.queue.includes( item ) ) {
       this.queue = [ item ];
       this.useList( null );
@@ -222,6 +231,7 @@ const Player = {
       this.list = list;
       return;
     }
+    Together.leave();
     this.list = list;
     this.told = "";
     this.setLocked( false );
@@ -235,7 +245,19 @@ const Player = {
     return rows.filter( ( row ) => !row.video.gone && row.video.kind !== "upcoming" ).map( ( row ) => this.listItem( row ) );
   },
 
-  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item }; },
+  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item , limit: row.limit , startAt: row.start_at , from: row.from_time , to: row.to_time }; },
+
+  // Whether the playlist plays it at this time of day.
+  inTime( item ) {
+    if ( !item.from && !item.to ) return true;
+    const now = new Date().toTimeString().slice( 0 , 5 );
+    const from = item.from || "00:00";
+    const to = item.to || "24:00";
+    return from <= to ? now >= from && now < to : now >= from || now < to;
+  },
+
+  // What plays after this one.
+  following() { return this.queue.slice( this.at() + 1 ).find( ( each ) => this.inTime( each ) ); },
 
   async openList( slug , play ) {
     this.report( true );
@@ -263,9 +285,24 @@ const Player = {
       this.nothing( I18n.get( "lists.nothing_to_play" ) , list.name );
       return;
     }
+    // From where it was left, and round to the top.
+    const from = Math.max( 0 , items.findIndex( ( each ) => each.entry === list.current ) );
+    const item = [ ...items.slice( from ) , ...items.slice( 0 , from ) ].find( ( each ) => this.inTime( each ) );
     this.queue = items;
     this.useList( list );
-    this.open( items.find( ( each ) => each.entry === list.current ) || items[ 0 ] , { play: play } );
+    const others = await Together.join( list , true );
+    if ( opening !== this.opening ) return;
+    const theirs = others && Together.others.length > 0 && items.find( ( each ) => each.entry === others.item );
+    if ( theirs ) {
+      this.spent = others.played;
+      this.open( theirs , { play: play || others.playing , at: Together.expected() , followed: others.playing } );
+      return;
+    }
+    if ( !item ) {
+      this.nothing( I18n.get( "lists.not_now" ) , list.name );
+      return;
+    }
+    this.open( item , { play: play } );
   },
 
   // An address with nothing behind it to play.
@@ -293,7 +330,8 @@ const Player = {
     }
     if ( !this.item || !this.list || this.list.id !== list.id ) return;
     const here = items.findIndex( ( each ) => each.entry === this.item.entry );
-    if ( here >= 0 ) items[ here ] = this.item;
+    // The same object: at() looks for it.
+    if ( here >= 0 ) items[ here ] = Object.assign( this.item , { limit: items[ here ].limit , from: items[ here ].from , to: items[ here ].to } );
     else {
       const after = this.queue.slice( this.at() + 1 ).map( ( each ) => items.findIndex( ( other ) => other.entry === each.entry ) ).find( ( at ) => at >= 0 );
       items.splice( after === undefined ? items.length : after , 0 , this.item );
@@ -308,7 +346,7 @@ const Player = {
   // Every device goes on from the video that plays.
   tellPlaying() {
     const entry = this.list && this.item.entry;
-    if ( !entry || this.told === entry ) return;
+    if ( !entry || !Together.lead || this.told === entry ) return;
     this.told = entry;
     Api.playingItem( this.list.id , entry ).catch( () => { this.told = ""; } );
   },
@@ -320,7 +358,7 @@ const Player = {
     if ( !item || !item.entry || !list ) return;
     const at = this.driver ? this.driver.time() : 0;
     this.report( true );
-    const last = !this.queue[ this.at() + 1 ];
+    const last = !this.following();
     this.next();
     try {
       await Api.skipItem( list.id , item.entry , at );
@@ -439,7 +477,7 @@ const Player = {
   playOn() {
     const opening = this.opening;
     window.setTimeout( () => {
-      if ( !this.locked || opening !== this.opening || document.hidden || !this.driver || this.driver.playing() ) return;
+      if ( !this.locked || Together.pausedByOthers() || opening !== this.opening || document.hidden || !this.driver || this.driver.playing() ) return;
       const length = this.driver.length();
       if ( length > 0 && length - this.driver.time() < 1 ) return;
       const now = Date.now();
@@ -473,8 +511,10 @@ const Player = {
   async open( item , options ) {
     this.report( true );
     const opening = this.opening += 1;
+    if ( !options.followed && ( !this.item || this.item.entry !== item.entry || !item.entry ) ) this.spent = this.keptSpent( item );
     this.item = item;
     this.loading = true;
+    this.starting = Boolean( options.play );
     this.run = null;
     this.stretch = null;
     this.last = null;
@@ -495,10 +535,13 @@ const Player = {
     }
     if ( opening !== this.opening ) return;
     const waiting = this.waitingSpot( item.id );
-    const at = options.at !== undefined ? options.at : waiting !== null ? waiting : place ? place.spot : 0;
+    // Never played here: it begins where the playlist says.
+    const fresh = item.startAt > 0 && waiting === null && place && !place.finished && place.trail.length === 0;
+    const at = options.at !== undefined ? options.at : waiting !== null ? waiting : fresh ? item.startAt : place ? place.spot : 0;
+    if ( !options.followed ) Together.opened( item , at , options.play , options.auto );
     this.spot = at;
     this.left = place ? place.trail.map( ( each ) => each.at ).reverse().filter( ( each ) => Math.abs( each - at ) > this.JOIN_SECONDS ) : [];
-    if ( at > this.JOIN_SECONDS ) this.say( Managed.words( place && place.guessed ? "player.resumed_guess" : "player.resumed" , { time: Videos.length( Math.floor( at ) ) } ) );
+    if ( at > this.JOIN_SECONDS && !options.followed && !fresh ) this.say( Managed.words( place && place.guessed ? "player.resumed_guess" : "player.resumed" , { time: Videos.length( Math.floor( at ) ) } ) );
     const driver = item.url ? PlayerMedia : PlayerYouTube;
     if ( this.driver && this.driver !== driver ) this.driver.stop();
     this.driver = driver;
@@ -515,17 +558,49 @@ const Player = {
 
   // Goes on to another video of the queue. The address follows while the
   // player fills the window; it is not a step for the Back button.
-  go( item ) {
+  go( item , auto ) {
     if ( Dom.get( "player" ).dataset.mode === "full" && Nav.current() === "watch" ) window.history.replaceState( null , "" , this.path( item.id ) );
-    this.open( item , { play: true } );
+    this.open( item , { play: true , auto: Boolean( auto ) } );
   },
 
   at() { return this.queue.indexOf( this.item ); },
 
-  next() {
-    const item = this.queue[ this.at() + 1 ];
-    if ( item ) this.go( item );
+  // auto: nobody pressed anything, the one before is over.
+  next( auto ) {
+    const item = this.following();
+    if ( item ) this.go( item , auto );
     else if ( this.driver ) this.driver.pause();
+  },
+
+  // Its time is up: the next one plays, and this one goes on from here
+  // another time.
+  timeUp() {
+    this.spent = 0;
+    this.keepSpent();
+    this.report( true );
+    if ( this.following() ) {
+      this.next( true );
+      this.say( I18n.get( "player.time_up" ) );
+      return;
+    }
+    this.setLocked( false );
+    this.driver.pause();
+    this.say( I18n.get( "lists.over" ) );
+    if ( this.list ) Api.playingItem( this.list.id , "" ).catch( () => {} );
+    this.told = "";
+  },
+
+  // A reload does not begin the time limit again.
+  keepSpent() { if ( this.item && this.item.entry && this.item.limit > 0 ) this.remember( "spent" , JSON.stringify( { entry: this.item.entry , spent: Math.round( this.spent ) , at: Date.now() } ) ); },
+
+  keptSpent( item ) {
+    if ( !item.entry || !item.limit ) return 0;
+    try {
+      const kept = JSON.parse( this.setting( "spent" , "{}" ) );
+      return kept.entry === item.entry && Date.now() - kept.at < 6 * 3600 * 1000 ? kept.spent : 0;
+    } catch ( error ) {
+      return 0;
+    }
   },
 
   previous() {
@@ -579,6 +654,24 @@ const Player = {
     this.meant = { place: place , at: performance.now() };
     this.driver.seek( place );
     this.offer( false );
+    Together.acted( true );
+  },
+
+  // To where the other devices are. No place to come back from.
+  follow( to ) {
+    this.meant = { place: to , at: performance.now() };
+    this.returning = true;
+    this.driver.seek( Math.max( 0 , to ) );
+  },
+
+  // From here on it is a new playing: another device told of the last part, or
+  // will tell of the next.
+  freshRun() {
+    if ( !this.run ) return;
+    this.run = null;
+    this.stretch = null;
+    this.last = null;
+    this.spot = this.driver ? this.driver.time() : 0;
   },
 
   jump( by ) { if ( this.driver ) this.seek( this.driver.time() + by ); },
@@ -603,7 +696,7 @@ const Player = {
     if ( what === "playing" && this.driver.current() ) {
       this.loading = false;
       Dom.get( "player" ).classList.remove( "player-blocked" );
-      const rate = Number( this.setting( "rate" , "1" ) );
+      const rate = Together.lead || !Together.state ? Number( this.setting( "rate" , "1" ) ) : Together.state.rate;
       // YouTube starts every video at its usual speed.
       if ( this.driver.rate() !== rate ) this.driver.setRate( rate );
       this.tellPlaying();
@@ -621,26 +714,28 @@ const Player = {
       this.report( true );
       if ( this.locked ) this.playOn();
     }
+    if ( what === "playing" || what === "paused" ) Together.acted( false );
     if ( what === "ended" ) this.ended();
     this.paint();
   },
 
   failed( code ) {
     const key = { 100: "player.error_gone" , 101: "player.error_blocked" , 150: "player.error_blocked" , media: "player.error_media" }[ code ] || "player.error_other";
-    const more = Boolean( this.queue[ this.at() + 1 ] );
+    const more = Boolean( this.following() );
     this.say( I18n.get( key ) + ( more ? " " + I18n.get( "player.error_next" ) : "" ) );
     if ( !more ) {
       this.setLocked( false );
       return;
     }
     const opening = this.opening;
-    window.setTimeout( () => { if ( opening === this.opening ) this.next(); } , 4000 );
+    window.setTimeout( () => { if ( opening === this.opening ) this.next( true ); } , 4000 );
   },
 
   // Four times a second: did it play on from the last look, or jump?
   look() {
     if ( !this.item || !this.driver || this.loading ) return;
     if ( this.sleepAt > 0 && Date.now() >= this.sleepAt ) this.fallAsleep();
+    Together.tick();
     if ( !this.driver.playing() || !this.driver.current() ) {
       this.last = null;
       this.paintTime();
@@ -656,6 +751,7 @@ const Player = {
         this.stretch.end = now.place;
       }
       this.stretch.until = Date.now() / 1000;
+      if ( this.last ) this.spent += ( now.at - this.last.at ) / 1000;
       this.offerIfSettled();
     } else this.begin( now.place );
     this.last = now;
@@ -666,14 +762,18 @@ const Player = {
     }
     this.paintTime();
     const length = this.driver.length();
+    if ( this.item.limit > 0 && this.spent >= this.item.limit && Together.lead ) {
+      this.timeUp();
+      return;
+    }
     if ( length > 0 && length - now.place < 20 ) this.lookAhead();
     // Apple's fullscreen has to be handed the next video before this one ends.
-    if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.queue[ this.at() + 1 ] && !this.sleepAtEnd ) this.ended();
+    if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.following() && !this.sleepAtEnd ) this.ended();
   },
 
   // So the next video can start at its place without a wait.
   async lookAhead() {
-    const item = this.queue[ this.at() + 1 ];
+    const item = this.following();
     if ( !item || ( this.ahead && this.ahead.id === item.id ) ) return;
     this.ahead = { id: item.id , place: null };
     try {
@@ -696,6 +796,8 @@ const Player = {
   begin( place ) {
     const meant = Boolean( this.meant && performance.now() - this.meant.at < 10000 && Math.abs( place - this.meant.place ) < 10 );
     this.meant = null;
+    // Scrubbed in YouTube's own player.
+    if ( !meant && this.stretch ) Together.acted( true );
     let before = this.stretch;
     // A moment on the way to somewhere is no stretch.
     if ( before && before.end - before.start < 0.5 && this.run.stretches.length > 1 ) {
@@ -758,7 +860,7 @@ const Player = {
       this.fallAsleep();
       return;
     }
-    if ( this.queue[ this.at() + 1 ] ) this.next();
+    if ( this.following() ) this.next( true );
     else {
       this.setLocked( false );
       if ( this.list ) this.say( I18n.get( "lists.over" ) );
@@ -776,7 +878,9 @@ const Player = {
   // stopped: a pause, the end, another video or leaving the page.
   report( stopped ) {
     const run = this.run;
-    if ( !run || !this.item || run.stretches.length === 0 ) return;
+    // Another device tells of this playing.
+    if ( !run || !this.item || run.stretches.length === 0 || !Together.lead ) return;
+    this.keepSpent();
     const moved = run.reported !== run.seconds + ":" + run.n;
     if ( !moved && !( stopped && !run.told ) ) return;
     run.reported = run.seconds + ":" + run.n;
@@ -912,6 +1016,17 @@ const Player = {
     rate.addEventListener( "change" , () => {
       this.remember( "rate" , rate.value );
       if ( this.driver ) this.driver.setRate( Number( rate.value ) );
+      Together.acted( false );
+    } );
+    const together = Dom.get( "player-together" );
+    together.replaceChildren( ...[ "on" , "off" ].map( ( each ) => option( each , I18n.get( "player.together_" + each ) ) ) );
+    together.value = Together.on() ? "on" : "off";
+    together.addEventListener( "change" , () => {
+      this.remember( "together" , together.value );
+      if ( together.value === "off" ) Together.leave();
+      // The others are asked first: this one goes to them.
+      else if ( this.list ) Together.join( this.list , true ).then( ( others ) => ( others ? Together.apply() : Together.acted( false ) ) );
+      this.paint();
     } );
     const sleep = Dom.get( "player-sleep" );
     sleep.replaceChildren( option( "" , I18n.get( "player.sleep_off" ) ) , option( "end" , I18n.get( "player.sleep_end" ) ) ,
@@ -987,7 +1102,7 @@ const Player = {
     const known = place !== undefined && place > 0;
     Dom.show( Dom.get( "player-offer-back" ) , known );
     if ( known ) Dom.text( Dom.get( "player-offer-back" ) , Managed.words( "player.offer_back" , { time: Videos.length( Math.floor( place ) ) } ) );
-    Dom.show( Dom.get( "player-offer-next" ) , Boolean( this.queue[ this.at() + 1 ] ) );
+    Dom.show( Dom.get( "player-offer-next" ) , Boolean( this.following() ) );
   },
 
   paint() {
@@ -999,11 +1114,12 @@ const Player = {
     Dom.text( Dom.get( "player-title" ) , title );
     const count = this.queue.length > 1 ? Managed.words( "player.position" , { at: this.at() + 1 , count: this.queue.length } ) : "";
     Dom.text( Dom.get( "player-strip-title" ) , title );
-    Dom.text( Dom.get( "player-under" ) , [ this.item.channel || ( this.driver ? this.driver.channel() : "" ) , this.list ? this.list.name : "" , count ].filter( Boolean ).join( " · " ) );
+    Dom.text( Dom.get( "player-under" ) , [ this.item.channel || ( this.driver ? this.driver.channel() : "" ) , this.list ? this.list.name : "" , count , Together.words() ].filter( Boolean ).join( " · " ) );
     const outside = Dom.get( "player-youtube-link" );
     Dom.show( outside , !this.item.url );
     outside.href = Videos.url( this.item.id );
-    Dom.get( "player-next" ).disabled = !this.queue[ this.at() + 1 ];
+    Dom.get( "player-next" ).disabled = !this.following();
+    Dom.show( Dom.get( "player-together-box" ) , Boolean( this.list ) );
     Dom.show( Dom.get( "player-skip" ) , Boolean( this.list && this.item.entry ) );
     const lock = Dom.get( "player-lock" );
     Dom.show( lock , this.canLock() );
@@ -1030,7 +1146,8 @@ const Player = {
       play.setAttribute( "aria-label" , I18n.get( playing ? "player.pause" : "player.play" ) );
     }
     const length = this.driver.length();
-    const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" );
+    const left = this.item && this.item.limit > 0 ? Managed.words( "player.time_left" , { time: Videos.length( Math.max( 0 , Math.ceil( this.item.limit - this.spent ) ) ) } ) : "";
+    const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( left ? " · " + left : "" );
     const time = Dom.get( "player-time" );
     if ( time.textContent !== words ) Dom.text( time , words );
   },

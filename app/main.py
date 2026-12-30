@@ -34,7 +34,7 @@ from app.core.skill_origin import skill_origin
 from app.edits import job as edits_job
 from app.library import parts  # noqa: F401 - registers the library's parts of an account's data
 from app.library import sync
-from app.lists import keeping
+from app.lists import keeping , together
 from app.playlists import job as playlist_job
 from app.models import webhooks as webhook_models
 from app.routes import build_routes
@@ -185,6 +185,8 @@ def build_app(
     app.state.jobs = registry
     app.state.webhooks = dispatcher
     app.state.changes = notifier
+    # Devices playing one playlist in step (app/lists/together.py).
+    app.state.together = together.Rooms()
     app.state.log_hubs = log_hubs
     app.state.metrics = measured
     app.state.language = lang
@@ -252,6 +254,7 @@ def serve( version: str ) -> None:
         """Before uvicorn waits for connections: it would otherwise wait the
         full 10 seconds for a request that is never going to finish."""
         app.state.changes.close()
+        app.state.together.close()
         app.state.log_hubs.close()
         if reload_watcher is not None:
             reload_watcher.close()

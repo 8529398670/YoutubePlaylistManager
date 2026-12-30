@@ -5790,9 +5790,13 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 | POST | [`/api/lists/{name}/items/rename`](#post-apilistsnameitemsrename) | Name a direct link | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/restore`](#post-apilistsnameitemsrestore) | Put videos back in a playlist of your own | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/stays`](#post-apilistsnameitemsstays) | Say how long videos stay | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/timing`](#post-apilistsnameitemstiming) | Say how long and when videos play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist ready to play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/playing`](#post-apilistsnameplaying) | Say which video is playing | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/skip`](#post-apilistsnameskip) | Skip a video | browser session or API key, anyone signed in |
+| GET | [`/api/lists/{name}/together`](#get-apilistsnametogether) | Hear what your other devices play | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/together`](#post-apilistsnametogether) | Tell your other devices what this one plays | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/together/leave`](#post-apilistsnametogetherleave) | Stop following your other devices | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/undelete`](#post-apilistsnameundelete) | Bring back a deleted playlist | browser session or API key, anyone signed in |
 | GET | [`/api/skipped`](#get-apiskipped) | List skipped videos | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/undo`](#post-apiskippedvideo_idundo) | Take back a skip | browser session or API key, anyone signed in |
@@ -6145,6 +6149,41 @@ For single videos, whatever the playlist's kind.
 |---|---|---|---|---|
 | `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
 
+### POST /api/lists/{name}/items/timing
+
+Say how long and when videos play
+
+For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_own_playlist_timing`](mcp.md#set_own_playlist_timing) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `from_time` | string | no |  | A time of day such as 21:00, or empty. |
+| `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
+| `limit` | integer | no | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
+| `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
+| `to_time` | string | no |  | A time of day such as 21:00, or empty. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
 ### POST /api/lists/{name}/open
 
 Get a playlist ready to play
@@ -6199,7 +6238,7 @@ So the playlist goes on from it on every device.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `item` | string | yes |  |  |
+| `item` | string | yes |  | Empty: the playlist is over, and begins at its top the next time. |
 
 **Reply 200**: Success
 
@@ -6239,6 +6278,98 @@ Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). I
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### GET /api/lists/{name}/together
+
+Hear what your other devices play
+
+Held until another of your devices with this playlist open does something, for 25 seconds at most.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The player holds this open to stay in step with your other devices. |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `device` | query | string | no |  | A random name for this open player. |
+| `label` | query | string | no | at most 40 characters | The kind of device, such as iPad. |
+| `mark` | query | string | no | at most 120 characters | From the last answer. Empty: answer at once. |
+
+**Reply 200**: Success
+
+[`Together`](#together).
+
+### POST /api/lists/{name}/together
+
+Tell your other devices what this one plays
+
+Your other devices with this playlist open do the same.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the player when you play, pause, jump or change the video. |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device` | string | yes |  | A random name for this open player. |
+| `item` | string | yes |  |  |
+| `label` | string | no | at most 40 characters | The kind of device, such as iPad. |
+| `place` | number | yes | 0 to 1000000 |  |
+| `played` | number | no | 0 to 1000000 |  |
+| `playing` | boolean | yes |  |  |
+| `rate` | number | no | 0.1 to 16; default `1` |  |
+| `slip` | boolean | no |  | It only fell behind, and nobody asked for it. Heard from the leading device alone. |
+
+**Reply 200**: Success
+
+[`Together`](#together).
+
+### POST /api/lists/{name}/together/leave
+
+Stop following your other devices
+
+They go on without this one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the player when it is closed. |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device` | string | yes |  | A random name for this open player. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### POST /api/lists/{name}/undelete
 
@@ -8116,9 +8247,13 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `added_at` | string (date-time) | yes |  |  |
+| `from_time` | string | yes |  | The playlist passes over it before this time of day. Later than to_time: overnight. |
 | `item` | string | yes |  | Its own id in the playlist. |
 | `leaves` | string | yes | one of `keep`, `watched`, `today` | What stays comes to, with the playlist's kind. |
+| `limit` | integer | yes | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
+| `start_at` | integer | yes | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
 | `stays` | string | yes | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
+| `to_time` | string | yes |  | The playlist passes over it from this time of day on. |
 | `url` | string | yes |  | For a direct link to a sound or video file. Empty for YouTube. |
 | `video` | [`Video`](#video) | yes |  |  |
 
@@ -8389,6 +8524,20 @@ One of these:
 | `overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `surface` | string | no |  | Cards. Left out: the mode's own. |
+
+### Together
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `item` | string | yes |  | The item that is on. Empty: nothing has played yet. |
+| `lead` | boolean | yes |  | Whether this device is the one the others follow. |
+| `mark` | string | yes |  | Send it with the next wait, which is answered once this is no longer true. |
+| `others` | array of string | yes |  | The other devices. |
+| `place` | number | yes |  | Where it is at this moment, in seconds. |
+| `played` | number | yes |  | How much of its time limit is used up, in seconds. |
+| `playing` | boolean | yes |  |  |
+| `rate` | number | yes |  |  |
+| `version` | integer | yes |  | Goes up each time a device does something. |
 
 ### TransferPart
 

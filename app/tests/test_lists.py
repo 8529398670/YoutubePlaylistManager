@@ -3,6 +3,7 @@ direct links, skipping, the first import, and that no one reaches anyone
 else's."""
 from __future__ import annotations
 
+import asyncio
 import time
 import unittest
 from datetime import UTC , datetime , timedelta
@@ -13,6 +14,7 @@ from app.core.db import BUCKET_LISTS
 from app.library import owned
 from app.lists import keeping , skips
 from app.lists import store as lists
+from app.lists import together
 from app.models import api_keys , to_iso , users
 from app.tests.route_support import RoutesTestCase
 
@@ -64,6 +66,53 @@ class ListTest( unittest.TestCase ):
         for bad in ( "" , "http://example.com/a.mp3" , "javascript:alert(1)" , "file:///etc/passwd" , "https://a:b@example.com/a.mp3" , "https://example.com/a b.mp3" , "https://youtube.com/@someone" , "https://[bad" ):
             with self.assertRaises( lists.ListError , msg=bad ):
                 lists.read_link( bad )
+
+
+class RoomsTest( unittest.IsolatedAsyncioTestCase ):
+    KEY = ( "" , 1 , "list" )
+
+    def state( self , place: float = 0 , playing: bool = True ) -> together.State:
+        return together.State( "x" , place , playing , 1.0 , 0.0 )
+
+    async def here( self ) -> bool:
+        return False
+
+    async def test_a_held_request_hears_at_once( self ) -> None:
+        rooms = together.Rooms()
+        room = rooms.say( self.KEY , "one" , "iPad" , self.state() , False )
+        rooms.enter( self.KEY , "two" , "Mac" )
+        held = asyncio.create_task( rooms.wait( self.KEY , "two" , "Mac" , room.mark() , self.here ) )
+        await asyncio.sleep( 0.05 )
+        self.assertFalse( held.done() )
+        rooms.say( self.KEY , "one" , "iPad" , self.state( 9 , False ) , False )
+        heard = await asyncio.wait_for( held , 0.5 )
+        assert heard.state is not None
+        self.assertEqual( ( heard.state.place , heard.state.playing ) , ( 9 , False ) )
+
+    async def test_the_next_one_leads_when_the_leader_is_gone( self ) -> None:
+        rooms = together.Rooms()
+        room = rooms.say( self.KEY , "one" , "iPad" , self.state() , False )
+        rooms.enter( self.KEY , "two" , "Mac" )
+        room.devices[ "one" ].seen -= together.AWAY_SECONDS + 1
+        self.assertEqual( room.leader() , "two" )
+
+    async def test_an_empty_room_is_not_gone_back_to( self ) -> None:
+        rooms = together.Rooms()
+        old = rooms.say( self.KEY , "one" , "iPad" , self.state( 70 ) , False )
+        rooms.leave( self.KEY , "one" )
+        self.assertIsNone( rooms.enter( self.KEY , "one" , "iPad" ).state )
+        self.assertGreaterEqual( rooms.rooms[ self.KEY ].version , old.version - 1 )
+        rooms.leave( self.KEY , "one" )
+        rooms.enter( ( "" , 2 , "other" ) , "x" , "Mac" )
+        self.assertEqual( list( rooms.rooms ) , [ ( "" , 2 , "other" ) ] )
+
+    async def test_closing_answers_what_is_held( self ) -> None:
+        rooms = together.Rooms()
+        room = rooms.enter( self.KEY , "one" , "iPad" )
+        held = asyncio.create_task( rooms.wait( self.KEY , "one" , "iPad" , room.mark() , self.here ) )
+        await asyncio.sleep( 0.05 )
+        rooms.close()
+        await asyncio.wait_for( held , 0.5 )
 
 
 class ListsRouteTest( RoutesTestCase ):
@@ -195,6 +244,61 @@ class ListsRouteTest( RoutesTestCase ):
         for _ in range( 2 ):
             self.send( "/api/lists/mix/skip" , { "item": ids[ 0 ] } )
         self.assertEqual( ( self.shown() , self.send( "/api/skipped" )[ "skipped" ][ 0 ][ "times" ] ) , ( "a" , 2 ) )
+
+    def test_timing( self ) -> None:
+        ids = self.make( "keep" , A , B )
+        timing = { "limit": 1800 , "start_at": 90 , "from_time": "21:00" , "to_time": "02:30" }
+        self.send( "/api/lists/mix/items/timing" , { "items": [ ids[ 0 ] ] , **timing } )
+        first , second = self.send( "/api/lists/mix" )[ "items" ]
+        self.assertEqual( { name: first[ name ] for name in timing } , timing )
+        self.assertEqual( { name: second[ name ] for name in timing } , lists.TIMING )
+        for bad in ( { "from_time": "24:00" } , { "to_time": "9:00" } , { "limit": -1 } , { "limit": 100_000 } ):
+            self.send( "/api/lists/mix/items/timing" , { "items": ids , **bad } , expect=400 )
+        self.send( "/api/lists/mix/items/timing" , { "items": ids } )
+        self.assertEqual( self.send( "/api/lists/mix" )[ "items" ][ 0 ][ "limit" ] , 0 )
+
+    def test_items_from_before_there_was_a_timing( self ) -> None:
+        ids = self.make( "keep" , A , B )
+        self.send( "/api/lists/mix/items/remove" , { "items": [ ids[ 1 ] ] } )
+        for key , record in list( self.store.all( BUCKET_LISTS ) ):
+            for item in [ *record[ "items" ] , *( each[ "item" ] for each in record[ "gone" ] ) ]:
+                for name in lists.TIMING:
+                    del item[ name ]
+            with self.store.transaction() as tx:
+                tx.put( BUCKET_LISTS , key , record )
+        self.send( "/api/lists/mix/items/restore" , { "items": [ ids[ 1 ] ] } )
+        self.assertEqual( [ each[ "limit" ] for each in self.send( "/api/lists/mix" )[ "items" ] ] , [ 0 , 0 ] )
+
+    def test_a_playlist_that_is_over_begins_at_the_top( self ) -> None:
+        ids = self.make( "keep" , A , B )
+        self.send( "/api/lists/mix/playing" , { "item": ids[ 1 ] } )
+        self.send( "/api/lists/mix/playing" , { "item": "" } )
+        self.assertEqual( self.send( "/api/lists/mix/open" , {} )[ "playlist" ][ "current" ] , "" )
+
+    def test_devices_play_in_step( self ) -> None:
+        ids = self.make( "keep" , A , B )
+        ipad , mac = "device-ipad" , "device-mac"
+        path = "/api/lists/mix/together"
+        first = self.send( f"{path}?device={ipad}&label=iPad" )
+        self.assertEqual( ( first[ "item" ] , first[ "lead" ] , first[ "others" ] ) , ( "" , True , [] ) )
+        said = self.send( path , { "device": ipad , "label": "iPad" , "item": ids[ 0 ] , "place": 40 , "playing": True } )
+        heard = self.send( f"{path}?device={mac}&label=Mac" )
+        self.assertEqual( ( heard[ "item" ] , heard[ "playing" ] , heard[ "lead" ] , heard[ "others" ] ) , ( ids[ 0 ] , True , False , [ "iPad" ] ) )
+        self.assertGreaterEqual( heard[ "place" ] , 40 )
+        self.assertLess( heard[ "place" ] , 50 )
+        # Falling behind moves the others only when the leader does it.
+        slip = self.send( path , { "device": mac , "item": ids[ 0 ] , "place": 10 , "playing": True , "slip": True } )
+        self.assertEqual( ( slip[ "version" ] , slip[ "lead" ] ) , ( said[ "version" ] , False ) )
+        paused = self.send( path , { "device": mac , "label": "Mac" , "item": ids[ 1 ] , "place": 5 , "playing": False } )
+        self.assertTrue( paused[ "lead" ] )
+        # What changed since the mark is answered at once.
+        heard = self.send( f"{path}?device={ipad}&label=iPad&mark={said[ 'mark' ]}" )
+        self.assertEqual( ( heard[ "item" ] , heard[ "place" ] , heard[ "playing" ] , heard[ "lead" ] ) , ( ids[ 1 ] , 5 , False , False ) )
+        self.send( f"{path}/leave" , { "device": mac } )
+        heard = self.send( f"{path}?device={ipad}&label=iPad&mark={heard[ 'mark' ]}" )
+        self.assertEqual( ( heard[ "lead" ] , heard[ "others" ] , heard[ "item" ] ) , ( True , [] , ids[ 1 ] ) )
+        self.send( path , expect=400 )
+        self.send( f"/api/lists/none/together?device={ipad}" , expect=404 )
 
     def test_nobody_reaches_anyone_elses( self ) -> None:
         ids = self.make( "keep" , A )

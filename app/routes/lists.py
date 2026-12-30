@@ -8,7 +8,7 @@ import msgspec
 from msgspec import Meta
 from starlette.requests import Request
 
-from app.apidocs import PATH , Reply , route
+from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.db import Transaction
 from app.core.security import actor_from , manager_from , scope_from
@@ -16,10 +16,11 @@ from app.library import history , owned , places , watched
 from app.library.catalog import Catalog
 from app.lists import keeping , skips
 from app.lists import store as lists
+from app.lists import together
 from app.models import to_iso , youtube_accounts
 from app.playlists.job import of_person as youtube_of
 from app.routes.admin import OkReply
-from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store
+from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store , run
 from app.routes.library import Video , video_row
 from app.youtube import oauth , quota , web
 from app.youtube.client import ApiError , NotConnectedError
@@ -33,6 +34,9 @@ ListName = Annotated[ str , PATH , Meta( max_length=100 , description="The playl
 Name = Annotated[ str , Meta( min_length=1 , max_length=150 , pattern=r"\S" , extra={ "error": "a playlist's name must be 1-150 characters" } ) ]
 ItemID = Annotated[ str , Meta( pattern=r"^[0-9a-f]{12}$" ) ]
 Items = Annotated[ list[ ItemID ] , Meta( min_length=1 , max_length=lists.MAX_ITEMS , description="Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own." ) ]
+Limit = Annotated[ int , Meta( ge=0 , le=86_400 , description="How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end." ) ]
+StartAt = Annotated[ int , Meta( ge=0 , le=1_000_000 , description="Where it begins the first time it plays, in seconds. After that it goes on from where it was left." ) ]
+ClockTime = Annotated[ str , Meta( pattern=r"^(([01][0-9]|2[0-3]):[0-5][0-9])?$" , description="A time of day such as 21:00, or empty." ) ]
 VideoID = Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
 
 
@@ -97,6 +101,10 @@ class ListItem( Reply ):
     stays: Stays
     leaves: Annotated[ Literal[ "keep" , "watched" , "today" ] , Meta( description="What stays comes to, with the playlist's kind." ) ]
     added_at: DateTime
+    limit: Limit
+    start_at: StartAt
+    from_time: Annotated[ ClockTime , Meta( description="The playlist passes over it before this time of day. Later than to_time: overnight." ) ]
+    to_time: Annotated[ ClockTime , Meta( description="The playlist passes over it from this time of day on." ) ]
 
 
 def videos_of( request: Request , items: list[ dict[ str , Any ] ] ) -> dict[ str , Video ]:
@@ -154,7 +162,7 @@ def get_list( request: Request , body: ShowList ) -> ListReply:
     items = page.pop( "rows" )
     videos = videos_of( request , items )
     return ListReply( playlist=list_row( found , lengths( request , [ found ] ) ) , items=[
-        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] ) for each in items
+        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
     ] , **page )
 
 
@@ -381,6 +389,30 @@ def mark_items( request: Request , body: MarkItems ) -> OneList:
     return one( request , change( request , body.name , work )[ 0 ] )
 
 
+class TimeItems( RequestType , kw_only=True ):
+    name: ListName
+    items: Items
+    limit: Limit = 0
+    start_at: StartAt = 0
+    from_time: ClockTime = ""
+    to_time: ClockTime = ""
+
+
+@route(
+    "POST /api/lists/{name}/items/timing" , summary="Say how long and when videos play" ,
+    tag=TAG , errors=( 404 , ) , description="For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared." ,
+    mcp="set_own_playlist_timing" ,
+)
+def time_items( request: Request , body: TimeItems ) -> OneList:
+    def work( _: Transaction , found: lists.OwnList ) -> None:
+        wanted = set( body.items )
+        for each in found.items:
+            if each[ "id" ] in wanted:
+                each.update( { name: getattr( body , name ) for name in lists.TIMING } )
+
+    return one( request , change( request , body.name , work )[ 0 ] )
+
+
 class RenameItem( RequestType ):
     name: ListName
     item: ItemID
@@ -440,7 +472,7 @@ def open_list( request: Request , body: OpenList ) -> OneList:
 
 class PlayingItem( RequestType ):
     name: ListName
-    item: ItemID
+    item: Annotated[ str , Meta( pattern=r"^([0-9a-f]{12})?$" , description="Empty: the playlist is over, and begins at its top the next time." ) ]
 
 
 @route(
@@ -450,12 +482,106 @@ class PlayingItem( RequestType ):
 )
 def playing_item( request: Request , body: PlayingItem ) -> OkReply:
     def work( _: Transaction , found: lists.OwnList ) -> None:
-        if found.index( body.item ) >= 0:
+        if not body.item or found.index( body.item ) >= 0:
             found.current = body.item
 
     # Nobody else's screen has to be drawn again for this.
     if lists.change( get_store( request ) , me( request ) , body.name , work ) is None:
         raise Refused( 404 , "no such playlist" )
+    return OkReply( ok=True )
+
+
+# -- playing on several devices -----------------------------------------------
+
+DeviceID = Annotated[ str , Meta( pattern=r"^[A-Za-z0-9-]{8,64}$" , description="A random name for this open player." ) ]
+Label = Annotated[ str , Meta( max_length=40 , description="The kind of device, such as iPad." ) ]
+
+
+class TogetherReply( Reply ):
+    """What your devices that have this playlist open play now."""
+
+    api_name: ClassVar[ str ] = "Together"
+    mark: Annotated[ str , Meta( description="Send it with the next wait, which is answered once this is no longer true." ) ]
+    version: Annotated[ int , Meta( description="Goes up each time a device does something." ) ]
+    item: Annotated[ str , Meta( description="The item that is on. Empty: nothing has played yet." ) ]
+    place: Annotated[ float , Meta( description="Where it is at this moment, in seconds." ) ]
+    playing: bool
+    rate: float
+    played: Annotated[ float , Meta( description="How much of its time limit is used up, in seconds." ) ]
+    lead: Annotated[ bool , Meta( description="Whether this device is the one the others follow." ) ]
+    others: Annotated[ list[ str ] , Meta( description="The other devices." ) ]
+
+
+def together_reply( room: together.Room , device: str ) -> TogetherReply:
+    state = room.now() or together.State( "" , 0 , False , 1 , 0 )
+    return TogetherReply(
+        mark=room.mark() , version=room.version , item=state.item , place=state.place , playing=state.playing , rate=state.rate , played=state.played ,
+        lead=room.leader() == device , others=[ each.label for name , each in room.devices.items() if name != device ] ,
+    )
+
+
+async def room_key( request: Request , name: str ) -> together.Key:
+    found = await run( lists.called , get_store( request ) , me( request ) , name )
+    if found is None:
+        raise Refused( 404 , "no such playlist" )
+    return scope_from( request ) or "" , me( request ) , found.id
+
+
+class WaitTogether( RequestType , kw_only=True ):
+    name: ListName
+    device: Annotated[ DeviceID , QUERY ] = ""
+    label: Annotated[ Label , QUERY ] = ""
+    mark: Annotated[ str , QUERY , Meta( max_length=120 , description="From the last answer. Empty: answer at once." ) ] = ""
+
+
+@route(
+    "GET /api/lists/{name}/together" , summary="Hear what your other devices play" ,
+    tag=TAG , errors=( 400 , 404 ) , description="Held until another of your devices with this playlist open does something, for 25 seconds at most." ,
+    mcp_http="The player holds this open to stay in step with your other devices." ,
+)
+async def wait_together( request: Request , body: WaitTogether ) -> TogetherReply:
+    if not body.device:
+        raise Refused( 400 , "device is missing" )
+    key = await room_key( request , body.name )
+    room = await request.app.state.together.wait( key , body.device , body.label , body.mark , request.is_disconnected )
+    return together_reply( room , body.device )
+
+
+class SayTogether( RequestType , kw_only=True ):
+    name: ListName
+    device: DeviceID
+    label: Label = ""
+    item: ItemID
+    place: Annotated[ float , Meta( ge=0 , le=1_000_000 ) ]
+    playing: bool
+    rate: Annotated[ float , Meta( ge=0.1 , le=16 ) ] = 1
+    played: Annotated[ float , Meta( ge=0 , le=1_000_000 ) ] = 0
+    slip: Annotated[ bool , Meta( description="It only fell behind, and nobody asked for it. Heard from the leading device alone." ) ] = False
+
+
+@route(
+    "POST /api/lists/{name}/together" , summary="Tell your other devices what this one plays" ,
+    tag=TAG , errors=( 404 , ) , description="Your other devices with this playlist open do the same." ,
+    mcp_http="Sent by the player when you play, pause, jump or change the video." ,
+)
+async def say_together( request: Request , body: SayTogether ) -> TogetherReply:
+    key = await room_key( request , body.name )
+    state = together.State( body.item , body.place , body.playing , body.rate , body.played )
+    return together_reply( request.app.state.together.say( key , body.device , body.label , state , body.slip ) , body.device )
+
+
+class LeaveTogether( RequestType ):
+    name: ListName
+    device: DeviceID
+
+
+@route(
+    "POST /api/lists/{name}/together/leave" , summary="Stop following your other devices" ,
+    tag=TAG , errors=( 404 , ) , description="They go on without this one." ,
+    mcp_http="Sent by the player when it is closed." ,
+)
+async def leave_together( request: Request , body: LeaveTogether ) -> OkReply:
+    request.app.state.together.leave( await room_key( request , body.name ) , body.device )
     return OkReply( ok=True )
 
 

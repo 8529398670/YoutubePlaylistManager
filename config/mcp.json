@@ -24,6 +24,10 @@
       "route": "GET /api/extension.zip"
     },
     {
+      "reason": "The player holds this open to stay in step with your other devices.",
+      "route": "GET /api/lists/{name}/together"
+    },
+    {
       "reason": "The MCP reference itself; tools/list gives the same list.",
       "route": "GET /api/mcp.json"
     },
@@ -78,6 +82,14 @@
     {
       "reason": "The player calls this as it goes from one video to the next.",
       "route": "POST /api/lists/{name}/playing"
+    },
+    {
+      "reason": "Sent by the player when you play, pause, jump or change the video.",
+      "route": "POST /api/lists/{name}/together"
+    },
+    {
+      "reason": "Sent by the player when it is closed.",
+      "route": "POST /api/lists/{name}/together/leave"
     },
     {
       "reason": "Ends a browser session; a key has none to end.",
@@ -5035,6 +5047,66 @@
       "name": "set_own_playlist_stays",
       "route": "POST /api/lists/{name}/items/stays",
       "title": "Say how long videos stay"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say how long and when videos play"
+      },
+      "description": "For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from_time": {
+            "description": "A time of day such as 21:00, or empty.",
+            "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+            "type": "string"
+          },
+          "items": {
+            "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "limit": {
+            "description": "How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end.",
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "start_at": {
+            "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left.",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "to_time": {
+            "description": "A time of day such as 21:00, or empty.",
+            "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "set_own_playlist_timing",
+      "route": "POST /api/lists/{name}/items/timing",
+      "title": "Say how long and when videos play"
     },
     {
       "adminOnly": false,

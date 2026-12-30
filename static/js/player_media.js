@@ -90,6 +90,7 @@ const PlayerMedia = {
     const media = this.element();
     return !media.paused && !media.ended && !media.seeking && media.readyState > 2;
   },
+  paused() { return this.element().paused; },
   time() { return this.element().currentTime || 0; },
   length() {
     const length = this.element().duration;

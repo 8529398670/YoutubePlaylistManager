@@ -403,6 +403,11 @@ const Api = {
   moveItems( name , items , after ) { return this.post( this.listPath( name , "/items/move" ) , { items: items , after: after } ); },
   setStays( name , items , stays ) { return this.post( this.listPath( name , "/items/stays" ) , { items: items , stays: stays } ); },
   renameItem( name , item , title ) { return this.post( this.listPath( name , "/items/rename" ) , { item: item , title: title } ); },
+  setTiming( name , items , values ) { return this.post( this.listPath( name , "/items/timing" ) , { ...values , items: items } ); },
+  // Several devices in step (player_together.js).
+  waitTogether( name , device , label , mark ) { return this.request( this.listPath( name , "/together" ) + this.query( { device: device , label: label , mark: mark } ) ); },
+  sayTogether( name , values ) { return this.post( this.listPath( name , "/together" ) , values ); },
+  leaveTogether( name , device ) { return this.request( this.listPath( name , "/together/leave" ) , { method: "POST" , body: { device: device , csrf_token: this.csrfToken } , keepalive: true } ); },
   skipItem( name , item , at ) { return this.post( this.listPath( name , "/skip" ) , { item: item , at: Math.max( 0 , at || 0 ) } ); },
   skipped( offset )            { return this.request( "/api/skipped" + this.query( { offset: offset } ) ); },
   explainSkip( video , why )   { return this.post( "/api/skipped/" + encodeURIComponent( video ) + "/why" , { why: why } ); },

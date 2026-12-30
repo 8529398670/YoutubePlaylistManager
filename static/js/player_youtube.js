@@ -131,6 +131,8 @@ const PlayerYouTube = {
 
   seek( to ) { if ( this.ready ) this.player.seekTo( to , true ); },
   playing() { return this.ready && this.player.getPlayerState() === 1; },
+  // Not the same as not playing: it may be waiting for the network.
+  paused() { return !this.ready || [ 2 , 5 , 0 ].includes( this.player.getPlayerState() ); },
   time() { return this.ready ? this.player.getCurrentTime() || 0 : 0; },
   length() {
     if ( !this.ready ) return 0;
