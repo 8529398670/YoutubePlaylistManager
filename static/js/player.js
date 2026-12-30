@@ -1471,6 +1471,7 @@ const Player = {
     box.dataset.seek = String( over || this.driver === PlayerMedia || PlayerYouTube.bare );
     box.dataset.shade = String( over && !this.loading && !this.cold() );
     box.classList.toggle( "player-cold" , this.cold() );
+    box.classList.toggle( "player-apple" , this.apple() );
     Dom.get( "player-show" ).value = PlayerPrefs.get( "buttons" );
     Dom.get( "player-screen" ).value = this.screen();
     if ( !this.item ) return;

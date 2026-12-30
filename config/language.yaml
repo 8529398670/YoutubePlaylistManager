@@ -970,7 +970,7 @@ prefs:
   buttons_fold: "Under the video, folded away"
   buttons_always: "Under the video, always there"
   fullscreen: "Fullscreen when it plays"
-  fullscreen_help: "Not allowed in an app on an iPhone or iPad Home Screen, or in most iPhone browsers. There the video fills the window."
+  fullscreen_help: "On an iPad it works in Safari, but not in the app on the Home Screen. There, and on an iPhone, the video fills the window."
   fullscreen_on: "On"
   fullscreen_off: "Off"
 

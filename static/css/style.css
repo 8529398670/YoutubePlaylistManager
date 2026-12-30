@@ -1080,6 +1080,9 @@ html.player-full .app-navbar { visibility: hidden; }
 /* YouTube shows its own title there. What to do is said at the foot. */
 .player[data-mode="full"][data-buttons="over"].player-cold .player-names { visibility: hidden; }
 .player[data-mode="full"][data-buttons="over"].player-cold .player-says { align-self: center; margin-top: auto; text-align: center; }
+/* A tap in Safari's fullscreen on an iPad also shows the clock along the top
+   and Safari's own buttons in the left corner. */
+.player-apple[data-mode="full"][data-buttons="over"]:fullscreen .player-words { margin-top: 1.25rem; padding-left: 8.5rem; }
 .player[data-mode="full"][data-buttons="over"] .player-options { display: none; }
 .player[data-mode="full"][data-buttons="over"].player-more-open .player-options { display: flex; max-height: 45vh; overflow-y: auto; }
 .player[data-mode="full"][data-buttons="over"] :is(.player-options, .player-places) { align-self: center; max-width: 52rem; padding: 0.75rem 1rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 1rem; background: rgba(20, 22, 24, 0.92); }
