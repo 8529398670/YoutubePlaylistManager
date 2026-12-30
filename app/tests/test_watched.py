@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import zipfile
 from datetime import datetime
 from typing import Any
@@ -12,6 +13,7 @@ from app.core.db import BUCKET_USERS
 from app.library import history , owned , watched
 from app.library.catalog import Catalog
 from app.models import api_keys , users , youtube_accounts
+from app.routes.watched import EXTENSION_DIR
 from app.tests.route_support import RoutesTestCase
 
 RUN = "11111111-aaaa"
@@ -208,6 +210,9 @@ class WatchedTest( RoutesTestCase ):
         self.assertEqual( reply.status_code , 200 )
         self.assertTrue( reply.headers[ "content-type" ].startswith( "text/javascript" ) )
         self.assertTrue( reply.text.startswith( "// ==UserScript==" ) )
+        for name in ( "updateURL" , "downloadURL" ):
+            address = re.search( rf"@{name} +(\S+)" , reply.text )[ 1 ]
+            self.assertTrue( ( EXTENSION_DIR / address.rpartition( "/extension/" )[ 2 ] ).is_file() )
 
     def test_the_download_is_the_extension( self ) -> None:
         self.assertEqual( self.call( "GET" , "/api/extension.zip" )[ 0 ] , 401 )

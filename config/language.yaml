@@ -1728,7 +1728,7 @@ connections:
   sound_app_open: "and open it once. Userscripts is free and runs the same script, but can freeze Safari. Use only one of the two."
   sound_allow: "In the Settings app, open Safari, Extensions, Tampermonkey. Switch it on, and set All Websites to Allow."
   sound_script: "Open the script"
-  sound_install: "in Safari, then tap Install. If it was installed before, install it again for the newest version."
+  sound_install: "in Safari, then tap Install. From version 1.5.2 on, it updates by itself. Install it again if yours is older."
   sound_note: "Open the player in Safari itself: a Home Screen icon may not run it. When it works, the player shows a Sound choice while a YouTube video plays."
   sound_works: "Working in this browser. It last answered {when}."
   sound_silent: "Not heard from in this browser yet. Play a YouTube video here for a few seconds, then come back."

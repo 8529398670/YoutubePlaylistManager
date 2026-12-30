@@ -15,7 +15,7 @@
     },
     {
       "matches": [ "https://www.youtube.com/embed/*" ],
-      "js": [ "sound.js" ],
+      "js": [ "sound.user.js" ],
       "all_frames": true,
       "world": "MAIN",
       "run_at": "document_start"

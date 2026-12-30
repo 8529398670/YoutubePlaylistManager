@@ -2,11 +2,15 @@
 // @name        YouTube Playlist Manager: sound
 // @description Lets the app's player switch YouTube's Stable volume and Voice boost.
 // @match       https://www.youtube.com/embed/*
-// @version     1.5.1
+// @version     1.5.2
+// @updateURL   https://raw.githubusercontent.com/8529398670/YoutubePlaylistManager/master/extension/sound.user.js
+// @downloadURL https://raw.githubusercontent.com/8529398670/YoutubePlaylistManager/master/extension/sound.user.js
 // @grant       none
 // @inject-into page
 // @run-at      document-start
 // ==/UserScript==
+
+// Installed copies update from GitHub, and only when @version goes up.
 
 // Runs inside YouTube's embedded player, among the page's own scripts. The
 // app's player (static/js/volume.js) says what it wants, and hears what this

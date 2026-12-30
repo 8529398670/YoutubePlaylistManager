@@ -248,7 +248,7 @@ def get_extension( request: Request ) -> Response:
 )
 def get_sound_script( request: Request ) -> Response:
     """Its address has to end in .user.js for the Userscripts app to offer it."""
-    script = EXTENSION_DIR / "sound.js"
+    script = EXTENSION_DIR / "sound.user.js"
     if not script.is_file():
         raise Refused( 404 , "the script is not in this build" )
     return Response( script.read_bytes() , media_type="text/javascript" )

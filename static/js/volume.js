@@ -7,7 +7,7 @@
 // the player says to turn it down.
 //
 // YouTube's Stable volume and Voice boost can only be switched from inside its
-// frame, which the browser extension does (extension/sound.js).
+// frame, which the browser extension does (extension/sound.user.js).
 const Volume = {
   LEVELS: [ 100 , 80 , 60 , 40 , 20 ],
   EFFECTS: [ "" , "stable" , "voice" , "off" ],
