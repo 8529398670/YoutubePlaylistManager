@@ -77,6 +77,9 @@ BUCKET_YT_SUBSCRIPTIONS = "yt_subscriptions"
 BUCKET_YT_PLAYLISTS = "yt_playlists"
 # How much of each video a person has watched. See app/library/watched.py.
 BUCKET_WATCHED = "watched"
+# Where each person is in each video, and the places they left. See
+# app/library/places.py.
+BUCKET_PLACES = "places"
 # What a person watched, day by day. See app/library/history.py.
 BUCKET_HISTORY = "history"
 # How far each person's history is known to have no gaps.
@@ -117,6 +120,7 @@ BUCKETS = (
     BUCKET_YT_SUBSCRIPTIONS ,
     BUCKET_YT_PLAYLISTS ,
     BUCKET_WATCHED ,
+    BUCKET_PLACES ,
     BUCKET_HISTORY ,
     BUCKET_HISTORY_COMPLETE ,
     BUCKET_HISTORY_HEARD ,

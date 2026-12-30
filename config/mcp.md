@@ -78,6 +78,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_edit`](#get_edit) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | Show an edit |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
+| [`get_place`](#get_place) | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) | any key | Where you are in a video |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
@@ -1030,7 +1031,7 @@ Void your account's live login link without making a new one. Devices it already
 
 ## clear_watch_time
 
-Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.
+Deletes your whole history in this app and the progress of every video you have watched, with your place in it. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.
 
 |  |  |
 |---|---|
@@ -1333,6 +1334,22 @@ Whether the app looks after a playlist, its rules, and where its refreshing stan
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## get_place
+
+Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
 
 ## get_playlist
 
@@ -2278,6 +2295,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/owner/instances/{iid}/admins`](api.md#post-apiownerinstancesiidadmins) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/users/{user_id}/move`](api.md#post-apiownerinstancesiidusersuser_idmove) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
+| [`POST /api/places`](api.md#post-apiplaces) | Sent by the app's player while it plays. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/suggestions/homepage`](api.md#post-apisuggestionshomepage) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/watched`](api.md#post-apiwatched) | Sent by the browser extension while a video plays. |

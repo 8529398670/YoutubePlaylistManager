@@ -20739,6 +20739,298 @@
         "x-required-role": "owner"
       }
     },
+    "/api/places": {
+      "post": {
+        "description": "What the app's own player sends while it plays. Each report holds its whole playing so far, so sending one twice counts once. It fills in the watch progress and the history too.",
+        "operationId": "post_api_places",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "reports": {
+                    "description": "At most 50.",
+                    "items": {
+                      "properties": {
+                        "channel": {
+                          "description": "The channel's name.",
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "day": {
+                          "description": "The day it was watched, where the person was, as 2026-12-31.",
+                          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                          "type": "string"
+                        },
+                        "device": {
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "duration": {
+                          "description": "The video's length. 0 for a live stream.",
+                          "maximum": 10000000,
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "run": {
+                          "description": "A random name for this playing. Sending the same one again replaces what it said before.",
+                          "pattern": "^[A-Za-z0-9-]{8,64}$",
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "description": "Seconds of the video played in this playing, repeats included.",
+                          "maximum": 10000000,
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "stopped": {
+                          "description": "Whether it is paused, over or left, so open screens show it now and not only when it is.",
+                          "type": "boolean"
+                        },
+                        "stretches": {
+                          "items": {
+                            "properties": {
+                              "at": {
+                                "description": "When it began, in Unix seconds.",
+                                "maximum": 100000000000,
+                                "minimum": 0,
+                                "type": "number"
+                              },
+                              "end": {
+                                "maximum": 10000000,
+                                "minimum": 0,
+                                "type": "number"
+                              },
+                              "meant": {
+                                "description": "Whether a button chose this place, so it is no slip of the finger.",
+                                "type": "boolean"
+                              },
+                              "n": {
+                                "description": "Its number in this playing.",
+                                "maximum": 100000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "start": {
+                                "maximum": 10000000,
+                                "minimum": 0,
+                                "type": "number"
+                              },
+                              "until": {
+                                "description": "When it last played, in Unix seconds.",
+                                "maximum": 100000000000,
+                                "minimum": 0,
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "end",
+                              "n",
+                              "start",
+                              "until"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "duration",
+                        "run",
+                        "seconds",
+                        "stretches",
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "reports"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Report what the player played",
+        "tags": [
+          "Watch progress"
+        ],
+        "x-mcp-http": "Sent by the app's player while it plays."
+      }
+    },
+    "/api/places/{video_id}": {
+      "get": {
+        "description": "Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.",
+        "operationId": "get_api_places_video_id",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "duration": {
+                      "description": "0 when it is not known.",
+                      "type": "number"
+                    },
+                    "finished": {
+                      "type": "boolean"
+                    },
+                    "guessed": {
+                      "description": "Whether spot comes from your YouTube history page, because the video was never played here.",
+                      "type": "boolean"
+                    },
+                    "spot": {
+                      "description": "Where to open the video, in seconds. 0 when it was finished or never played.",
+                      "type": "number"
+                    },
+                    "trail": {
+                      "description": "The last places it was left at, newest first.",
+                      "items": {
+                        "properties": {
+                          "at": {
+                            "description": "Seconds into the video.",
+                            "type": "number"
+                          },
+                          "device": {
+                            "description": "The kind of device, such as iPad.",
+                            "type": "string"
+                          },
+                          "left_at": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "device",
+                          "left_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "video_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "duration",
+                    "finished",
+                    "guessed",
+                    "spot",
+                    "trail",
+                    "video_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Where you are in a video",
+        "tags": [
+          "Watch progress"
+        ]
+      }
+    },
     "/api/playlists": {
       "get": {
         "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).",
@@ -24728,7 +25020,7 @@
     },
     "/api/watched/clear": {
       "post": {
-        "description": "Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
+        "description": "Deletes your whole history in this app and the progress of every video you have watched, with your place in it. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
         "operationId": "post_api_watched_clear",
         "requestBody": {
           "content": {

@@ -263,6 +263,11 @@
       <section id="signed-in" hidden>
         <!-- Everything about you: who you are, how you sign in, and what can
              act as you. A feature's card stays hidden until its own JS shows it. -->
+        <!-- The player's address. The player itself is #player, at the end of
+             the page, so it goes on playing on every other screen. -->
+        <section class="view" data-view="watch" data-path-under="/watch" id="watch-panel" hidden>
+          <h2 class="view-title" data-i18n="player.heading"></h2>
+        </section>
         <section class="view view-wide" data-view="today" data-path="/today" id="today-panel" hidden>
           <h2 class="view-title" data-i18n="today.heading"></h2>
           <p class="view-description" data-i18n="today.description"></p>
@@ -550,7 +555,7 @@
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
               </div>
               <div class="table-responsive">
-                <table id="playlist-table" class="table table-hover align-middle mb-0" data-empty="playlists.videos_empty">
+                <table id="playlist-table" data-plays-on class="table table-hover align-middle mb-0" data-empty="playlists.videos_empty">
                   <thead>
                     <tr>
                       <th scope="col" data-i18n="videos.table_title"></th>
@@ -2347,6 +2352,55 @@
     </div>
   </div>
 
+  <!-- The player (js/player.js). It fills the window on /watch/<id> and is
+       small in a corner on any other screen. Nothing is ever drawn over the
+       video: YouTube's rules do not allow it. -->
+  <section id="player" class="player" data-mode="" data-i18n-attr="aria-label:player.heading" hidden>
+    <div class="player-stage">
+      <div id="player-youtube" class="player-frame" hidden></div>
+      <video id="player-media" class="player-frame" playsinline preload="metadata" hidden></video>
+    </div>
+    <div class="player-panel">
+      <div class="player-words">
+        <div class="player-names">
+          <div id="player-title" class="player-title"></div>
+          <div id="player-under" class="player-under"></div>
+        </div>
+        <button id="player-shrink" type="button" class="btn player-small player-in-full" data-i18n-attr="aria-label:player.shrink,title:player.shrink"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+        <button id="player-expand" type="button" class="btn player-small player-in-mini" data-i18n-attr="aria-label:player.expand,title:player.expand"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+        <button id="player-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close,title:player.close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <p id="player-says" class="player-says" role="status"></p>
+      <div id="player-offer" class="player-offer" role="alert" hidden>
+        <button id="player-offer-back" type="button" class="btn btn-warning"></button>
+        <button id="player-offer-next" type="button" class="btn btn-outline-light" data-i18n="player.offer_next"></button>
+      </div>
+      <div class="player-buttons">
+        <button id="player-previous" type="button" class="btn player-in-full" data-i18n-attr="aria-label:player.previous,title:player.previous"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+        <button type="button" class="btn player-in-full" data-player-jump="-60" data-i18n-attr="aria-label:player.back_60,title:player.back_60"><i class="bi bi-chevron-double-left" aria-hidden="true"></i><span>60</span></button>
+        <button type="button" class="btn player-big" data-player-jump="-15" data-i18n-attr="aria-label:player.back_15,title:player.back_15"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>15</span></button>
+        <button id="player-play" type="button" class="btn player-big player-main" data-i18n-attr="aria-label:player.play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+        <button type="button" class="btn player-big" data-player-jump="15" data-i18n-attr="aria-label:player.forward_15,title:player.forward_15"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>15</span></button>
+        <button type="button" class="btn player-in-full" data-player-jump="60" data-i18n-attr="aria-label:player.forward_60,title:player.forward_60"><span>60</span><i class="bi bi-chevron-double-right" aria-hidden="true"></i></button>
+        <button id="player-next" type="button" class="btn" data-i18n-attr="aria-label:player.next,title:player.next"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+      </div>
+      <div class="player-tools player-in-full">
+        <span id="player-time" class="player-time"></span>
+        <button id="player-takeback" type="button" class="btn btn-outline-light"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i> <span data-i18n="player.take_back"></span></button>
+        <button id="player-places-button" type="button" class="btn btn-outline-light" aria-expanded="false" aria-controls="player-places"><i class="bi bi-signpost-split" aria-hidden="true"></i> <span data-i18n="player.places"></span></button>
+        <button id="player-fullscreen" type="button" class="btn btn-outline-light" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+        <label class="player-choice"><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>
+        <label class="player-choice"><span data-i18n="player.sleep"></span> <select id="player-sleep" class="form-select form-select-sm"></select></label>
+        <label id="player-screen-box" class="player-choice"><span data-i18n="player.screen"></span> <select id="player-screen" class="form-select form-select-sm"></select></label>
+        <a id="player-youtube-link" class="btn btn-link" target="_blank" rel="noopener noreferrer" data-i18n="player.open_youtube"></a>
+      </div>
+      <div id="player-places" class="player-places" hidden>
+        <p class="player-under" data-i18n="player.places_description"></p>
+        <div id="player-places-list"></div>
+      </div>
+    </div>
+  </section>
+
   <!--
     Plain scripts in dependency order. No bundler, no modules that need a
     build step: each file adds one global and the browser runs them as-is.
@@ -2388,6 +2442,9 @@
   <script src="/js/changes.js"></script>
   <script src="/js/live.js"></script>
   <script src="/js/videos.js"></script>
+  <script src="/js/player_youtube.js"></script>
+  <script src="/js/player_media.js"></script>
+  <script src="/js/player.js"></script>
   <script src="/js/managed.js"></script>
   <script src="/js/edits.js"></script>
   <script src="/js/playlist_tools.js"></script>

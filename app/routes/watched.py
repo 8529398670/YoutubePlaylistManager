@@ -20,7 +20,7 @@ from app.apidocs import Request as RequestType
 from app.core.assets import CODE_ROOT
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from , scope_from
-from app.library import history , watched
+from app.library import history , places , watched
 from app.library.sync import TOPIC
 from app.models import to_iso
 from app.routes.admin import OkReply
@@ -202,12 +202,13 @@ def get_watched( request: Request ) -> WatchedReply:
 
 @route(
     "POST /api/watched/clear" , summary="Delete the watch history and progress" ,
-    tag=TAG , description="Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page." ,
+    tag=TAG , description="Deletes your whole history in this app and the progress of every video you have watched, with your place in it. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page." ,
     mcp="clear_watch_time" , destructive=True ,
 )
 def clear_watched( request: Request ) -> OkReply:
     store , user_id = get_store( request ) , actor_from( request ).user.id
     count , days = watched.clear( store , user_id ) , history.clear( store , user_id )
+    places.clear( store , user_id )
     audit( request , KIND_ADMIN , "watch history and progress deleted" , { "videos": count , "days": days } )
     request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return OkReply( ok=True )

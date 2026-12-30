@@ -1,0 +1,128 @@
+"""The app's own player (static/js/player.js): what it played, and where to
+open a video. One report feeds three records: the places
+(app/library/places.py), the watch progress and the history, which the
+browser extension feeds too (app/routes/watched.py)."""
+from __future__ import annotations
+
+from datetime import UTC , datetime
+from typing import Annotated
+
+import msgspec
+from msgspec import Meta
+from starlette.requests import Request
+
+from app.apidocs import PATH , Reply , route
+from app.apidocs import Request as RequestType
+from app.core.security import actor_from , scope_from
+from app.library import history , places , watched
+from app.library.sync import TOPIC
+from app.models import to_iso
+from app.routes.admin import OkReply
+from app.routes.helpers import DateTime , get_store
+from app.routes.watched import TAG , Day , Seconds , check_days
+
+# A shorter playing is a video passed over, not one that was watched.
+LEAST_SECONDS = 2
+
+UnixTime = Annotated[ float , Meta( ge=0 , le=100_000_000_000 ) ]
+
+
+class PlayedStretch( msgspec.Struct ):
+    """A part played without a jump."""
+
+    n: Annotated[ int , Meta( ge=0 , le=100_000 , description="Its number in this playing." ) ]
+    start: Seconds
+    end: Seconds
+    at: Annotated[ UnixTime , Meta( description="When it began, in Unix seconds." ) ]
+    until: Annotated[ UnixTime , Meta( description="When it last played, in Unix seconds." ) ]
+    meant: Annotated[ bool , Meta( description="Whether a button chose this place, so it is no slip of the finger." ) ] = False
+
+
+class PlayingReport( msgspec.Struct ):
+    """One playing of a video, from its start until now."""
+
+    video_id: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
+    run: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9-]{8,64}$" , description="A random name for this playing. Sending the same one again replaces what it said before." ) ]
+    duration: Annotated[ Seconds , Meta( description="The video's length. 0 for a live stream." ) ]
+    seconds: Annotated[ Seconds , Meta( description="Seconds of the video played in this playing, repeats included." ) ]
+    stretches: Annotated[ list[ PlayedStretch ] , Meta( min_length=1 , max_length=places.MAX_STRETCHES ) ]
+    device: Annotated[ str , Meta( max_length=40 ) ] = ""
+    stopped: Annotated[ bool , Meta( description="Whether it is paused, over or left, so open screens show it now and not only when it is." ) ] = False
+    day: Day = ""
+    title: Annotated[ str , Meta( max_length=300 ) ] = ""
+    channel: Annotated[ str , Meta( max_length=300 , description="The channel's name." ) ] = ""
+
+
+class SendPlaces( RequestType ):
+    reports: Annotated[ list[ PlayingReport ] , Meta( min_length=1 , max_length=50 , description="At most 50." ) ]
+
+
+@route(
+    "POST /api/places" , summary="Report what the player played" ,
+    tag=TAG , description="What the app's own player sends while it plays. Each report holds its whole playing so far, so sending one twice counts once. It fills in the watch progress and the history too." ,
+    mcp_http="Sent by the app's player while it plays." ,
+)
+def send_places( request: Request , body: SendPlaces ) -> OkReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    check_days( { each.day for each in body.reports if each.day } )
+    places.add( store , user_id , [
+        places.Report( video_id=each.video_id , run=each.run , device=each.device , duration=each.duration , stretches=[ msgspec.structs.asdict( one ) for one in each.stretches ] )
+        for each in body.reports if each.duration
+    ] )
+    counted = [ each for each in body.reports if each.seconds >= LEAST_SECONDS ]
+    watched.add( store , user_id , [
+        watched.Report( video_id=each.video_id , run=each.run , duration=each.duration , seconds=each.seconds , parts=[ ( one.start , one.end ) for one in each.stretches ] ) for each in counted
+    ] )
+    history.played( store , user_id , [
+        ( each.day , { "video": each.video_id , "title": each.title , "channel": each.channel , "duration": round( each.duration ) , "plays": [ to_iso( datetime.fromtimestamp( int( each.stretches[ 0 ].at ) , UTC ) ) ] } )
+        for each in counted if each.day
+    ] )
+    # Not on every report: they come every few seconds, and open screens read
+    # their lists again each time.
+    if any( each.stopped for each in body.reports ):
+        request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
+    return OkReply( ok=True )
+
+
+class LeftAt( Reply ):
+    """A place the video was left at."""
+
+    at: Annotated[ float , Meta( description="Seconds into the video." ) ]
+    left_at: DateTime
+    device: Annotated[ str , Meta( description="The kind of device, such as iPad." ) ]
+
+
+class PlaceReply( Reply ):
+    video_id: str
+    spot: Annotated[ float , Meta( description="Where to open the video, in seconds. 0 when it was finished or never played." ) ]
+    finished: bool
+    guessed: Annotated[ bool , Meta( description="Whether spot comes from your YouTube history page, because the video was never played here." ) ]
+    duration: Annotated[ float , Meta( description="0 when it is not known." ) ]
+    trail: Annotated[ list[ LeftAt ] , Meta( description="The last places it was left at, newest first." ) ]
+
+
+class ShowPlace( RequestType ):
+    video_id: Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" , description="The video's id." ) ]
+
+
+@route(
+    "GET /api/places/{video_id}" , summary="Where you are in a video" ,
+    tag=TAG , description="Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds." ,
+    mcp="get_place" , read_only=True ,
+)
+def get_place( request: Request , body: ShowPlace ) -> PlaceReply:
+    store , user_id = get_store( request ) , actor_from( request ).user.id
+    found = places.of_video( store , user_id , body.video_id )
+    if found is not None:
+        return PlaceReply(
+            video_id=body.video_id , spot=found.spot , finished=found.finished , guessed=False , duration=found.duration ,
+            trail=[ LeftAt( at=each[ "end" ] , left_at=places.when( each ) , device=each[ "device" ] ) for each in found.trail ] ,
+        )
+    seen = watched.of_videos( store , user_id , [ body.video_id ] ).get( body.video_id )
+    length = seen.duration if seen else 0.0
+    if seen and not length:
+        length = history.duration_of( store , user_id , body.video_id )
+    estimate = ( seen.estimate or 0 ) if seen else 0
+    # The page rounds, and a video it calls 95% watched is over.
+    spot = length * estimate / 100 if 0 < estimate < 95 else 0.0
+    return PlaceReply( video_id=body.video_id , spot=spot , finished=False , guessed=spot > 0 , duration=length , trail=[] )

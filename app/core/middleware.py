@@ -37,11 +37,15 @@ IPNetwork = Union[ ipaddress.IPv4Network , ipaddress.IPv6Network ]
 # than pulled from a CDN at runtime. That is what lets the CSP stay this
 # tight, and it is why adding a <script src> pointing at some other origin
 # will visibly break -- the fix is to vendor the file, not to loosen the
-# policy.
+# policy. YouTube's player is the one exception: its script finds the current
+# build of itself, so it cannot be vendored.
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'" ,
-        "script-src 'self'" ,
+        "script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/" ,
+        "frame-src https://www.youtube.com https://www.youtube-nocookie.com" ,
+        # A playlist can hold a direct link to audio or video on any https site.
+        "media-src 'self' blob: https:" ,
         "style-src 'self'" ,
         # i.ytimg.com is video thumbnails, yt3 channel pictures: images only.
         "img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" ,
@@ -66,7 +70,9 @@ PLAIN_HEADERS = {
     "cross-origin-resource-policy": "same-origin" ,
     "x-dns-prefetch-control": "off" ,
     "x-xss-protection": "0" ,
-    "cross-origin-embedder-policy": "require-corp" ,
+    # Not require-corp: YouTube's player and most media hosts do not opt in to
+    # it, and nothing here needs cross-origin isolation.
+    "cross-origin-embedder-policy": "unsafe-none" ,
     "origin-agent-cluster": "?1" ,
     "x-download-options": "noopen" ,
     "x-permitted-cross-domain-policies": "none" ,

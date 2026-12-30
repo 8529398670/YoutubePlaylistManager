@@ -96,6 +96,10 @@
       "route": "POST /api/owner/instances/{iid}/users/{user_id}/move"
     },
     {
+      "reason": "Sent by the app's player while it plays.",
+      "route": "POST /api/places"
+    },
+    {
       "reason": "ProjectPortal's own call: a way in as the owner is never an agent's tool.",
       "route": "POST /api/portal/owner-login-link"
     },
@@ -2381,7 +2385,7 @@
         "readOnlyHint": false,
         "title": "Delete the watch history and progress"
       },
-      "description": "Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
+      "description": "Deletes your whole history in this app and the progress of every video you have watched, with your place in it. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -2985,6 +2989,33 @@
       "name": "get_managed",
       "route": "GET /api/playlists/{playlist_id}/managed",
       "title": "A playlist's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Where you are in a video"
+      },
+      "description": "Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_place",
+      "route": "GET /api/places/{video_id}",
+      "title": "Where you are in a video"
     },
     {
       "adminOnly": false,

@@ -199,6 +199,11 @@ def entries( store: Store , user_id: int , since: str = "" , until: str = "" ) -
     return [ ( record[ "day" ] , each ) for record in days for each in record[ "entries" ] ]
 
 
+def duration_of( store: Store , user_id: int , video_id: str ) -> int:
+    """A video's length as the history knows it, 0 when it does not."""
+    return max( ( each[ "duration" ] for _ , each in entries( store , user_id ) if each[ "video" ] == video_id ) , default=0 )
+
+
 def clear( store: Store , user_id: int ) -> int:
     store.delete( BUCKET_HISTORY_COMPLETE , user_id )
     return store.delete_where( BUCKET_HISTORY , lambda _ , record: record[ "user_id" ] == user_id )

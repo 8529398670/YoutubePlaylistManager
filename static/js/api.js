@@ -15,6 +15,8 @@ const Api = {
         credentials: "same-origin",
         headers: settings.headers || { "Content-Type": "application/json" },
         body: settings.raw || ( settings.body ? JSON.stringify( settings.body ) : undefined ),
+        // Goes out even when the page is being left.
+        keepalive: Boolean( settings.keepalive ),
       } );
     } catch ( networkError ) {
       // Never reached the server, so only the browser can log it. Its own
@@ -385,6 +387,11 @@ const Api = {
     } );
   },
   sendTakeout( playings , completeTo ) { return this.post( "/api/watched/takeout" , { playings: playings , complete_to: completeTo } ); },
+  // Where each video was left, and what the player played (player.js).
+  place( video )               { return this.request( "/api/places/" + encodeURIComponent( video ) ); },
+  sendPlaces( reports , leaving ) {
+    return this.request( "/api/places" , { method: "POST" , body: { reports: reports , csrf_token: this.csrfToken } , keepalive: leaving } );
+  },
   watched()                    { return this.request( "/api/watched" ); },
   clearWatched()               { return this.post( "/api/watched/clear" ); },
 

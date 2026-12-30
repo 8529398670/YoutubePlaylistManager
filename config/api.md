@@ -6415,6 +6415,8 @@ Leanings learned from the videos you added to your managed playlists and those y
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
+| POST | [`/api/places`](#post-apiplaces) | Report what the player played | browser session or API key, anyone signed in |
+| GET | [`/api/places/{video_id}`](#get-apiplacesvideo_id) | Where you are in a video | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
 | POST | [`/api/watched/clear`](#post-apiwatchedclear) | Delete the watch history and progress | browser session or API key, anyone signed in |
@@ -6436,6 +6438,79 @@ The extension that records watch progress, for Chrome, Edge and other Chromium b
 **Reply 200**: Success
 
 Text, as `application/zip`.
+
+### POST /api/places
+
+Report what the player played
+
+What the app's own player sends while it plays. Each report holds its whole playing so far, so sending one twice counts once. It fills in the watch progress and the history too.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Sent by the app's player while it plays. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `reports` | array of object | yes |  | At most 50. |
+| `reports[].channel` | string | no | at most 300 characters | The channel's name. |
+| `reports[].day` | string | no |  | The day it was watched, where the person was, as 2026-12-31. |
+| `reports[].device` | string | no | at most 40 characters |  |
+| `reports[].duration` | number | yes | 0 to 10000000 | The video's length. 0 for a live stream. |
+| `reports[].run` | string | yes |  | A random name for this playing. Sending the same one again replaces what it said before. |
+| `reports[].seconds` | number | yes | 0 to 10000000 | Seconds of the video played in this playing, repeats included. |
+| `reports[].stopped` | boolean | no |  | Whether it is paused, over or left, so open screens show it now and not only when it is. |
+| `reports[].stretches` | array of object | yes |  |  |
+| `reports[].stretches[].at` | number | yes | 0 to 100000000000 | When it began, in Unix seconds. |
+| `reports[].stretches[].end` | number | yes | 0 to 10000000 |  |
+| `reports[].stretches[].meant` | boolean | no |  | Whether a button chose this place, so it is no slip of the finger. |
+| `reports[].stretches[].n` | integer | yes | 0 to 100000 | Its number in this playing. |
+| `reports[].stretches[].start` | number | yes | 0 to 10000000 |  |
+| `reports[].stretches[].until` | number | yes | 0 to 100000000000 | When it last played, in Unix seconds. |
+| `reports[].title` | string | no | at most 300 characters |  |
+| `reports[].video_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/places/{video_id}
+
+Where you are in a video
+
+Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_place`](mcp.md#get_place) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `duration` | number | yes |  | 0 when it is not known. |
+| `finished` | boolean | yes |  |  |
+| `guessed` | boolean | yes |  | Whether spot comes from your YouTube history page, because the video was never played here. |
+| `spot` | number | yes |  | Where to open the video, in seconds. 0 when it was finished or never played. |
+| `trail` | array of object | yes |  | The last places it was left at, newest first. |
+| `trail[].at` | number | yes |  | Seconds into the video. |
+| `trail[].device` | string | yes |  | The kind of device, such as iPad. |
+| `trail[].left_at` | string (date-time) | yes |  |  |
+| `video_id` | string | yes |  |  |
 
 ### GET /api/watched
 
@@ -6497,7 +6572,7 @@ What the browser extension sends while a video plays. Each report holds its whol
 
 Delete the watch history and progress
 
-Deletes your whole history in this app and the progress of every video you have watched. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.
+Deletes your whole history in this app and the progress of every video you have watched, with your place in it. It cannot be undone. Nothing on YouTube changes, so a connected browser extension brings back what is still on your YouTube history page.
 
 |  |  |
 |---|---|

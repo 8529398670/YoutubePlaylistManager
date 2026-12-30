@@ -8,6 +8,8 @@ so a copy, a move to another instance, and a person's own export and import
 - watched: one line per video. An import keeps the most of both: the parts
   watched together, the larger time and estimate, the earliest first and the
   latest last time.
+- places: one line per video played here, with every stretch of it. An import
+  adds the stretches the account does not have.
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
@@ -22,8 +24,8 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
-from app.library import history , watched
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_PLACES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.library import history , places , watched
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
 from app.models.users import User
 from app.playlists import rules , runs
@@ -193,6 +195,44 @@ def left_watched( tx: Transaction , user: User ) -> None:
 
 
 # ---------------------------------------------------------------------------
+# places
+# ---------------------------------------------------------------------------
+
+
+def export_places( tx: Transaction , user: User , out: Any ) -> None:
+    found = sorted( ( record for _ , record in tx.all( BUCKET_PLACES ) if record[ "user_id" ] == user.id ) , key=lambda record: record[ "video_id" ] )
+    for record in found:
+        out.write( { name: record[ name ] for name in ( "video_id" , "duration" , "stretches" ) } )
+
+
+def _stretch( value: Any ) -> places.Stretch:
+    if not isinstance( value , dict ) or not isinstance( value.get( "run" ) , str ) or not value[ "run" ]:
+        raise _bad( "places" , "a stretch names no playing" )
+    return {
+        "run": value[ "run" ][ :64 ] , "n": int( _number( value.get( "n" ) ) ) , "device": _text( value.get( "device" ) , 40 ) , "meant": bool( value.get( "meant" ) ) ,
+        **{ name: _number( value.get( name ) ) for name in ( "start" , "end" , "at" , "until" ) } ,
+    }
+
+
+def import_places( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """Counted by video: copied is one that changed."""
+    report = PartReport()
+    for line in reader:
+        video , stretches = line.get( "video_id" ) , line.get( "stretches" )
+        if not isinstance( video , str ) or not VIDEO_ID.match( video ) or not isinstance( stretches , list ):
+            raise _bad( "places" , "a line needs a video_id and stretches" )
+        if places.join_tx( tx , user.id , video , _number( line.get( "duration" ) ) , [ _stretch( each ) for each in stretches[ -places.MAX_STRETCHES: ] ] ):
+            report.copied += 1
+        else:
+            report.skipped += 1
+    return report
+
+
+def left_places( tx: Transaction , user: User ) -> None:
+    tx.delete_where( BUCKET_PLACES , lambda _ , record: record[ "user_id" ] == user.id )
+
+
+# ---------------------------------------------------------------------------
 # playlists and subscriptions
 # ---------------------------------------------------------------------------
 
@@ -327,6 +367,7 @@ def left_offers( tx: Transaction , user: User ) -> None:
 
 register_user_data( "history" , _copy_by_export( export_history , import_history ) , export=export_history , import_=import_history , left=left_history , not_mirrored="joined from YouTube for each account" )
 register_user_data( "watched" , _copy_by_export( export_watched , import_watched ) , export=export_watched , import_=import_watched , left=left_watched , not_mirrored="measured for each account" )
+register_user_data( "places" , _copy_by_export( export_places , import_places ) , export=export_places , import_=import_places , left=left_places , not_mirrored="measured for each account" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

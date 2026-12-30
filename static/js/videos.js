@@ -44,20 +44,29 @@ const Videos = {
     ] } );
   },
 
-  // The picture, the title as a link to YouTube, and a line under it. still
+  // The picture, the title as a link to the player, and a line under it. still
   // draws the length and progress on the picture, for a list with no column
   // for them.
   cell( video , line , still ) {
+    // One that is private, deleted or not out yet can only be looked at on YouTube.
+    const plays = !video.gone && video.kind !== "upcoming";
     const title = Dom.el( "a" , {
       class: "video-title",
       text: video.title || video.id,
-      attrs: { href: this.url( video.id ) , target: "_blank" , rel: "noopener noreferrer" },
+      attrs: plays ? { href: Player.path( video.id ) } : { href: this.url( video.id ) , target: "_blank" , rel: "noopener noreferrer" },
     } );
+    if ( plays ) {
+      title.playerItem = Player.itemOf( video );
+      title.addEventListener( "click" , () => Player.choose( title ) );
+    }
     const under = [ line ];
     if ( video.gone ) under.push( I18n.get( "videos.gone" ) );
     else if ( video.kind !== "video" ) under.push( I18n.get( "videos.kind_" + video.kind ) );
+    const picture = still ? this.still( video ) : this.picture( video.thumbnail , "video-picture" );
+    // For a mouse or a finger. The title is the link for everything else.
+    picture.addEventListener( "click" , () => title.click() );
     return Dom.el( "div" , { class: "video" , children: [
-      still ? this.still( video ) : this.picture( video.thumbnail , "video-picture" ),
+      picture,
       Dom.el( "div" , { class: "video-words" , children: [
         title,
         Dom.el( "div" , { class: "small text-body-secondary" , text: under.filter( Boolean ).join( " · " ) } ),
