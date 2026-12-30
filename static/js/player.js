@@ -92,7 +92,7 @@ const Player = {
   // Safari did not count the tap on YouTube's frame: the next one here does it.
   fullDue: false,
   // What an address like /playlists/road-trip/play asked for, until it opens.
-  wanted: null,
+  wanted: false,
   // Started by such an address, so without a tap: the first click on the video
   // is for fullscreen, and for the sound if the browser held that back.
   oneClick: false,
@@ -290,7 +290,8 @@ const Player = {
       this.then = next ? [ list.slug , ...this.then ] : [ ...this.then , list.slug ];
       Dom.toast( words , "ok" );
       this.paint();
-    } else Dom.toast( I18n.get( "schedules.nothing_on" ) , "ok" , { text: Managed.words( "lists.play_one" , { name: list.name } ) , run: () => this.playList( list.slug ) } );
+    } else if ( next ) this.playList( list.slug );
+    else Dom.toast( I18n.get( "schedules.nothing_on" ) , "ok" , { text: Managed.words( "lists.play_one" , { name: list.name } ) , run: () => this.playList( list.slug ) } );
   },
 
   // ---- Started by its address ----
@@ -302,12 +303,13 @@ const Player = {
     try {
       name = decodeURIComponent( name );
     } catch ( error ) { /* as it is */ }
-    if ( action.own ) this.wanted = { next: action.next };
-    else this.playYouTube( name , action.next ).catch( ( error ) => App.showError( error.message ) );
+    if ( action.own ) this.wanted = true;
+    else this.playYouTube( name ).catch( ( error ) => App.showError( error.message ) );
   },
 
-  // From the video of it that was played last, or the one after that.
-  async playYouTube( name , next ) {
+  // From the video of it that was played last, or the one after that once it
+  // was watched. Round to the top after the last.
+  async playYouTube( name ) {
     const from = window.location.pathname;
     const videos = ( await Picks.all( "videos" , ( offset ) => Api.playlist( name , offset , 1000 ) ) ).filter( ( each ) => !each.gone && each.kind !== "upcoming" );
     // Somewhere else by now.
@@ -316,7 +318,7 @@ const Player = {
     const at = ( video ) => ( video.watched && video.watched.last_at ) || "";
     const last = videos.reduce( ( best , each , index ) => ( at( each ) > ( best < 0 ? "" : at( videos[ best ] ) ) ? index : best ) , -1 );
     const done = last >= 0 && ( videos[ last ].watched.percent || 0 ) >= this.WATCHED_PERCENT;
-    const start = last < 0 ? 0 : ( last + ( next || done ? 1 : 0 ) ) % videos.length;
+    const start = last < 0 ? 0 : ( last + ( done ? 1 : 0 ) ) % videos.length;
     const queue = videos.map( ( each ) => this.itemOf( each ) );
     this.chosen = { item: queue[ start ] , queue: queue , list: null , byAddress: true };
     Nav.go( this.path( queue[ start ].id ) );
@@ -358,7 +360,7 @@ const Player = {
 
   onNav( screen ) {
     const wanted = this.wanted;
-    this.wanted = null;
+    this.wanted = false;
     if ( screen !== "watch" && screen !== "play" ) {
       this.before = window.location.pathname;
       this.setMode( this.item ? "mini" : "" );
@@ -451,7 +453,7 @@ const Player = {
   // What plays after this one.
   following() { return this.queue.slice( this.at() + 1 ).find( ( each ) => this.inTime( each ) ); },
 
-  // wanted: an address started it, and whether at the next video.
+  // wanted: an address started it.
   async openList( slug , play , wanted ) {
     this.oneClick = Boolean( wanted );
     this.address = slug;
@@ -475,17 +477,14 @@ const Player = {
       found = await this.ask( async () => this.findItem( await Api.openList( slug , Intl.DateTimeFormat().resolvedOptions().timeZone ) ) , opening );
     } catch ( error ) {
       if ( opening !== this.opening ) return;
-      if ( error.status === 404 && wanted && await this.isYouTubes( slug , wanted ) ) return;
+      if ( error.status === 404 && wanted && await this.isYouTubes( slug ) ) return;
       if ( opening === this.opening ) this.nothing( error.status === 404 ? I18n.get( "lists.unknown" ) : error.message );
       return;
     }
     if ( opening !== this.opening ) return;
     const { playlist: list , part , items } = found;
-    let item = found.item;
-    if ( wanted && wanted.next && item ) {
-      const at = items.indexOf( item );
-      item = [ ...items.slice( at + 1 ) , ...items.slice( 0 , at + 1 ) ].find( ( each ) => this.inTime( each ) );
-    }
+    const item = await this.unlessFinished( found , opening );
+    if ( opening !== this.opening ) return;
     if ( items.length === 0 ) {
       this.nothing( I18n.get( "lists.nothing_to_play" ) , part.name );
       return;
@@ -497,7 +496,7 @@ const Player = {
     if ( opening !== this.opening ) return;
     const others = Together.state;
     const theirs = others && Together.others.length > 0 && items.find( ( each ) => each.entry === others.item );
-    if ( theirs && !( wanted && wanted.next ) ) {
+    if ( theirs ) {
       this.spent = others.played;
       this.open( theirs , { play: play || others.playing , at: Together.expected() , followed: others.playing } );
       return;
@@ -509,10 +508,31 @@ const Player = {
     this.open( item , { play: play } );
   },
 
+  // The video the playlist was left at or, once that was played to its end, the
+  // one after it: round to the top when it was the last.
+  async unlessFinished( { playlist: list , items , item } , opening ) {
+    if ( !item || item.entry !== list.current ) return item;
+    // What is still to be sent is newer. There, 0 says it was finished.
+    let spot = this.waitingSpot( item.id );
+    let finished = spot === 0;
+    if ( spot === null ) {
+      try {
+        const place = await this.ask( () => Api.place( item.id ) , opening );
+        spot = place.spot;
+        finished = place.finished;
+      } catch ( error ) {
+        return item;
+      }
+    }
+    if ( !finished && !( item.endAt > 0 && spot >= item.endAt - this.END_SECONDS ) ) return item;
+    const at = items.indexOf( item );
+    return [ ...items.slice( at + 1 ) , ...items.slice( 0 , at + 1 ) ].find( ( each ) => this.inTime( each ) );
+  },
+
   // YouTube's playlists had the addresses under /playlists before.
-  async isYouTubes( slug , wanted ) {
+  async isYouTubes( slug ) {
     try {
-      await this.playYouTube( slug , wanted.next );
+      await this.playYouTube( slug );
       return true;
     } catch ( error ) {
       return false;

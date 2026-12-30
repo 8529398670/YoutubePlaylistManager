@@ -53,10 +53,10 @@ SIGNED_OUT_PATHS = frozenset( { "signed-out/invalid" , "signed-out/expired" , "s
 # A playlist's own address. Its page names a manifest of its own, so an icon
 # on the Home Screen opens that playlist and not the front page.
 PLAY_PATH = re.compile( r"^play/([a-z0-9-]{1,60})$" )
-# What a playlist's page can be asked to do by its address: play it at once, or
-# play the video after the one it was left at (static/js/player.js, startAt).
-ACTION_PATH = re.compile( r"^((?:youtube-)?playlists/[^/]+)/(play|play-next)$" )
-OWN_ACTION_PATH = re.compile( r"^playlists/([a-z0-9-]{1,60})/(play|play-next)$" )
+# A playlist's address that also starts it (static/js/player.js, startAt). Both
+# words do the same: go on where it was left.
+ACTION_PATH = re.compile( r"^((?:(?:youtube-)?playlists|play)/[^/]+)/(play|play-next)$" )
+OWN_ACTION_PATH = re.compile( r"^(?:playlists|play)/([a-z0-9-]{1,60})/(play|play-next)$" )
 MANIFEST_LINK = b'href="/site.webmanifest"'
 
 # The platform's MIME table varies; these are the ones the frontend relies on.

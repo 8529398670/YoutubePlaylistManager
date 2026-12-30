@@ -1083,7 +1083,6 @@ lists:
   address_label: "What the address does"
   address_open: "Open where you left it"
   address_play: "Start playing"
-  address_next: "Start the next video"
   address_help: "Open it in Safari, then choose Share and Add to Home Screen. The icon opens this playlist."
   address_copied: "Address copied."
   one_heading: "Playlist"

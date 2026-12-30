@@ -191,7 +191,7 @@ class SyncTest( RoutesTestCase ):
 
     def test_a_playlists_address_is_a_page( self ) -> None:
         server = StaticServer( Path( __file__ ).resolve().parents[ 2 ] / "static" )
-        for page , served in ( ( "playlists" , True ) , ( "playlists/road-trip" , True ) , ( "playlists/a/b" , False ) , ( "playlists/road-trip/play" , True ) , ( "playlists/road-trip/play-next" , True ) , ( "youtube-playlists/x/play" , True ) , ( "playlists/.env/play" , False ) , ( "library/x/play" , False ) , ( "playlists/.env" , False ) , ( "library/x" , False ) ):
+        for page , served in ( ( "playlists" , True ) , ( "playlists/road-trip" , True ) , ( "playlists/a/b" , False ) , ( "playlists/road-trip/play" , True ) , ( "playlists/road-trip/play-next" , True ) , ( "youtube-playlists/x/play" , True ) , ( "playlists/.env/play" , False ) , ( "play/road-trip/play" , True ) , ( "play/road-trip/play-next" , True ) , ( "play/road-trip/x" , False ) , ( "library/x/play" , False ) , ( "playlists/.env" , False ) , ( "library/x" , False ) ):
             self.assertEqual( server.is_screen( page ) , served , page )
 
     def test_disconnecting_forgets_what_was_read( self ) -> None:

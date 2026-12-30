@@ -37,13 +37,13 @@ const Nav = {
     "api-keys": "api-keys-panel",
   },
 
-  // /playlists/road-trip/play and /play-next open a playlist and start it, and
-  // so do YouTube's under /youtube-playlists. Null for any other path.
+  // /playlists/road-trip/play opens a playlist and starts it. /play-next does the
+  // same, and so does either under /play, and under /youtube-playlists for YouTube's. Null for any other path.
   action( path ) {
-    const found = /^\/((?:youtube-)?playlists)\/([^/]+)\/(play|play-next)$/.exec( path );
+    const found = /^\/((?:youtube-)?playlists|play)\/([^/]+)\/(?:play|play-next)$/.exec( path );
     if ( !found ) return null;
-    const own = found[ 1 ] === "playlists";
-    return { path: ( own ? "/play/" : "/youtube-playlists/" ) + found[ 2 ] , name: found[ 2 ] , own: own , next: found[ 3 ] === "play-next" };
+    const own = found[ 1 ] !== "youtube-playlists";
+    return { path: ( own ? "/play/" : "/youtube-playlists/" ) + found[ 2 ] , name: found[ 2 ] , own: own };
   },
 
   init() {
@@ -162,8 +162,8 @@ const Nav = {
   },
 
   render() {
-    // Swapped for the playlist's own address, so a reload does not go on to
-    // yet another video.
+    // Swapped for the playlist's own address, so a reload does not start
+    // it by itself.
     const action = this.action( this.clean( window.location.pathname ) );
     if ( action && this.find( action.path ) ) {
       window.history.replaceState( null , "" , action.path );
