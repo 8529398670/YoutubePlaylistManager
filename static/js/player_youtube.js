@@ -22,6 +22,13 @@ const PlayerYouTube = {
   host: "",
   // Whether anything has played in this frame yet.
   started: false,
+  // Made ready ahead of the tap (see warmUp): "warming", then "warm".
+  warmth: "",
+  // Whether it is to go on with sound once it plays, and when that was done.
+  wanted: false,
+  soundAt: 0,
+  // The browser would not even start it muted, as in Low Power Mode.
+  refused: false,
   id: "",
   // What to do once the player is there: { id , at , play }.
   waiting: null,
@@ -95,13 +102,16 @@ const PlayerYouTube = {
         const next = this.waiting;
         if ( !next ) return;
         // The frame opened on this video at its place already.
-        if ( next.id === first ) {
+        if ( next.id === first && !this.warms() ) {
           if ( next.play ) this.play();
         } else this.start();
       },
       onStateChange: ( event ) => this.onState( event.data ),
       onError: ( event ) => this.heard( "error" , event.data ),
-      onAutoplayBlocked: () => this.heard( "blocked" ),
+      onAutoplayBlocked: () => {
+        if ( this.warmth === "warming" ) this.coolDown();
+        this.heard( "blocked" );
+      },
     } } );
   },
 
@@ -110,8 +120,52 @@ const PlayerYouTube = {
   // it is refused too. So the first one only waits.
   mustBeTapped() { return !this.started && Player.apple(); },
 
+  // One tap for both sound and fullscreen. Safari counts a tap on this frame
+  // for the frame alone, so our page could not go to fullscreen with it. A tap
+  // on our page counts for the frame too, but only for about a second, which
+  // is often over before YouTube has loaded the video. Without sound a video
+  // may start at any time, though, and sound may come on after a tap anywhere
+  // on the page. So the first one starts without: if it was asked for, the
+  // sound comes on as it plays, and if not, it is paused at once and waits for
+  // Player.startWarm, which is the tap.
+  //
+  // Only where there is fullscreen: elsewhere the tap on the frame is enough.
+  warms() { return this.mustBeTapped() && this.inline && !this.refused && Player.canFullscreen(); },
+
+  warmUp( next ) {
+    this.warmth = "warming";
+    this.wanted = next.play;
+    this.player.mute();
+    this.player.loadVideoById( { videoId: next.id , startSeconds: next.at } );
+    // The glass goes over it.
+    this.heard( "other" );
+  },
+
+  // The old way: the first tap has to be on the frame.
+  coolDown() {
+    this.warmth = "";
+    this.refused = true;
+    this.player.unMute();
+  },
+
+  // Only in a tap on our page.
+  playWarm() {
+    if ( this.warmth === "warming" ) {
+      this.wanted = true;
+      return;
+    }
+    this.warmth = "";
+    this.player.unMute();
+    this.player.playVideo();
+    this.watchForBlock();
+  },
+
   start() {
     const next = this.waiting;
+    if ( this.warms() ) {
+      this.warmUp( next );
+      return;
+    }
     const what = { videoId: next.id , startSeconds: next.at };
     if ( next.play && !this.mustBeTapped() ) {
       this.player.loadVideoById( what );
@@ -123,6 +177,32 @@ const PlayerYouTube = {
   },
 
   onState( state ) {
+    if ( this.warmth === "warming" ) {
+      if ( state !== 1 ) return;
+      if ( !this.wanted ) {
+        this.player.pauseVideo();
+        this.warmth = "warm";
+        this.heard( "warm" );
+        return;
+      }
+      this.warmth = "";
+      this.soundAt = Date.now();
+      this.player.unMute();
+    }
+    // Safari paused it for the sound: that needs one more tap after all.
+    if ( state === 2 && this.soundAt > 0 && Date.now() - this.soundAt < 1000 ) {
+      this.soundAt = 0;
+      this.started = false;
+      this.warmth = "warm";
+      this.heard( "warm" );
+      return;
+    }
+    if ( this.warmth === "warm" ) {
+      if ( state !== 1 ) return;
+      // Started with YouTube's own button.
+      this.warmth = "";
+      this.player.unMute();
+    }
     if ( state === 1 ) this.started = true;
     if ( state === 1 || state === 3 ) window.clearTimeout( this.blockedTimer );
     if ( state === 0 ) this.heard( "ended" );
@@ -142,6 +222,8 @@ const PlayerYouTube = {
       if ( this.waiting ) this.waiting.play = true;
       return;
     }
+    // Not in a tap, as when another device plays: it stays ready for one.
+    if ( this.warmth ) return;
     if ( this.mustBeTapped() ) {
       this.heard( "blocked" );
       return;
@@ -157,9 +239,9 @@ const PlayerYouTube = {
   },
 
   seek( to ) { if ( this.ready ) this.player.seekTo( to , true ); },
-  playing() { return this.ready && this.player.getPlayerState() === 1; },
+  playing() { return this.ready && !this.warmth && this.player.getPlayerState() === 1; },
   // Not the same as not playing: it may be waiting for the network.
-  paused() { return !this.ready || [ 2 , 5 , 0 ].includes( this.player.getPlayerState() ); },
+  paused() { return !this.ready || Boolean( this.warmth ) || [ 2 , 5 , 0 ].includes( this.player.getPlayerState() ); },
   time() { return this.ready ? this.player.getCurrentTime() || 0 : 0; },
   length() {
     if ( !this.ready ) return 0;
@@ -198,6 +280,8 @@ const PlayerYouTube = {
   stop() {
     this.waiting = null;
     window.clearTimeout( this.blockedTimer );
+    if ( this.warmth ) this.player.unMute();
+    this.warmth = "";
     if ( this.ready ) this.player.stopVideo();
   },
 
@@ -207,5 +291,6 @@ const PlayerYouTube = {
     this.player = null;
     this.ready = false;
     this.started = false;
+    this.warmth = "";
   },
 };

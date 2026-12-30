@@ -89,6 +89,8 @@ const Player = {
   leftFull: false,
   // Safari did not count the tap on YouTube's frame: the next one here does it.
   fullDue: false,
+  // Tapped before there was a video to tap: it plays once it is there.
+  asked: false,
   // Where the buttons are: under the video, or in one of the designs over it.
   arranged: "",
   PLACES: {
@@ -369,6 +371,7 @@ const Player = {
 
   async openList( slug , play ) {
     this.address = slug;
+    this.asked = false;
     this.report( true );
     const opening = this.opening += 1;
     if ( this.driver ) this.driver.pause();
@@ -649,6 +652,18 @@ const Player = {
   // Waiting for a tap on the video itself.
   cold() { return this.driver === PlayerYouTube && ( PlayerYouTube.mustBeTapped() || Dom.get( "player" ).classList.contains( "player-blocked" ) ); },
 
+  // Ready to play and go to fullscreen in one tap on the glass, or on Play.
+  warm() { return this.driver === PlayerYouTube && PlayerYouTube.warmth !== ""; },
+
+  startWarm() {
+    this.fullAtPlay = false;
+    this.say( "" );
+    // First: Safari lets this tap count for both, in this order.
+    PlayerYouTube.playWarm();
+    this.goFull( true );
+    this.paint();
+  },
+
   initTouch() {
     const box = Dom.get( "player" );
     // Capture: also what a button does with the press for itself.
@@ -681,6 +696,17 @@ const Player = {
   tapped() {
     const box = Dom.get( "player" );
     if ( box.dataset.mode !== "full" ) return;
+    if ( this.warm() ) {
+      this.startWarm();
+      return;
+    }
+    if ( this.fullAtPlay && !PlayerYouTube.ready && ( this.loading || !this.item ) ) {
+      this.asked = true;
+      if ( PlayerYouTube.waiting ) PlayerYouTube.waiting.play = true;
+      PlayerMedia.unlock();
+      this.goFull( true );
+      return;
+    }
     if ( this.fullDue && this.pressedWith !== "mouse" ) {
       this.fullDue = false;
       this.say( "" );
@@ -842,12 +868,14 @@ const Player = {
     PlayerMedia.show( driver === PlayerMedia );
     Volume.begin( place );
     try {
-      await driver.load( item , at , options.play , this.screen() !== "apple" );
+      await driver.load( item , at , options.play || this.asked , this.screen() !== "apple" );
     } catch ( error ) {
       if ( opening === this.opening ) this.say( error.message );
     }
     this.ahead = null;
-    if ( opening === this.opening ) this.paint();
+    if ( opening !== this.opening ) return;
+    this.asked = false;
+    this.paint();
   },
 
   // Goes on to another video of the queue. The address follows while the
@@ -944,7 +972,8 @@ const Player = {
 
   toggle() {
     if ( !this.driver ) return;
-    if ( this.driver.playing() ) this.driver.pause();
+    if ( this.warm() ) this.startWarm();
+    else if ( this.driver.playing() ) this.driver.pause();
     else {
       // In Safari every press of play does, also after fullscreen was left.
       this.goFull( this.safari() );
@@ -1040,6 +1069,11 @@ const Player = {
       Dom.get( "player" ).classList.add( "player-blocked" );
       this.fullAtPlay = true;
       this.say( I18n.get( this.driver === PlayerYouTube ? "player.tap_video" : "player.tap_play" ) );
+    }
+    if ( what === "warm" ) {
+      this.setLocked( false );
+      this.touched();
+      this.say( I18n.get( this.isOver() ? "player.tap_start" : "player.tap_play" ) );
     }
     if ( what === "error" ) this.failed( detail );
     if ( what === "other" ) Volume.apply();
@@ -1549,7 +1583,7 @@ const Player = {
     [ "design" , "history" ].forEach( ( name ) => { Dom.get( "player-" + name ).value = PlayerPrefs.get( name ); } );
     // Where nothing else has a bar to choose a place on.
     box.dataset.seek = String( over || this.driver === PlayerMedia || PlayerYouTube.bare );
-    box.dataset.shade = String( over && !this.loading && !this.cold() );
+    box.dataset.shade = String( over && ( this.warm() || ( !this.loading && !this.cold() ) ) );
     box.classList.toggle( "player-cold" , this.cold() );
     box.classList.toggle( "player-apple" , this.apple() );
     Dom.get( "player-show" ).value = PlayerPrefs.get( "buttons" );
