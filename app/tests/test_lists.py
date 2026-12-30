@@ -363,9 +363,10 @@ class ListsRouteTest( ListsTestCase ):
         found = self.client.get( "/site.webmanifest?play=sleep-mix" ).json()
         self.assertEqual( ( found[ "start_url" ] , found[ "name" ] ) , ( "/play/sleep-mix" , "Sleep Mix" ) )
         # One of an address that also starts it does that too.
-        for under in ( "playlists" , "play" ):
-            self.assertIn( 'href="/site.webmanifest?play=sleep-mix&amp;do=play-next"' , self.client.get( f"/{under}/sleep-mix/play-next" ).text )
-        self.assertEqual( self.client.get( "/site.webmanifest?play=sleep-mix&do=play-next" ).json()[ "start_url" ] , "/playlists/sleep-mix/play-next" )
+        for under in ( "playlists" , "play" , "youtube-playlists" ):
+            self.assertIn( f'href="/site.webmanifest?play=sleep-mix&amp;do=play-next&amp;under={under}"' , self.client.get( f"/{under}/sleep-mix/play-next" ).text )
+            self.assertEqual( self.client.get( f"/site.webmanifest?play=sleep-mix&do=play-next&under={under}" ).json()[ "start_url" ] , f"/{under}/sleep-mix/play-next" )
+        self.assertEqual( self.client.get( "/site.webmanifest?play=sleep-mix&do=play-next&under=x" ).json()[ "start_url" ] , "/play/sleep-mix/play-next" )
         self.assertEqual( self.client.get( "/site.webmanifest?play=sleep-mix&do=x" ).json()[ "start_url" ] , "/play/sleep-mix" )
         for path in ( "/site.webmanifest" , "/site.webmanifest?play=../x" , "/site.webmanifest?play=%22%3E" ):
             self.assertEqual( self.client.get( path ).json()[ "start_url" ] , "/" )

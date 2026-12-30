@@ -56,7 +56,7 @@ PLAY_PATH = re.compile( r"^play/([a-z0-9-]{1,60})$" )
 # A playlist's address that also starts it (static/js/player.js, startAt). Both
 # words do the same: go on where it was left.
 ACTION_PATH = re.compile( r"^((?:(?:youtube-)?playlists|play)/[^/]+)/(play|play-next)$" )
-OWN_ACTION_PATH = re.compile( r"^(?:playlists|play)/([a-z0-9-]{1,60})/(play|play-next)$" )
+SLUG_ACTION_PATH = re.compile( r"^(playlists|play|youtube-playlists)/([a-z0-9-]{1,60})/(play|play-next)$" )
 MANIFEST_LINK = b'href="/site.webmanifest"'
 
 # The platform's MIME table varies; these are the ones the frontend relies on.
@@ -209,8 +209,8 @@ class StaticServer:
         play = ""
         if found := PLAY_PATH.match( page ):
             play = f"play={found.group( 1 )}"
-        elif found := OWN_ACTION_PATH.match( page ):
-            play = f"play={found.group( 1 )}&amp;do={found.group( 2 )}"
+        elif found := SLUG_ACTION_PATH.match( page ):
+            play = f"play={found.group( 2 )}&amp;do={found.group( 3 )}&amp;under={found.group( 1 )}"
         return await self._send( request , path , play=play )
 
     async def serve_join_page( self , request: Request ) -> Response:

@@ -38,12 +38,13 @@ const Nav = {
   },
 
   // /playlists/road-trip/play opens a playlist and starts it. /play-next does the
-  // same, and so does either under /play, and under /youtube-playlists for YouTube's. Null for any other path.
+  // same, and so does either under /play, and under /youtube-playlists for YouTube's.
+  // The address stays, to be kept as a bookmark or an icon. Null for any other path.
   action( path ) {
     const found = /^\/((?:youtube-)?playlists|play)\/([^/]+)\/(?:play|play-next)$/.exec( path );
     if ( !found ) return null;
     const own = found[ 1 ] !== "youtube-playlists";
-    return { path: ( own ? "/play/" : "/youtube-playlists/" ) + found[ 2 ] , name: found[ 2 ] , own: own };
+    return { path: "/play/" + found[ 2 ] , name: found[ 2 ] , own: own };
   },
 
   init() {
@@ -116,7 +117,9 @@ const Nav = {
 
   // The last segment of the address, for a data-path-under screen.
   under() {
-    const last = this.clean( window.location.pathname ).split( "/" ).pop();
+    const path = this.clean( window.location.pathname );
+    const action = this.action( path );
+    const last = action ? action.name : path.split( "/" ).pop();
     try {
       return decodeURIComponent( last );
     } catch ( error ) {
@@ -162,13 +165,8 @@ const Nav = {
   },
 
   render() {
-    // Swapped for the playlist's own address, so a reload does not start
-    // it by itself.
     const action = this.action( this.clean( window.location.pathname ) );
-    if ( action && this.find( action.path ) ) {
-      window.history.replaceState( null , "" , action.path );
-      Player.startAt( action );
-    }
+    if ( action && this.find( action.path ) ) Player.startAt( action );
     const found = this.find( this.clean( window.location.pathname ) );
     const name = found ? found.name : this.landing();
     // The address bar says where they are, also after "/" or an unknown path.
