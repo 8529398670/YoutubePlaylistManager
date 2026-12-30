@@ -2,6 +2,7 @@
 last refreshes did. The browser extension sends the YouTube homepage here."""
 from __future__ import annotations
 
+import builtins
 from typing import Annotated , Any , ClassVar , Literal
 
 import msgspec
@@ -14,11 +15,14 @@ from app.core.db import Store
 from app.core.security import actor_from , manager_from , scope_from
 from app.library import owned , suggestions
 from app.library.catalog import KIND_VIDEO , Catalog
+from app.lists import keeping
+from app.lists import store as lists
 from app.models import to_iso , utc_now
 from app.playlists import apply , rules , runs , trends
 from app.playlists.job import TOPIC , of_person
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Refused , get_store
+from app.routes.lists import change
 from app.routes.managed import Reason , RunRow , VideoID , run_row
 from app.youtube.client import ApiError
 
@@ -107,7 +111,7 @@ def _traits( record: dict[ str , Any ] ) -> tuple[ str , int , str , str ]:
 
 @route(
     "GET /api/suggestions" , summary="Today's suggestions" ,
-    tag=TAG , description="Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP)." ,
+    tag=TAG , description="Videos you could add to a managed playlist or one of your own, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP)." ,
     mcp="list_suggestions" , read_only=True ,
 )
 def list_suggestions( request: Request ) -> TodayReply:
@@ -140,11 +144,18 @@ def list_suggestions( request: Request ) -> TodayReply:
     )
 
 
+class AnswerReply( Reply ):
+    ok: bool
+    added: Annotated[ list[ str ] , Meta( description="With list: the new item's id." ) ] = []
+    left: Annotated[ list[ str ] , Meta( description="With list: the items of an earlier day that made room for it, as with POST /api/lists/{name}/items/add (add_to_own_playlist over MCP)." ) ] = []
+
+
 class AnswerSuggestion( RequestType ):
     video_id: VideoID
     yes: Annotated[ bool , Meta( description="Yes adds it to the playlist right away. No never offers it again." ) ]
     playlist_id: Annotated[ str , Meta( max_length=64 , description="A managed playlist's id. Empty is your main one." ) ] = ""
-    passed: Annotated[ list[ VideoID ] , Meta( max_length=MOST , description="Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them." ) ] = []
+    list: Annotated[ str , Meta( max_length=100 , description="Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP)." ) ] = ""
+    passed: Annotated[ builtins.list[ VideoID ] , Meta( max_length=MOST , description="Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them." ) ] = []
 
 
 def _offered( store: Store , user_id: int , videos: list[ str ] ) -> dict[ str , dict[ str , Any ] ]:
@@ -160,16 +171,22 @@ def _offered( store: Store , user_id: int , videos: list[ str ] ) -> dict[ str ,
 
 @route(
     "POST /api/suggestions/answer" , summary="Answer a suggestion" ,
-    tag=TAG , errors=( 404 , 409 ) , description="Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends)." ,
+    tag=TAG , errors=( 404 , 409 ) , description="Yes adds a suggested video right away: to a managed playlist on YouTube, below the pinned ones, or with list to one of your own playlists in the app. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends)." ,
     mcp="answer_suggestion" ,
 )
-def answer_suggestion( request: Request , body: AnswerSuggestion ) -> OkReply:
+def answer_suggestion( request: Request , body: AnswerSuggestion ) -> AnswerReply:
+    reply = AnswerReply( ok=True )
     store , user_id = get_store( request ) , actor_from( request ).user.id
     offered = _offered( store , user_id , [ body.video_id , *body.passed ] )
     video = offered.pop( body.video_id , None )
     if video is None:
         raise Refused( 404 , "no such suggestion" )
-    if body.yes:
+    if body.yes and body.list:
+        row = Catalog( store ).videos( [ body.video_id ] ).get( body.video_id )
+        item = lists.new_item( body.video_id , "" , video[ "title" ] , video[ "channel" ] , ( row[ "duration" ] if row else 0 ) or video[ "duration" ] or 0 , "" )
+        _ , left = change( request , body.list , lambda tx , found: keeping.add_tx( tx , found , [ item ] , "" ) )
+        reply = AnswerReply( ok=True , added=[ item[ "id" ] ] , left=[ each[ "id" ] for each in left ] )
+    elif body.yes:
         managed = rules.of_person( store , user_id )
         target = next( ( each for each in managed if each.playlist_id == body.playlist_id or ( not body.playlist_id and each.main ) ) , None )
         if target is None:
@@ -182,7 +199,7 @@ def answer_suggestion( request: Request , body: AnswerSuggestion ) -> OkReply:
     suggestions.answer( store , user_id , video , body.yes )
     suggestions.pass_over( store , user_id , offered.values() )
     request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
-    return OkReply( ok=True )
+    return reply
 
 
 class TakeBackAnswer( RequestType ):

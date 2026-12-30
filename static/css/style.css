@@ -1118,6 +1118,9 @@ html.player-full .app-navbar { visibility: hidden; }
 /* YouTube shows its own title there. What to do is said at the foot. */
 .player[data-mode="full"][data-buttons="over"].player-cold .player-names { visibility: hidden; }
 .player[data-mode="full"][data-buttons="over"].player-cold #player-fullscreen { margin-inline-start: 0; }
+/* The first click, on the video, is for fullscreen: nothing may be in its way. */
+.player[data-mode="full"][data-buttons="over"].player-once :is(.player-buttons, .player-seek-row, .player-foot) { display: none; }
+.player[data-mode="full"][data-buttons="over"].player-once .player-shade { background: transparent; cursor: pointer; }
 .player[data-mode="full"][data-buttons="over"].player-cold .player-says { align-self: center; margin-top: auto; text-align: center; }
 /* A tap in Safari's fullscreen on an iPad also shows the clock along the top
    and Safari's own buttons in the left corner. */

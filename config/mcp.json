@@ -2435,10 +2435,15 @@
         "readOnlyHint": false,
         "title": "Answer a suggestion"
       },
-      "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
+      "description": "Yes adds a suggested video right away: to a managed playlist on YouTube, below the pinned ones, or with list to one of your own playlists in the app. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "list": {
+            "description": "Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
           "passed": {
             "description": "Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them.",
             "items": {
@@ -4321,7 +4326,7 @@
         "readOnlyHint": true,
         "title": "Today's suggestions"
       },
-      "description": "Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
+      "description": "Videos you could add to a managed playlist or one of your own, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},

@@ -29399,7 +29399,7 @@
     },
     "/api/suggestions": {
       "get": {
-        "description": "Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
+        "description": "Videos you could add to a managed playlist or one of your own, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).",
         "operationId": "get_api_suggestions",
         "responses": {
           "200": {
@@ -29487,7 +29487,7 @@
     },
     "/api/suggestions/answer": {
       "post": {
-        "description": "Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
+        "description": "Yes adds a suggested video right away: to a managed playlist on YouTube, below the pinned ones, or with list to one of your own playlists in the app. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).",
         "operationId": "post_api_suggestions_answer",
         "requestBody": {
           "content": {
@@ -29497,6 +29497,11 @@
                 "properties": {
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "list": {
+                    "description": "Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP).",
+                    "maxLength": 100,
                     "type": "string"
                   },
                   "passed": {
@@ -29538,6 +29543,20 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "added": {
+                      "description": "With list: the new item's id.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "left": {
+                      "description": "With list: the items of an earlier day that made room for it, as with POST /api/lists/{name}/items/add (add_to_own_playlist over MCP).",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
                     "ok": {
                       "type": "boolean"
                     }

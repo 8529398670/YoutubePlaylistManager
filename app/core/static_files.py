@@ -53,6 +53,10 @@ SIGNED_OUT_PATHS = frozenset( { "signed-out/invalid" , "signed-out/expired" , "s
 # A playlist's own address. Its page names a manifest of its own, so an icon
 # on the Home Screen opens that playlist and not the front page.
 PLAY_PATH = re.compile( r"^play/([a-z0-9-]{1,60})$" )
+# What a playlist's page can be asked to do by its address: play it at once, or
+# play the video after the one it was left at (static/js/player.js, startAt).
+ACTION_PATH = re.compile( r"^((?:youtube-)?playlists/[^/]+)/(play|play-next)$" )
+OWN_ACTION_PATH = re.compile( r"^playlists/([a-z0-9-]{1,60})/(play|play-next)$" )
 MANIFEST_LINK = b'href="/site.webmanifest"'
 
 # The platform's MIME table varies; these are the ones the frontend relies on.
@@ -161,6 +165,9 @@ class StaticServer:
         except OSError:
             return False
         _ , exact , under = self._screens
+        action = ACTION_PATH.match( page )
+        if action:
+            page = action.group( 1 )
         parent , _ , last = page.rpartition( "/" )
         return page in exact or ( parent in under and last != "" and not last.startswith( "." ) )
 
@@ -170,7 +177,7 @@ class StaticServer:
         the bytes nor the CPU."""
         body = path.read_bytes()
         if play:
-            body = body.replace( MANIFEST_LINK , f'href="/site.webmanifest?play={play}"'.encode() , 1 )
+            body = body.replace( MANIFEST_LINK , f'href="/site.webmanifest?{play}"'.encode() , 1 )
         tag = etag( body )
         if if_none_match and etag_matches( if_none_match , tag ):
             return None , tag , False
@@ -199,8 +206,12 @@ class StaticServer:
         if path is None or not path.is_file():
             return _not_found( request )
 
-        found = PLAY_PATH.match( page )
-        return await self._send( request , path , play=found.group( 1 ) if found else "" )
+        play = ""
+        if found := PLAY_PATH.match( page ):
+            play = f"play={found.group( 1 )}"
+        elif found := OWN_ACTION_PATH.match( page ):
+            play = f"play={found.group( 1 )}&amp;do={found.group( 2 )}"
+        return await self._send( request , path , play=play )
 
     async def serve_join_page( self , request: Request ) -> Response:
         """An invite link's page. While auth.invite_links is off a person with

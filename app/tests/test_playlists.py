@@ -527,6 +527,18 @@ class RefreshTest( RoutesTestCase ):
         self.post( "/api/suggestions/forget" , video_id="h2" )
         self.assertIn( "h2" , [ each[ "id" ] for each in self.call( "GET" , "/api/suggestions" , cookie=self.user_cookie )[ 1 ][ "homepage" ] ] )
 
+    def test_a_yes_can_go_in_a_playlist_of_ones_own( self ) -> None:
+        # Without any managed playlist.
+        self.post( "/api/suggestions/homepage" , videos=[ { "video_id": "h1" , "title": "One" , "channel": "Z" , "channel_id": "UCz" , "duration": 600 } ] )
+        self.assertEqual( self.post( "/api/lists" , name="Now Playing" , kind="watch" )[ 0 ] , 200 )
+        self.assertEqual( self.post( "/api/suggestions/answer" , video_id="h1" , yes=True , list="nothing" )[ 0 ] , 404 )
+        status , reply = self.post( "/api/suggestions/answer" , video_id="h1" , yes=True , list="now-playing" )
+        self.assertEqual( ( status , len( reply[ "added" ] ) , reply[ "left" ] ) , ( 200 , 1 , [] ) )
+        _ , found = self.call( "GET" , "/api/lists/now-playing" , cookie=self.user_cookie )
+        self.assertEqual( [ ( each[ "video" ][ "id" ] , each[ "video" ][ "title" ] ) for each in found[ "items" ] ] , [ ( "h1" , "One" ) ] )
+        self.assertEqual( self.call( "GET" , "/api/suggestions" , cookie=self.user_cookie )[ 1 ][ "homepage" ] , [] )
+        self.assertEqual( self.post( "/api/suggestions/answer" , self.admin_cookie , video_id="h1" , yes=True , list="now-playing" )[ 0 ] , 404 )
+
     def test_unanswered_ones_are_forgotten_and_answers_kept( self ) -> None:
         suggestions.read_homepage( self.store , self.uid , [ { "video": "h1" } , { "video": "h2" } ] )
         suggestions.answer( self.store , self.uid , { "video": "h2" } , False )

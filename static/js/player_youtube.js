@@ -141,6 +141,18 @@ const PlayerYouTube = {
     this.heard( "other" );
   },
 
+  // The browser starts nothing with sound here, but does without.
+  playSilent() {
+    this.player.mute();
+    this.player.playVideo();
+  },
+
+  // Only after a tap or a key: without one the browser pauses it.
+  sound() {
+    this.player.unMute();
+    this.player.playVideo();
+  },
+
   // The old way: the first tap has to be on the frame.
   coolDown() {
     this.warmth = "";

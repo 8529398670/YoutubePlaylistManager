@@ -355,15 +355,20 @@ const Lists = {
 
   // The address to put on a Home Screen or in the bookmarks.
   showAddress( list ) {
-    const address = window.location.origin + "/play/" + list.slug;
+    const own = window.location.origin + "/playlists/" + list.slug;
+    const options = [
+      { value: window.location.origin + "/play/" + list.slug , label: I18n.get( "lists.address_open" ) },
+      { value: own + "/play" , label: I18n.get( "lists.address_play" ) },
+      { value: own + "/play-next" , label: I18n.get( "lists.address_next" ) },
+    ].map( ( each ) => ( { ...each , label: each.label + ": " + each.value } ) );
     return Dom.form( {
       title: I18n.get( "lists.address" ),
       submit: I18n.get( "ui.copy" ),
       fields: [
-        { name: "address" , label: I18n.get( "lists.address_label" ) , value: address , help: I18n.get( "lists.address_help" ) },
+        { name: "address" , type: "select" , label: I18n.get( "lists.address_label" ) , value: options[ 0 ].value , options: options , help: I18n.get( "lists.address_help" ) },
       ],
-      save: async () => {
-        await navigator.clipboard.writeText( address );
+      save: async ( values ) => {
+        await navigator.clipboard.writeText( values.address );
         Dom.toast( I18n.get( "lists.address_copied" ) , "ok" );
       },
     } );

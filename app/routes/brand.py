@@ -62,7 +62,8 @@ class Icons:
         # The name comes from the address alone: a browser asks for this
         # without its cookies, so nothing of an account may be in it.
         if request.url.path == "/site.webmanifest" and len( play ) <= MAX_SLUG and SLUG.match( play ):
-            body = brand.manifest( brand.from_settings( cfg.project_name , cfg.accent , cfg.initials , cfg.look ) , play )
+            do = request.query_params.get( "do" , "" )
+            body = brand.manifest( brand.from_settings( cfg.project_name , cfg.accent , cfg.initials , cfg.look ) , play , do if do in ( "play" , "play-next" ) else "" )
         tag = etag( body )
         headers = { "cache-control": "private, no-cache" , "etag": tag }
         if etag_matches( request.headers.get( "if-none-match" , "" ) , tag ):

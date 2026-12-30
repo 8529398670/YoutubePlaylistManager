@@ -1055,7 +1055,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## answer_suggestion
 
-Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
+Yes adds a suggested video right away: to a managed playlist on YouTube, below the pinned ones, or with list to one of your own playlists in the app. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
 
 |  |  |
 |---|---|
@@ -1067,6 +1067,7 @@ Yes adds a suggested video to a managed playlist on YouTube right away, below th
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `list` | string | no | at most 100 characters | Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP). |
 | `passed` | array of string | no |  | Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them. |
 | `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
 | `video_id` | string | yes |  |  |
@@ -1906,7 +1907,7 @@ Every channel you subscribe to, a page at a time, with its newest upload and how
 
 ## list_suggestions
 
-Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
+Videos you could add to a managed playlist or one of your own, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
 
 |  |  |
 |---|---|

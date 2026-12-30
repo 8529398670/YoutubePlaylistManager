@@ -321,7 +321,7 @@ const Api = {
   videos( offset , params )    { return this.request( "/api/library/videos" + this.query( { offset: offset , ...params } ) ); },
   subscriptions( offset , params ) { return this.request( "/api/subscriptions" + this.query( { offset: offset , ...params } ) ); },
   playlists( offset )          { return this.request( "/api/playlists" + this.query( { offset: offset } ) ); },
-  playlist( id , offset )      { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset } ) ); },
+  playlist( id , offset , limit ) { return this.request( "/api/playlists/" + encodeURIComponent( id ) + this.query( { offset: offset , ...( limit ? { limit: limit } : {} ) } ) ); },
 
   // Changes on YouTube, made in the background as edits (edits.js).
   playlistPath( id , rest )    { return "/api/playlists/" + encodeURIComponent( id ) + rest; },
@@ -368,7 +368,8 @@ const Api = {
   undoManaged( id , run )      { return this.post( this.managedPath( id , "/undo" ) , { run_id: run } ); },
   suggestions()                { return this.request( "/api/suggestions" ); },
   suggestionTrends()           { return this.request( "/api/suggestions/trends" ); },
-  answerSuggestion( video , yes , playlist , passed ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist , passed: passed } ); },
+  // list: one of the app's own playlists, instead of a managed one.
+  answerSuggestion( video , yes , playlist , passed , list ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist , list: list || "" , passed: passed } ); },
   forgetAnswer( video )        { return this.post( "/api/suggestions/forget" , { video_id: video } ); },
 
   // The history, from Google Takeout and the browser extension, and how much

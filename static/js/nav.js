@@ -37,6 +37,15 @@ const Nav = {
     "api-keys": "api-keys-panel",
   },
 
+  // /playlists/road-trip/play and /play-next open a playlist and start it, and
+  // so do YouTube's under /youtube-playlists. Null for any other path.
+  action( path ) {
+    const found = /^\/((?:youtube-)?playlists)\/([^/]+)\/(play|play-next)$/.exec( path );
+    if ( !found ) return null;
+    const own = found[ 1 ] === "playlists";
+    return { path: ( own ? "/play/" : "/youtube-playlists/" ) + found[ 2 ] , name: found[ 2 ] , own: own , next: found[ 3 ] === "play-next" };
+  },
+
   init() {
     Dom.all( "[data-nav]" ).forEach( ( link ) => {
       Dom.show( link , this.available( link.getAttribute( "data-nav" ) ) );
@@ -123,6 +132,8 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
+    const action = this.action( path );
+    if ( action ) return this.find( action.path );
     const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path )
       || Dom.all( "[data-path-under]" ).find( ( each ) => each.getAttribute( "data-path-under" ) === path.replace( /\/[^/]+$/ , "" ) );
     const view = node && node.closest( ".view" );
@@ -151,6 +162,13 @@ const Nav = {
   },
 
   render() {
+    // Swapped for the playlist's own address, so a reload does not go on to
+    // yet another video.
+    const action = this.action( this.clean( window.location.pathname ) );
+    if ( action && this.find( action.path ) ) {
+      window.history.replaceState( null , "" , action.path );
+      Player.startAt( action );
+    }
     const found = this.find( this.clean( window.location.pathname ) );
     const name = found ? found.name : this.landing();
     // The address bar says where they are, also after "/" or an unknown path.

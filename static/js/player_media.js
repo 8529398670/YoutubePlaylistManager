@@ -140,6 +140,16 @@ const PlayerMedia = {
     } );
   },
 
+  playSilent() {
+    this.element().muted = true;
+    this.play();
+  },
+
+  sound() {
+    this.element().muted = false;
+    this.play();
+  },
+
   pause() { this.element().pause(); },
   seek( to ) { this.element().currentTime = to; },
   playing() {

@@ -2,23 +2,29 @@
 // from subscriptions, and what the last refreshes changed.
 const Today = {
   playlists: [],
+  targetKey: "today-target",
 
   init() {
     Dom.show( Dom.get( "today-panel" ) , true );
+    Dom.get( "today-target" ).addEventListener( "change" , ( event ) => Player.remember( this.targetKey , event.target.value ) );
+    Changes.watch( Lists.TOPIC , { screen: "today" , refresh: () => this.refresh() } );
     Changes.watch( "youtube" , { screen: "today" , refresh: () => this.refresh() } );
   },
 
   async refresh() {
-    let today , learned;
+    let today , learned , own;
     try {
-      [ today , learned ] = await Promise.all( [ Api.suggestions() , Api.suggestionTrends() ] );
+      [ today , learned , own ] = await Promise.all( [ Api.suggestions() , Api.suggestionTrends() , Picks.all( "lists" , ( offset ) => Api.lists( offset ) ) ] );
     } catch ( error ) {
       App.showError( error.message );
       return;
     }
     // One whose rules keep it off this screen is offered only if all are.
     const offered = today.playlists.filter( ( each ) => each.homepage );
-    this.playlists = offered.length > 0 ? offered : today.playlists;
+    this.playlists = [
+      ...own.map( ( each ) => ( { playlist_id: each.id , title: each.name , slug: each.slug , own: true } ) ),
+      ...( offered.length > 0 ? offered : today.playlists ),
+    ];
     this.paintNotes( today );
     this.paintTarget();
     this.fill( "today-homepage-table" , today.homepage , ( video ) => this.row( video , "today.yes_button" ) );
@@ -41,7 +47,7 @@ const Today = {
 
   paintNotes( today ) {
     const notes = [];
-    if ( today.playlists.length === 0 ) notes.push( this.note( "today.no_playlist" , {} , "/youtube-playlists" , "today.no_playlist_link" , "info" ) );
+    if ( this.playlists.length === 0 ) notes.push( this.note( "today.no_playlist" , {} , "/playlists" , "today.no_playlist_link" , "info" ) );
     today.playlists.filter( ( each ) => each.waiting ).forEach( ( each ) => notes.push(
       this.note( "today.waiting" , { playlist: each.title } , "/youtube-playlists/" + encodeURIComponent( each.playlist_id ) , "today.waiting_link" , "warning" ) ) );
     if ( today.playlists.length > 0 && !today.history_fresh ) notes.push( this.note( "today.history_old" , {} , "/connections" , "today.history_old_link" , "warning" ) );
@@ -55,14 +61,19 @@ const Today = {
     ] } );
   },
 
-  // Which playlist a yes goes to: asked only when there is more than one, and
-  // kept while the screen is redrawn.
+  // Which playlist a yes goes to, one of the app's own or a managed one: what
+  // was chosen last on this browser, or else the main managed one, or Now
+  // Playing.
   paintTarget() {
     const select = Dom.get( "today-target" );
-    const chosen = select.value;
-    Dom.show( Dom.get( "today-target-box" ) , this.playlists.length > 1 );
-    Dom.swap( select , ...this.playlists.map( ( each ) => Dom.el( "option" , { text: each.title , attrs: { value: each.playlist_id } } ) ) );
-    const main = this.playlists.find( ( each ) => each.main ) || this.playlists[ 0 ];
+    const chosen = select.value || Player.setting( this.targetKey , "" );
+    Dom.show( Dom.get( "today-target-box" ) , this.playlists.length > 0 );
+    const group = ( key , own ) => {
+      const some = this.playlists.filter( ( each ) => Boolean( each.own ) === own );
+      return some.length === 0 ? [] : [ Dom.el( "optgroup" , { attrs: { label: I18n.get( key ) } , children: some.map( ( each ) => Dom.el( "option" , { text: each.title , attrs: { value: each.playlist_id } } ) ) } ) ];
+    };
+    Dom.swap( select , ...group( "today.target_own" , true ) , ...group( "today.target_youtube" , false ) );
+    const main = this.playlists.find( ( each ) => each.main ) || this.playlists.find( ( each ) => each.slug === "now-playing" ) || this.playlists[ 0 ];
     if ( main ) select.value = this.playlists.some( ( each ) => each.playlist_id === chosen ) ? chosen : main.playlist_id;
   },
 
@@ -100,13 +111,34 @@ const Today = {
     return rows.slice( 0 , rows.indexOf( row ) ).map( ( each ) => each.dataset.key ).filter( Boolean );
   },
 
+  // Says also what made room in a daily playlist, as Lists.send does.
+  async addToOwn( video , target , passed ) {
+    const id = target.playlist_id;
+    const add = () => Api.answerSuggestion( video.id , true , "" , passed , id );
+    let reply = await add();
+    const words = Managed.words( "today.added" , { playlist: target.title } );
+    Undo.record( {
+      label: reply.left.length > 0 ? words + " " + Managed.words( "lists.made_room" , { count: Videos.count( reply.left.length ) } ) : words,
+      toast: true,
+      undo: async () => {
+        await Api.removeItems( id , reply.added );
+        if ( reply.left.length > 0 ) await Api.restoreItems( id , reply.left );
+        await Api.forgetAnswer( video.id );
+      },
+      redo: async () => { reply = await add(); },
+    } );
+  },
+
   async answer( video , yes ) {
     const passed = this.above( video );
     try {
       if ( yes ) {
         const target = this.playlists.find( ( each ) => each.playlist_id === Dom.get( "today-target" ).value );
-        await Api.answerSuggestion( video.id , true , target.playlist_id , passed );
-        Dom.toast( Managed.words( "today.added" , { playlist: target.title } ) , "ok" );
+        if ( target.own ) await this.addToOwn( video , target , passed );
+        else {
+          await Api.answerSuggestion( video.id , true , target.playlist_id , passed );
+          Dom.toast( Managed.words( "today.added" , { playlist: target.title } ) , "ok" );
+        }
       } else {
         await Undo.run( {
           label: I18n.get( "undo.suggestion_no" ),

@@ -7640,7 +7640,7 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 
 Today's suggestions
 
-Videos you could add to a managed playlist, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
+Videos you could add to a managed playlist or one of your own, from your YouTube homepage and your subscriptions, ranked by what you watch, and what the last refreshes changed. Answer each with POST /api/suggestions/answer (answer_suggestion over MCP).
 
 |  |  |
 |---|---|
@@ -7663,7 +7663,7 @@ Videos you could add to a managed playlist, from your YouTube homepage and your 
 
 Answer a suggestion
 
-Yes adds a suggested video to a managed playlist on YouTube right away, below the pinned ones. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
+Yes adds a suggested video right away: to a managed playlist on YouTube, below the pinned ones, or with list to one of your own playlists in the app. No hides it for good. Both teach the ranking what you like (GET /api/suggestions/trends).
 
 |  |  |
 |---|---|
@@ -7676,6 +7676,7 @@ Yes adds a suggested video to a managed playlist on YouTube right away, below th
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `list` | string | no | at most 100 characters | Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP). |
 | `passed` | array of string | no |  | Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them. |
 | `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
 | `video_id` | string | yes |  |  |
@@ -7685,6 +7686,8 @@ Yes adds a suggested video to a managed playlist on YouTube right away, below th
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `added` | array of string | no |  | With list: the new item's id. |
+| `left` | array of string | no |  | With list: the items of an earlier day that made room for it, as with POST /api/lists/{name}/items/add (add_to_own_playlist over MCP). |
 | `ok` | boolean | yes |  |  |
 
 ### POST /api/suggestions/forget
