@@ -75,6 +75,7 @@ class ListRow( Reply ):
     clear_watched: Annotated[ bool , Meta( description="In a daily playlist: today's videos also leave once watched." ) ]
     lock: Annotated[ bool , Meta( description="The player locks once this playlist plays." ) ]
     follow: Annotated[ str , Meta( description="The id of the YouTube playlist whose new videos go in here too." ) ]
+    mix: Annotated[ bool , Meta( description="The app fills it by itself." ) ]
     updated_at: DateTime | None
 
 
@@ -87,8 +88,22 @@ def list_row( found: lists.OwnList , known: dict[ str , int ] ) -> ListRow:
     return ListRow(
         id=found.id , name=found.name , slug=found.slug , kind=found.kind , count=len( found.items ) , seconds=sum( known.get( each[ "video" ] ) or each[ "duration" ] for each in found.items ) ,
         today=sum( 1 for each in found.items if each[ "batch" ] and found.leaves( each ) == lists.STAYS_TODAY ) , current=found.current , percent=found.percent ,
-        clear_watched=found.clear_watched , lock=found.lock , follow=found.follow , updated_at=to_iso( found.updated_at ) ,
+        clear_watched=found.clear_watched , lock=found.lock , follow=found.follow , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
     )
+
+
+class MixReason( Reply ):
+    """Why the mix of a playlist chose a video."""
+
+    api_name: ClassVar[ str ] = "MixReason"
+    code: Annotated[ Literal[ "new" , "older" , "episode" , "unfinished" , "homepage" , "again" ] , Meta( description="new: a new upload. older: an older one of a channel you watch. episode: the next one of a show. unfinished: begun and left. homepage: from your YouTube homepage. again: watched before." ) ]
+    kind: str
+    plays: Annotated[ int , Meta( description="Videos of its channel played in the last 90 days." ) ] = 0
+    finishes: int = 0
+    trend: Annotated[ str , Meta( description="more or less: like videos you tend to add, or to leave out." ) ] = ""
+    percent: int = 0
+    season: int = 0
+    episode: int = 0
 
 
 class ListItem( Reply ):
@@ -105,6 +120,12 @@ class ListItem( Reply ):
     start_at: StartAt
     from_time: Annotated[ ClockTime , Meta( description="The playlist passes over it before this time of day. Later than to_time: overnight." ) ]
     to_time: Annotated[ ClockTime , Meta( description="The playlist passes over it from this time of day on." ) ]
+    why: Annotated[ MixReason | None , Meta( description="Null when no mix put it in." ) ]
+
+
+def reason_of( item: lists.Item ) -> MixReason | None:
+    why = item[ "why" ]
+    return MixReason( **{ name: value for name , value in why.items() if name in MixReason.__struct_fields__ } ) if why else None
 
 
 def videos_of( request: Request , items: list[ dict[ str , Any ] ] ) -> dict[ str , Video ]:
@@ -162,7 +183,7 @@ def get_list( request: Request , body: ShowList ) -> ListReply:
     items = page.pop( "rows" )
     videos = videos_of( request , items )
     return ListReply( playlist=list_row( found , lengths( request , [ found ] ) ) , items=[
-        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
+        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , why=reason_of( each ) , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
     ] , **page )
 
 

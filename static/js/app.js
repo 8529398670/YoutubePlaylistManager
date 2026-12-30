@@ -359,6 +359,7 @@ const App = {
     if ( !inControl ) {
       Player.init();
       Menu.init();
+      Mixes.init();
       Today.init();
       Managed.init();
       PlaylistTools.init();

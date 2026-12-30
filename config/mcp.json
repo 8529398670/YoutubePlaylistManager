@@ -128,6 +128,10 @@
       "route": "POST /api/suggestions/homepage"
     },
     {
+      "reason": "The web app sends the browser's own time zone.",
+      "route": "POST /api/timezone"
+    },
+    {
       "reason": "Sent by the browser extension while a video plays.",
       "route": "POST /api/watched"
     },
@@ -3330,6 +3334,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show how a playlist fills itself"
+      },
+      "description": "The mix of one of your own playlists: its steps, and what your watching taught it. A count, size or channel that is 0 or empty follows what was learned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "get_own_playlist_mix",
+      "route": "GET /api/lists/{name}/mix",
+      "title": "Show how a playlist fills itself"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Where you are in a video"
       },
       "description": "Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.",
@@ -3388,6 +3419,30 @@
       "name": "get_playlist",
       "route": "GET /api/playlists/{playlist_id}",
       "title": "Show a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show what kind a video is"
+      },
+      "description": "What the mixes take a video for, such as a vlog or a podcast, and why.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video": {
+            "description": "A video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_video_kind",
+      "route": "GET /api/kinds",
+      "title": "Show what kind a video is"
     },
     {
       "adminOnly": false,
@@ -4110,6 +4165,33 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Make a playlist's mix anew"
+      },
+      "description": "Takes out what the mix put in and chooses again, now. Videos you added, and those that stay, are left alone.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "make_own_playlist_mix",
+      "route": "POST /api/lists/{name}/mix/make",
+      "title": "Make a playlist's mix anew"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "What was changed"
       },
@@ -4769,6 +4851,51 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say more or less like this"
+      },
+      "description": "Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "description": "The name of its channel.",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "say": {
+            "description": "more: more like this. less: not interested, and it is never chosen again. Empty takes it back.",
+            "enum": [
+              "more",
+              "less",
+              ""
+            ],
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "video": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "say",
+          "video"
+        ],
+        "type": "object"
+      },
+      "name": "say_video_taste",
+      "route": "POST /api/taste/{video}",
+      "title": "Say more or less like this"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Search YouTube"
       },
@@ -5003,6 +5130,127 @@
       "name": "set_managed_rules",
       "route": "POST /api/playlists/{playlist_id}/managed/rules",
       "title": "Change a playlist's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change how a playlist fills itself"
+      },
+      "description": "Turns the mix of one of your own playlists on or off, or changes it. What is not sent stays. What you set stays as you set it; 0 or empty goes back to what is learned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "hour": {
+            "description": "The hour of the person's day at which the new videos go in.",
+            "maximum": 23,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "keepers": {
+            "description": "In a daily playlist: how many of the videos that stay come up between the new ones each day.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "on": {
+            "description": "Off: the app puts nothing in by itself. What is there stays.",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "How many videos in a day, or how many it holds. 0: as learned.",
+            "maximum": 50,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "steps": {
+            "oneOf": [
+              {
+                "items": {
+                  "properties": {
+                    "channel": {
+                      "description": "The id of a channel to take first. Empty: as learned.",
+                      "maxLength": 60,
+                      "type": "string"
+                    },
+                    "count": {
+                      "description": "How many of them. 0: as learned.",
+                      "maximum": 20,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "kinds": {
+                      "items": {
+                        "enum": [
+                          "asmr",
+                          "learning",
+                          "movie",
+                          "music",
+                          "other",
+                          "podcast",
+                          "tv",
+                          "vlog"
+                        ],
+                        "type": "string"
+                      },
+                      "maxItems": 8,
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kinds"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "description": "mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films.",
+            "enum": [
+              "mixed",
+              "calm",
+              "spread",
+              "shows"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "set_own_playlist_mix",
+      "route": "POST /api/lists/{name}/mix",
+      "title": "Change how a playlist fills itself"
     },
     {
       "adminOnly": false,
@@ -5381,6 +5629,52 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say what kind a video is"
+      },
+      "description": "Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Empty takes back what you said.",
+            "enum": [
+              "",
+              "music",
+              "vlog",
+              "podcast",
+              "asmr",
+              "tv",
+              "movie",
+              "learning",
+              "other"
+            ],
+            "type": "string"
+          },
+          "video": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          },
+          "whole_channel": {
+            "description": "Say it of all videos of its channel, instead of this one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "video"
+        ],
+        "type": "object"
+      },
+      "name": "set_video_kind",
+      "route": "POST /api/kinds",
+      "title": "Say what kind a video is"
     },
     {
       "adminOnly": false,

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime , timedelta
@@ -71,7 +72,10 @@ CREATE TABLE IF NOT EXISTS videos (
     likes INTEGER,
     first_seen TEXT NOT NULL,
     fetched_at TEXT,
-    gone_at TEXT
+    gone_at TEXT,
+    category TEXT,
+    topics TEXT NOT NULL DEFAULT '',
+    embeddable INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS videos_channel ON videos (channel_id, published_at);
 CREATE INDEX IF NOT EXISTS videos_published ON videos (published_at);
@@ -88,6 +92,17 @@ CREATE TRIGGER IF NOT EXISTS videos_changed AFTER UPDATE OF title, description O
     INSERT INTO videos_text (rowid, title, description) VALUES (new.n, new.title, new.description);
 END;
 """
+
+# What videos.list is asked for, for save_videos.
+DETAIL_PARTS = "snippet,contentDetails,statistics,status,topicDetails"
+# Older videos from before categories were kept get theirs when their details
+# are next fetched: asking for all at once would use up a day's units.
+CATEGORY_FOR = timedelta( days=365 )
+
+# A full video that can play here.
+PLAYABLE = "kind = 'video' AND gone_at IS NULL AND duration >= 60 AND embeddable = 1"
+# What the table got later. A category of NULL was never asked for.
+ADDED = { "category": "TEXT" , "topics": "TEXT NOT NULL DEFAULT ''" , "embeddable": "INTEGER NOT NULL DEFAULT 1" }
 
 DURATION = re.compile( r"^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$" )
 
@@ -150,22 +165,36 @@ SORTS = { "published_at": "v.published_at" , "duration": "v.duration" , "title":
 
 class Catalog:
     _ready: set[ Path ] = set()
+    # One at a time gets the file ready: a column can be added once.
+    _readying = threading.Lock()
 
     def __init__( self , store: Store ) -> None:
         self.path = store.storage_dir / FOLDER / FILE_NAME
 
     def _connect( self ) -> sqlite3.Connection:
-        fresh = self.path not in self._ready or not self.path.exists()
-        if fresh:
-            self.path.parent.mkdir( mode=0o700 , parents=True , exist_ok=True )
+        if self.path not in self._ready or not self.path.exists():
+            with self._readying:
+                if self.path not in self._ready or not self.path.exists():
+                    self._get_ready()
         connection = sqlite3.connect( self.path , timeout=BUSY_TIMEOUT_SECONDS , isolation_level=None )
         connection.row_factory = sqlite3.Row
-        if fresh:
+        return connection
+
+    def _get_ready( self ) -> None:
+        self.path.parent.mkdir( mode=0o700 , parents=True , exist_ok=True )
+        connection = sqlite3.connect( self.path , timeout=BUSY_TIMEOUT_SECONDS , isolation_level=None )
+        try:
             connection.execute( "PRAGMA journal_mode = WAL" )
             connection.executescript( SCHEMA )
+            have = { row[ 1 ] for row in connection.execute( "PRAGMA table_info(videos)" ) }
+            for name , column in ADDED.items():
+                if name not in have:
+                    connection.execute( f"ALTER TABLE videos ADD COLUMN {name} {column}" )
+            connection.execute( f"CREATE INDEX IF NOT EXISTS videos_playable ON videos (channel_id, published_at) WHERE {PLAYABLE}" )
             self.path.chmod( 0o600 )
             self._ready.add( self.path )
-        return connection
+        finally:
+            connection.close()
 
     @contextmanager
     def reading( self ) -> Iterator[ sqlite3.Connection ]:
@@ -274,17 +303,23 @@ class Catalog:
 
     def wanting_details( self , most: int ) -> list[ str ]:
         """Videos with no details yet, newest first, then those whose details
-        are due to be fetched again."""
+        are due to be fetched again, then those of the last year from
+        before their category was kept."""
         with self.reading() as connection:
             rows = connection.execute( "SELECT id FROM videos WHERE fetched_at IS NULL ORDER BY published_at DESC LIMIT ?" , ( most , ) ).fetchall()
             if len( rows ) < most:
                 rows += connection.execute(
                     "SELECT id FROM videos WHERE fetched_at < ? ORDER BY fetched_at LIMIT ?" , ( _stamp( utc_now() - REFRESH_AFTER ) , most - len( rows ) ) ,
                 ).fetchall()
+            if len( rows ) < most:
+                have = { row[ 0 ] for row in rows }
+                rows += [ row for row in connection.execute(
+                    "SELECT id FROM videos WHERE category IS NULL AND fetched_at IS NOT NULL AND gone_at IS NULL AND published_at >= ? ORDER BY published_at DESC LIMIT ?" , ( _stamp( utc_now() - CATEGORY_FOR ) , most ) ,
+                ) if row[ 0 ] not in have ][ : most - len( rows ) ]
             return [ row[ 0 ] for row in rows ]
 
     def save_videos( self , asked: Iterable[ str ] , items: Iterable[ dict[ str , Any ] ] ) -> None:
-        """videos.list for the ids asked. One YouTube leaves out is private or
+        """videos.list, with DETAIL_PARTS, for the ids asked. One YouTube leaves out is private or
         deleted: it is marked gone, and keeps its title for a while."""
         now = _stamp()
         rows = []
@@ -296,16 +331,19 @@ class Catalog:
             rows.append( (
                 item[ "id" ] , snippet.get( "channelId" , "" ) , snippet.get( "title" , "" ) , snippet.get( "description" , "" ) , snippet.get( "publishedAt" , "" ) ,
                 duration , kind , snippet.get( "defaultAudioLanguage" ) or snippet.get( "defaultLanguage" ) or "" ,
-                _number( counts.get( "viewCount" ) ) , _number( counts.get( "likeCount" ) ) , now , now ,
+                _number( counts.get( "viewCount" ) ) , _number( counts.get( "likeCount" ) ) , now , now , snippet.get( "categoryId" , "" ) ,
+                " ".join( str( each ).rpartition( "/" )[ 2 ] for each in ( item.get( "topicDetails" ) or {} ).get( "topicCategories" ) or [] ) ,
+                int( ( item.get( "status" ) or {} ).get( "embeddable" , True ) ) ,
             ) )
         gone = set( asked ) - { row[ 0 ] for row in rows }
         with self.writing() as connection:
             connection.executemany(
-                "INSERT INTO videos (id, channel_id, title, description, published_at, duration, kind, language, views, likes, first_seen, fetched_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET channel_id = excluded.channel_id, title = excluded.title, "
+                "INSERT INTO videos (id, channel_id, title, description, published_at, duration, kind, language, views, likes, first_seen, fetched_at, category, topics, embeddable) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET channel_id = excluded.channel_id, title = excluded.title, "
                 "description = excluded.description, published_at = excluded.published_at, duration = excluded.duration, "
                 # A Short, once found to be one, stays one.
                 "kind = CASE WHEN videos.kind = 'short' AND excluded.kind = 'video' THEN 'short' ELSE excluded.kind END, "
+                "category = excluded.category, topics = excluded.topics, embeddable = excluded.embeddable, "
                 "language = excluded.language, views = excluded.views, likes = excluded.likes, fetched_at = excluded.fetched_at, gone_at = NULL" , rows ,
             )
             connection.executemany( "UPDATE videos SET gone_at = coalesce(gone_at, ?), fetched_at = ? WHERE id = ?" , [ ( now , now , video ) for video in gone ] )
@@ -376,6 +414,33 @@ class Catalog:
                 f"ORDER BY {order} NULLS LAST, v.n LIMIT ? OFFSET ?" , [ *values , wanted.limit , wanted.offset ] ,
             ).fetchall()
         return [ dict( row ) for row in rows ] , total
+
+    def pool( self , channels: Iterable[ str ] , newest: int , more: int , seed: int ) -> list[ dict[ str , Any ] ]:
+        """Full videos that can play here to choose from: of each channel the
+        newest, and more of its older ones, others for another seed. Without
+        their descriptions."""
+        with self.reading() as connection:
+            # The index answers which ones; only those are then read whole.
+            rows = connection.execute(
+                "SELECT v.id, v.channel_id, v.title, v.published_at, v.duration, v.kind, v.views, v.category, v.topics, c.title AS channel_title FROM ("
+                "SELECT n, row_number() OVER (PARTITION BY channel_id ORDER BY published_at DESC) AS age, row_number() OVER (PARTITION BY channel_id ORDER BY (n * 7919 + ?) % 100003) AS lot "
+                f"FROM videos INDEXED BY videos_playable WHERE channel_id IN (SELECT value FROM json_each(?)) AND {PLAYABLE}"
+                ") picked JOIN videos v ON v.n = picked.n LEFT JOIN channels c ON c.id = v.channel_id WHERE picked.age <= ? OR picked.lot <= ?" ,
+                ( seed % 100_003 , json.dumps( list( channels ) ) , newest , more ) ,
+            )
+            return [ dict( row ) for row in rows ]
+
+    def episodes( self , channels: Iterable[ str ] ) -> list[ dict[ str , Any ] ]:
+        """Every video of these channels whose title names a season or an
+        episode."""
+        with self.reading() as connection:
+            rows = connection.execute(
+                "SELECT v.id, v.channel_id, v.title, v.published_at, v.duration, v.kind, v.views, v.category, v.topics, c.title AS channel_title "
+                "FROM videos v LEFT JOIN channels c ON c.id = v.channel_id WHERE v.channel_id IN (SELECT value FROM json_each(?)) "
+                "AND v.kind = 'video' AND v.gone_at IS NULL AND v.duration >= 480 AND v.embeddable = 1 AND (v.title LIKE '%season%' OR v.title LIKE '%series%' OR v.title GLOB '*[sS][0-9]*[eE][0-9]*')" ,
+                ( json.dumps( list( channels ) ) , ) ,
+            )
+            return [ dict( row ) for row in rows ]
 
     def uploads_since( self , channels: Iterable[ str ] , since: str ) -> list[ tuple[ str , str ] ]:
         """(channel id, published) of each full video from these channels."""

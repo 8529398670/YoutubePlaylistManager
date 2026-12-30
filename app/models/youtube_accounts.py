@@ -188,6 +188,7 @@ def sweep( store: Store ) -> int:
     from app.library import history , places , suggestions , watched  # here: they import this module's neighbours
     from app.lists import skips
     from app.lists import store as lists
+    from app.mixes import kinds
 
     now = utc_now()
     removed = store.delete_where( BUCKET_YT_STATES , lambda _ , record: from_iso( record[ "expires_at" ] ) <= now )
@@ -195,5 +196,5 @@ def sweep( store: Store ) -> int:
         if store.get( BUCKET_USERS , account.user_id ) is None:
             disconnect( store , account.user_id )
             removed += 1
-    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + skips.sweep( store )
+    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + skips.sweep( store ) + kinds.sweep( store )
     return removed

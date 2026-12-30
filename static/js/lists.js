@@ -22,6 +22,8 @@ const Lists = {
     Dom.onPress( Dom.get( "list-play" ) , () => Player.playList( this.now.slug ) );
     Dom.onPress( Dom.get( "list-add" ) , () => this.addLinks() );
     Dom.onPress( Dom.get( "list-edit" ) , () => this.edit( this.now ) );
+    Dom.onPress( Dom.get( "list-mix" ) , () => Mixes.edit( this.now ) );
+    Dom.onPress( Dom.get( "list-make" ) , () => Mixes.make( this.now ) );
     Dom.onPress( Dom.get( "list-address" ) , () => this.showAddress( this.now ) );
     Dom.onPress( Dom.get( "list-delete" ) , () => this.remove( this.now ) );
     this.picks = Picks.make( "list-table" , "list-picked" , async () => ( await this.items() ).map( ( row ) => row.item ) );
@@ -150,6 +152,7 @@ const Lists = {
     if ( page.playlist.today > 0 ) facts.push( Managed.words( "lists.facts_today" , { count: Videos.count( page.playlist.today ) } ) );
     Dom.text( Dom.get( "list-facts" ) , facts.join( " " ) );
     Dom.show( Dom.get( "list-tools" ) , true );
+    Dom.show( Dom.get( "list-make" ) , page.playlist.mix );
     Dom.get( "list-play" ).disabled = page.total === 0;
     this.picks.paint();
     Nav.announce( "list" );
@@ -189,10 +192,12 @@ const Lists = {
     }
     const isNow = list.current === row.item;
     if ( isNow ) words.querySelector( ".video-words" ).appendChild( Dom.badge( I18n.get( "lists.here" ) , "primary" ) );
+    if ( row.why ) words.querySelector( ".video-words" ).appendChild( Dom.el( "div" , { class: "small text-body-secondary" , text: Mixes.reason( row.why ) } ) );
     const timed = this.timingWords( row );
     if ( timed ) words.querySelector( ".video-words" ).appendChild( Dom.el( "div" , { class: "small text-body-secondary" , text: timed } ) );
     const one = [ row.item ];
-    title.menu = { own: [
+    // What the mix put in goes at once when it is not wanted.
+    title.menu = { refused: row.why ? () => this.takeOut( one ) : null , own: [
       { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.move( one , "" ) },
       { key: "lists.stays" , icon: "pin" , run: () => this.stays( one , row ) },
       { key: "lists.timing" , icon: "clock" , run: () => this.timing( one , row ) },

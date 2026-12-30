@@ -35,6 +35,7 @@ from app.edits import job as edits_job
 from app.library import parts  # noqa: F401 - registers the library's parts of an account's data
 from app.library import sync
 from app.lists import keeping , together
+from app.mixes import job as mixing
 from app.playlists import job as playlist_job
 from app.models import webhooks as webhook_models
 from app.routes import build_routes
@@ -118,6 +119,7 @@ def build_app(
     registry.register( sync.JOB_NAME , sync.JOB_SECONDS , sync.job( manager , settings , notifier ) )
     registry.register( playlist_job.JOB_NAME , playlist_job.JOB_SECONDS , playlist_job.job( manager , notifier ) )
     registry.register( keeping.JOB_NAME , keeping.JOB_SECONDS , keeping.job( manager , notifier ) )
+    registry.register( mixing.JOB_NAME , mixing.JOB_SECONDS , mixing.job( manager , notifier ) )
     registry.register( edits_job.JOB_NAME , edits_job.JOB_SECONDS , edits_job.job( manager , notifier ) )
     # One live-tail hub per scope, so a page hears only its own log.
     log_hubs = sse.Hubs()

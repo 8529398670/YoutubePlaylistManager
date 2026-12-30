@@ -5779,6 +5779,8 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
+| GET | [`/api/kinds`](#get-apikinds) | Show what kind a video is | browser session or API key, anyone signed in |
+| POST | [`/api/kinds`](#post-apikinds) | Say what kind a video is | browser session or API key, anyone signed in |
 | GET | [`/api/lists`](#get-apilists) | List your own playlists | browser session or API key, anyone signed in |
 | POST | [`/api/lists`](#post-apilists) | Create a playlist of your own | browser session or API key, anyone signed in |
 | GET | [`/api/lists/{name}`](#get-apilistsname) | Show one of your own playlists | browser session or API key, anyone signed in |
@@ -5791,6 +5793,9 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 | POST | [`/api/lists/{name}/items/restore`](#post-apilistsnameitemsrestore) | Put videos back in a playlist of your own | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/stays`](#post-apilistsnameitemsstays) | Say how long videos stay | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/timing`](#post-apilistsnameitemstiming) | Say how long and when videos play | browser session or API key, anyone signed in |
+| GET | [`/api/lists/{name}/mix`](#get-apilistsnamemix) | Show how a playlist fills itself | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/mix`](#post-apilistsnamemix) | Change how a playlist fills itself | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/mix/make`](#post-apilistsnamemixmake) | Make a playlist's mix anew | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist ready to play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/playing`](#post-apilistsnameplaying) | Say which video is playing | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/skip`](#post-apilistsnameskip) | Skip a video | browser session or API key, anyone signed in |
@@ -5801,7 +5806,66 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 | GET | [`/api/skipped`](#get-apiskipped) | List skipped videos | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/undo`](#post-apiskippedvideo_idundo) | Take back a skip | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/why`](#post-apiskippedvideo_idwhy) | Say why you skipped a video | browser session or API key, anyone signed in |
+| POST | [`/api/taste/{video}`](#post-apitastevideo) | Say more or less like this | browser session or API key, anyone signed in |
+| POST | [`/api/timezone`](#post-apitimezone) | Say your time zone | browser session or API key, anyone signed in |
 | GET | [`/api/unfinished`](#get-apiunfinished) | List videos to go on with | browser session or API key, anyone signed in |
+
+### GET /api/kinds
+
+Show what kind a video is
+
+What the mixes take a video for, such as a vlog or a podcast, and why.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_video_kind`](mcp.md#get_video_kind) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video` | query | string | no |  | A video's id. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_id` | string | yes |  |  |
+| `channel_title` | string | yes |  |  |
+| `kind` | string | yes | one of ``, `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` | Empty when the app knows too little of the video. |
+| `why` | string | yes | one of ``, `said`, `title`, `channel`, `youtube` | said: you told it. title: by its title. channel: by the channel's other videos. youtube: by YouTube's category. |
+
+### POST /api/kinds
+
+Say what kind a video is
+
+Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_video_kind`](mcp.md#set_video_kind) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `kind` | string | yes | one of ``, `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` | Empty takes back what you said. |
+| `video` | string | yes |  |  |
+| `whole_channel` | boolean | no |  | Say it of all videos of its channel, instead of this one. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_id` | string | yes |  |  |
+| `channel_title` | string | yes |  |  |
+| `kind` | string | yes | one of ``, `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` | Empty when the app knows too little of the video. |
+| `why` | string | yes | one of ``, `said`, `title`, `channel`, `youtube` | said: you told it. title: by its title. channel: by the channel's other videos. youtube: by YouTube's category. |
 
 ### GET /api/lists
 
@@ -6185,6 +6249,106 @@ For single videos in a playlist: a time limit after which the next one plays, wh
 |---|---|---|---|---|
 | `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
 
+### GET /api/lists/{name}/mix
+
+Show how a playlist fills itself
+
+The mix of one of your own playlists: its steps, and what your watching taught it. A count, size or channel that is 0 or empty follows what was learned.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_own_playlist_mix`](mcp.md#get_own_playlist_mix) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `hour` | integer | yes | 0 to 23 | The hour of the person's day at which the new videos go in. |
+| `keepers` | integer | yes | 0 to 10 | In a daily playlist: how many of the videos that stay come up between the new ones each day. |
+| `learned` | array of [`LearnedKind`](#learnedkind) | yes |  |  |
+| `learned_size` | integer | yes |  | How many videos make a day, as learned. |
+| `on` | boolean | yes |  |  |
+| `size` | integer | yes | 0 to 50 | How many videos in a day, or how many it holds. 0: as learned. |
+| `steps` | array of [`MixStep`](#mixstep) | yes |  |  |
+| `style` | string | yes | one of `mixed`, `calm`, `spread`, `shows` | mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films. |
+
+### POST /api/lists/{name}/mix
+
+Change how a playlist fills itself
+
+Turns the mix of one of your own playlists on or off, or changes it. What is not sent stays. What you set stays as you set it; 0 or empty goes back to what is learned.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_own_playlist_mix`](mcp.md#set_own_playlist_mix) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `hour` | integer or null | no | 0 to 23 | The hour of the person's day at which the new videos go in. |
+| `keepers` | integer or null | no | 0 to 10 | In a daily playlist: how many of the videos that stay come up between the new ones each day. |
+| `on` | boolean | yes |  | Off: the app puts nothing in by itself. What is there stays. |
+| `size` | integer or null | no | 0 to 50 | How many videos in a day, or how many it holds. 0: as learned. |
+| `steps` | array of object or null | no |  |  |
+| `steps[].channel` | string | no | at most 60 characters | The id of a channel to take first. Empty: as learned. |
+| `steps[].count` | integer | no | 0 to 20 | How many of them. 0: as learned. |
+| `steps[].kinds` | array of string | yes |  |  |
+| `style` | string or null | no | one of `mixed`, `calm`, `spread`, `shows` | mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/lists/{name}/mix/make
+
+Make a playlist's mix anew
+
+Takes out what the mix put in and chooses again, now. Videos you added, and those that stay, are left alone.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`make_own_playlist_mix`](mcp.md#make_own_playlist_mix) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  | How many videos went in. |
+
 ### POST /api/lists/{name}/open
 
 Get a playlist ready to play
@@ -6484,6 +6648,64 @@ The mixes learn from it.
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `why` | string | yes | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/taste/{video}
+
+Say more or less like this
+
+Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`say_video_taste`](mcp.md#say_video_taste) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | no | at most 300 characters | The name of its channel. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again. Empty takes it back. |
+| `title` | string | no | at most 300 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/timezone
+
+Say your time zone
+
+So a day of your playlists begins when yours does.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The web app sends the browser's own time zone. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `timezone` | string | yes | 1 to 64 characters | Such as America/New_York. |
 
 **Reply 200**: Success
 
@@ -8018,6 +8240,17 @@ One of these:
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
 
+### LearnedKind
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `again` | integer | yes |  | How many in a hundred are watched again on another day. |
+| `channels` | array of [`MixChannel`](#mixchannel) | yes |  |  |
+| `finishes` | integer | yes |  |  |
+| `kind` | string | yes | one of `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` |  |
+| `plays` | integer | yes |  |  |
+| `share` | integer | yes |  | Its part of what is watched, in percent. |
+
 ### LogDay
 
 | Field | Type | Required | Limits | Description |
@@ -8193,6 +8426,36 @@ One of these:
 | `skipped` | integer | yes |  | Records left out: a name clash under skip, or one the part could not copy now. |
 | `updated` | integer | yes |  | Copies brought up to date. |
 
+### MixChannel
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes |  |  |
+| `plays` | integer | yes |  |  |
+| `title` | string | yes |  |  |
+
+### MixReason
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `code` | string | yes | one of `new`, `older`, `episode`, `unfinished`, `homepage`, `again` | new: a new upload. older: an older one of a channel you watch. episode: the next one of a show. unfinished: begun and left. homepage: from your YouTube homepage. again: watched before. |
+| `episode` | integer | no |  |  |
+| `finishes` | integer | no |  |  |
+| `kind` | string | yes |  |  |
+| `percent` | integer | no |  |  |
+| `plays` | integer | no |  | Videos of its channel played in the last 90 days. |
+| `season` | integer | no |  |  |
+| `trend` | string | no |  | more or less: like videos you tend to add, or to leave out. |
+
+### MixStep
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | yes | at most 60 characters | The id of a channel to take first. Empty: as learned. |
+| `count` | integer | yes | 0 to 20 | How many of them. 0: as learned. |
+| `kinds` | array of string | yes |  |  |
+| `learned` | integer | yes |  | How many it comes to now. |
+
 ### MonthCount
 
 | Field | Type | Required | Limits | Description |
@@ -8236,6 +8499,7 @@ One of these:
 | `id` | string | yes |  |  |
 | `kind` | string | yes | one of `daily`, `watch`, `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
 | `lock` | boolean | yes |  | The player locks once this playlist plays. |
+| `mix` | boolean | yes |  | The app fills it by itself. |
 | `name` | string | yes |  |  |
 | `percent` | integer | yes |  | How much has to be played to count as watched. |
 | `seconds` | integer | yes |  | How long it is, counting videos whose length is known. |
@@ -8257,6 +8521,7 @@ One of these:
 | `to_time` | string | yes |  | The playlist passes over it from this time of day on. |
 | `url` | string | yes |  | For a direct link to a sound or video file. Empty for YouTube. |
 | `video` | [`Video`](#video) | yes |  |  |
+| `why` | [`MixReason`](#mixreason) or null | yes |  | Null when no mix put it in. |
 
 ### PlannedVideo
 

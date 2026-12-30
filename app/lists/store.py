@@ -65,7 +65,8 @@ Item = dict[ str , Any ]
 # from_time to to_time ("21:00"), when those are set.
 TIMING: dict[ str , Any ] = { "limit": 0 , "start_at": 0 , "from_time": "" , "to_time": "" }
 # What an item from before has none of. queued: put in by hand to play soon.
-LATER: dict[ str , Any ] = { **TIMING , "queued": False }
+# why: the reason a mix chose it, {} when no mix did (app/mixes/build.py).
+LATER: dict[ str , Any ] = { **TIMING , "queued": False , "why": {} }
 
 
 class ListError( ValueError ):
@@ -96,6 +97,9 @@ class OwnList:
     # were seen already.
     follow: str = ""
     followed: list[ str ] = field( default_factory=list )
+    # How the app fills this list by itself, {} when it does not. See
+    # app/mixes/recipe.py.
+    mix: dict[ str , Any ] = field( default_factory=dict )
     # Newest last: { item , why , at , before }.
     gone: list[ dict[ str , Any ] ] = field( default_factory=list )
     created_at: datetime | None = None
@@ -189,6 +193,8 @@ class State:
     user_id: int
     # Whether Now Playing was brought in from YouTube, which happens once.
     started: bool = False
+    # Whether the mixes were made, which happens once too.
+    mixed: bool = False
     timezone: str = "UTC"
 
 

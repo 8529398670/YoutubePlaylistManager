@@ -1309,6 +1309,52 @@
           }
         ]
       },
+      "LearnedKind": {
+        "properties": {
+          "again": {
+            "description": "How many in a hundred are watched again on another day.",
+            "type": "integer"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/MixChannel"
+            },
+            "type": "array"
+          },
+          "finishes": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "music",
+              "vlog",
+              "podcast",
+              "asmr",
+              "tv",
+              "movie",
+              "learning",
+              "other"
+            ],
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "share": {
+            "description": "Its part of what is watched, in percent.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "again",
+          "channels",
+          "finishes",
+          "kind",
+          "plays",
+          "share"
+        ],
+        "type": "object"
+      },
       "LogDay": {
         "properties": {
           "date": {
@@ -2111,6 +2157,111 @@
         ],
         "type": "object"
       },
+      "MixChannel": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "plays",
+          "title"
+        ],
+        "type": "object"
+      },
+      "MixReason": {
+        "properties": {
+          "code": {
+            "description": "new: a new upload. older: an older one of a channel you watch. episode: the next one of a show. unfinished: begun and left. homepage: from your YouTube homepage. again: watched before.",
+            "enum": [
+              "new",
+              "older",
+              "episode",
+              "unfinished",
+              "homepage",
+              "again"
+            ],
+            "type": "string"
+          },
+          "episode": {
+            "type": "integer"
+          },
+          "finishes": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "integer"
+          },
+          "plays": {
+            "description": "Videos of its channel played in the last 90 days.",
+            "type": "integer"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "trend": {
+            "description": "more or less: like videos you tend to add, or to leave out.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "MixStep": {
+        "properties": {
+          "channel": {
+            "description": "The id of a channel to take first. Empty: as learned.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "count": {
+            "description": "How many of them. 0: as learned.",
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "asmr",
+                "learning",
+                "movie",
+                "music",
+                "other",
+                "podcast",
+                "tv",
+                "vlog"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "learned": {
+            "description": "How many it comes to now.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "count",
+          "kinds",
+          "learned"
+        ],
+        "type": "object"
+      },
       "MonthCount": {
         "properties": {
           "month": {
@@ -2257,6 +2408,10 @@
             "description": "The player locks once this playlist plays.",
             "type": "boolean"
           },
+          "mix": {
+            "description": "The app fills it by itself.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -2292,6 +2447,7 @@
           "id",
           "kind",
           "lock",
+          "mix",
           "name",
           "percent",
           "seconds",
@@ -2358,6 +2514,17 @@
           },
           "video": {
             "$ref": "#/components/schemas/Video"
+          },
+          "why": {
+            "description": "Null when no mix put it in.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MixReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2370,7 +2537,8 @@
           "stays",
           "to_time",
           "url",
-          "video"
+          "video",
+          "why"
         ],
         "type": "object"
       },
@@ -16173,6 +16341,229 @@
       },
       "x-feature": "api_keys"
     },
+    "/api/kinds": {
+      "get": {
+        "description": "What the mixes take a video for, such as a vlog or a podcast, and why.",
+        "operationId": "get_api_kinds",
+        "parameters": [
+          {
+            "description": "A video's id.",
+            "in": "query",
+            "name": "video",
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "channel_id": {
+                      "type": "string"
+                    },
+                    "channel_title": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "Empty when the app knows too little of the video.",
+                      "enum": [
+                        "",
+                        "music",
+                        "vlog",
+                        "podcast",
+                        "asmr",
+                        "tv",
+                        "movie",
+                        "learning",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "why": {
+                      "description": "said: you told it. title: by its title. channel: by the channel's other videos. youtube: by YouTube's category.",
+                      "enum": [
+                        "",
+                        "said",
+                        "title",
+                        "channel",
+                        "youtube"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "channel_id",
+                    "channel_title",
+                    "kind",
+                    "why"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show what kind a video is",
+        "tags": [
+          "Own playlists"
+        ]
+      },
+      "post": {
+        "description": "Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.",
+        "operationId": "post_api_kinds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Empty takes back what you said.",
+                    "enum": [
+                      "",
+                      "music",
+                      "vlog",
+                      "podcast",
+                      "asmr",
+                      "tv",
+                      "movie",
+                      "learning",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "video": {
+                    "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                    "type": "string"
+                  },
+                  "whole_channel": {
+                    "description": "Say it of all videos of its channel, instead of this one.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "video"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "channel_id": {
+                      "type": "string"
+                    },
+                    "channel_title": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "Empty when the app knows too little of the video.",
+                      "enum": [
+                        "",
+                        "music",
+                        "vlog",
+                        "podcast",
+                        "asmr",
+                        "tv",
+                        "movie",
+                        "learning",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "why": {
+                      "description": "said: you told it. title: by its title. channel: by the channel's other videos. youtube: by YouTube's category.",
+                      "enum": [
+                        "",
+                        "said",
+                        "title",
+                        "channel",
+                        "youtube"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "channel_id",
+                    "channel_title",
+                    "kind",
+                    "why"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say what kind a video is",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/language": {
       "get": {
         "operationId": "get_api_language",
@@ -17687,6 +18078,393 @@
           }
         ],
         "summary": "Say how long and when videos play",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/mix": {
+      "get": {
+        "description": "The mix of one of your own playlists: its steps, and what your watching taught it. A count, size or channel that is 0 or empty follows what was learned.",
+        "operationId": "get_api_lists_name_mix",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hour": {
+                      "description": "The hour of the person's day at which the new videos go in.",
+                      "maximum": 23,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "keepers": {
+                      "description": "In a daily playlist: how many of the videos that stay come up between the new ones each day.",
+                      "maximum": 10,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "learned": {
+                      "items": {
+                        "$ref": "#/components/schemas/LearnedKind"
+                      },
+                      "type": "array"
+                    },
+                    "learned_size": {
+                      "description": "How many videos make a day, as learned.",
+                      "type": "integer"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "size": {
+                      "description": "How many videos in a day, or how many it holds. 0: as learned.",
+                      "maximum": 50,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "steps": {
+                      "items": {
+                        "$ref": "#/components/schemas/MixStep"
+                      },
+                      "type": "array"
+                    },
+                    "style": {
+                      "description": "mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films.",
+                      "enum": [
+                        "mixed",
+                        "calm",
+                        "spread",
+                        "shows"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hour",
+                    "keepers",
+                    "learned",
+                    "learned_size",
+                    "on",
+                    "size",
+                    "steps",
+                    "style"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show how a playlist fills itself",
+        "tags": [
+          "Own playlists"
+        ]
+      },
+      "post": {
+        "description": "Turns the mix of one of your own playlists on or off, or changes it. What is not sent stays. What you set stays as you set it; 0 or empty goes back to what is learned.",
+        "operationId": "post_api_lists_name_mix",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "hour": {
+                    "description": "The hour of the person's day at which the new videos go in.",
+                    "maximum": 23,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "keepers": {
+                    "description": "In a daily playlist: how many of the videos that stay come up between the new ones each day.",
+                    "maximum": 10,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "on": {
+                    "description": "Off: the app puts nothing in by itself. What is there stays.",
+                    "type": "boolean"
+                  },
+                  "size": {
+                    "description": "How many videos in a day, or how many it holds. 0: as learned.",
+                    "maximum": 50,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "steps": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "channel": {
+                              "description": "The id of a channel to take first. Empty: as learned.",
+                              "maxLength": 60,
+                              "type": "string"
+                            },
+                            "count": {
+                              "description": "How many of them. 0: as learned.",
+                              "maximum": 20,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "kinds": {
+                              "items": {
+                                "enum": [
+                                  "asmr",
+                                  "learning",
+                                  "movie",
+                                  "music",
+                                  "other",
+                                  "podcast",
+                                  "tv",
+                                  "vlog"
+                                ],
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "minItems": 1,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "kinds"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "style": {
+                    "description": "mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films.",
+                    "enum": [
+                      "mixed",
+                      "calm",
+                      "spread",
+                      "shows"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change how a playlist fills itself",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/mix/make": {
+      "post": {
+        "description": "Takes out what the mix put in and chooses again, now. Videos you added, and those that stay, are left alone.",
+        "operationId": "post_api_lists_name_mix_make",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "description": "How many videos went in.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Make a playlist's mix anew",
         "tags": [
           "Own playlists"
         ]
@@ -27193,6 +27971,108 @@
         ]
       }
     },
+    "/api/taste/{video}": {
+      "post": {
+        "description": "Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube.",
+        "operationId": "post_api_taste_video",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "channel": {
+                    "description": "The name of its channel.",
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "say": {
+                    "description": "more: more like this. less: not interested, and it is never chosen again. Empty takes it back.",
+                    "enum": [
+                      "more",
+                      "less",
+                      ""
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 300,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "say"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say more or less like this",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/team": {
       "get": {
         "description": "People with an active account, a page at a time: id and display name.",
@@ -27278,6 +28158,89 @@
         "tags": [
           "Account"
         ]
+      }
+    },
+    "/api/timezone": {
+      "post": {
+        "description": "So a day of your playlists begins when yours does.",
+        "operationId": "post_api_timezone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "description": "Such as America/New_York.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "timezone"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say your time zone",
+        "tags": [
+          "Own playlists"
+        ],
+        "x-mcp-http": "The web app sends the browser's own time zone."
       }
     },
     "/api/unfinished": {

@@ -13,7 +13,7 @@ from typing import Any , Callable
 
 from app.core.db import Store
 from app.library import history , owned , suggestions
-from app.library.catalog import Catalog , Filter
+from app.library.catalog import DETAIL_PARTS , Catalog , Filter
 from app.library.sync import read_items
 from app.models import utc_now
 from app.playlists import planner , rules , runs , scoring , trends
@@ -326,7 +326,7 @@ def _learn( store: Store , api: YouTube , video: str ) -> None:
     if catalog.videos( [ video ] ):
         return
     try:
-        catalog.save_videos( [ video ] , list( api.by_id( "videos" , "snippet,contentDetails,statistics" , [ video ] ) ) )
+        catalog.save_videos( [ video ] , list( api.by_id( "videos" , DETAIL_PARTS , [ video ] ) ) )
     except ( ApiError , *STOPS ):
         pass
 

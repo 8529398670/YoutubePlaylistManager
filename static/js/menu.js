@@ -127,6 +127,11 @@ const Menu = {
         item( "lists.add_to" , "plus-lg" , () => this.lists( title ) , { opens: true , write: true } ),
         ...( onYouTube && more.youtube !== false ? [ item( "edits.add_to" , "youtube" , () => Edits.addToPlaylist( [ video.id ] ) , write ) ] : [] ),
       ],
+      onYouTube ? [
+        item( "mixes.more_like" , "stars" , () => Mixes.say( video , "more" ) , write ),
+        item( "mixes.not_interested" , "hand-thumbs-down" , () => Mixes.say( video , "less" , more.refused ) , write ),
+        item( "mixes.this_is" , "tag" , () => this.kinds( title ) , { opens: true , write: true } ),
+      ] : [],
       ( more.own || [] ).map( ( each ) => ( { ...write , ...each } ) ),
       [
         ...( onYouTube ? [
@@ -187,6 +192,17 @@ const Menu = {
       } ) ),
       [ { key: "menu.more_choices" , icon: "sliders" , write: true , run: () => Lists.addTo( [ video ] ) } ],
     ] );
+  },
+
+  kinds( title ) {
+    const video = title.video;
+    return this.page( "mixes.this_is" , title , async () => {
+      const now = await Api.kindOf( video.id );
+      return [
+        Mixes.KINDS.map( ( kind ) => ( { key: "mixes.kind_" + kind , icon: kind === now.kind ? "check2" : "dot" , note: kind === now.kind ? I18n.get( "mixes.kind_by_" + now.why ) : "" , write: true , run: () => Mixes.setKind( video , kind ) } ) ),
+        now.why === "said" ? [ { key: "mixes.kind_forget" , icon: "arrow-counterclockwise" , write: true , run: () => Mixes.setKind( video , "" ) } ] : [],
+      ];
+    } );
   },
 
   places( title ) {

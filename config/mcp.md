@@ -84,8 +84,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
 | [`get_own_playlist`](#get_own_playlist) | [`GET /api/lists/{name}`](api.md#get-apilistsname) | any key | Show one of your own playlists |
+| [`get_own_playlist_mix`](#get_own_playlist_mix) | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) | any key | Show how a playlist fills itself |
 | [`get_place`](#get_place) | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) | any key | Where you are in a video |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
+| [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_comments`](#list_comments) | [`GET /api/channel/comments`](api.md#get-apichannelcomments) | any key | List comments on your channel |
@@ -105,6 +107,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_unfinished`](#list_unfinished) | [`GET /api/unfinished`](api.md#get-apiunfinished) | any key | List videos to go on with |
 | [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
+| [`make_own_playlist_mix`](#make_own_playlist_mix) | [`POST /api/lists/{name}/mix/make`](api.md#post-apilistsnamemixmake) | any key | Make a playlist's mix anew |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
 | [`merge_playlists`](#merge_playlists) | [`POST /api/playlists/merge`](api.md#post-apiplaylistsmerge) | any key | Merge playlists |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
@@ -123,14 +126,17 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`say_video_taste`](#say_video_taste) | [`POST /api/taste/{video}`](api.md#post-apitastevideo) | any key | Say more or less like this |
 | [`search_youtube`](#search_youtube) | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) | any key | Search YouTube |
 | [`send_to_playlist`](#send_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) | any key | Move or copy videos to another playlist |
 | [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
+| [`set_own_playlist_mix`](#set_own_playlist_mix) | [`POST /api/lists/{name}/mix`](api.md#post-apilistsnamemix) | any key | Change how a playlist fills itself |
 | [`set_own_playlist_stays`](#set_own_playlist_stays) | [`POST /api/lists/{name}/items/stays`](api.md#post-apilistsnameitemsstays) | any key | Say how long videos stay |
 | [`set_own_playlist_timing`](#set_own_playlist_timing) | [`POST /api/lists/{name}/items/timing`](api.md#post-apilistsnameitemstiming) | any key | Say how long and when videos play |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
 | [`skip_video`](#skip_video) | [`POST /api/lists/{name}/skip`](api.md#post-apilistsnameskip) | any key | Skip a video |
 | [`sort_playlist`](#sort_playlist) | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) | any key | Sort a playlist |
 | [`split_playlist`](#split_playlist) | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) | any key | Split a playlist |
@@ -1468,6 +1474,22 @@ A playlist and its videos in order, a page at a time.
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 
+## get_own_playlist_mix
+
+The mix of one of your own playlists: its steps, and what your watching taught it. A count, size or channel that is 0 or empty follows what was learned.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
 ## get_place
 
 Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.
@@ -1501,6 +1523,22 @@ A playlist and its videos in order, a page at a time.
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## get_video_kind
+
+What the mixes take a video for, such as a vlog or a podcast, and why.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/kinds`](api.md#get-apikinds) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video` | string | no |  | A video's id. |
 
 ## history_insights
 
@@ -1843,6 +1881,22 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 | `sort` | string | no | one of `published_at`, `duration`, `title`, `views`; default `published_at` |  |
 | `until` | string | no |  | Published on or before this date, as 2026-12-31. |
 
+## make_own_playlist_mix
+
+Takes out what the mix put in and chooses again, now. Videos you added, and those that stay, are left alone.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{name}/mix/make`](api.md#post-apilistsnamemixmake) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
 ## managed_log
 
 Every refresh of a playlist in the last 90 days that changed something, newest first, with each video and why.
@@ -2155,6 +2209,25 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## say_video_taste
+
+Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/taste/{video}`](api.md#post-apitastevideo) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | no | at most 300 characters | The name of its channel. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again. Empty takes it back. |
+| `title` | string | no | at most 300 characters |  |
+| `video` | string | yes |  |  |
+
 ## search_youtube
 
 Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.
@@ -2225,6 +2298,31 @@ Changes the rules sent and leaves the others. What each one means is in GET /api
 | `subscriptions` | boolean or null | no |  |  |
 | `timezone` | string or null | no |  |  |
 | `words` | array of string or null | no |  |  |
+
+## set_own_playlist_mix
+
+Turns the mix of one of your own playlists on or off, or changes it. What is not sent stays. What you set stays as you set it; 0 or empty goes back to what is learned.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{name}/mix`](api.md#post-apilistsnamemix) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `hour` | integer or null | no | 0 to 23 | The hour of the person's day at which the new videos go in. |
+| `keepers` | integer or null | no | 0 to 10 | In a daily playlist: how many of the videos that stay come up between the new ones each day. |
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `on` | boolean | yes |  | Off: the app puts nothing in by itself. What is there stays. |
+| `size` | integer or null | no | 0 to 50 | How many videos in a day, or how many it holds. 0: as learned. |
+| `steps` | array of object or null | no |  |  |
+| `steps[].channel` | string | no | at most 60 characters | The id of a channel to take first. Empty: as learned. |
+| `steps[].count` | integer | no | 0 to 20 | How many of them. 0: as learned. |
+| `steps[].kinds` | array of string | yes |  |  |
+| `style` | string or null | no | one of `mixed`, `calm`, `spread`, `shows` | mixed: step by step, the kinds of a step in turns. calm: the longest last. spread: no channel twice in a row. shows: what was begun first, then episodes, then films. |
 
 ## set_own_playlist_stays
 
@@ -2339,6 +2437,24 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## set_video_kind
+
+Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/kinds`](api.md#post-apikinds) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kind` | string | yes | one of ``, `music`, `vlog`, `podcast`, `asmr`, `tv`, `movie`, `learning`, `other` | Empty takes back what you said. |
+| `video` | string | yes |  |  |
+| `whole_channel` | boolean | no |  | Say it of all videos of its channel, instead of this one. |
 
 ## skip_video
 
@@ -2648,6 +2764,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/places`](api.md#post-apiplaces) | Sent by the app's player while it plays. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/suggestions/homepage`](api.md#post-apisuggestionshomepage) | Sent by the browser extension, from a page only it can read. |
+| [`POST /api/timezone`](api.md#post-apitimezone) | The web app sends the browser's own time zone. |
 | [`POST /api/watched`](api.md#post-apiwatched) | Sent by the browser extension while a video plays. |
 | [`POST /api/watched/history`](api.md#post-apiwatchedhistory) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/watched/takeout`](api.md#post-apiwatchedtakeout) | A whole watch history, read from a file by the History screen. |

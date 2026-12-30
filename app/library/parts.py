@@ -13,6 +13,8 @@ so a copy, a move to another instance, and a person's own export and import
 - lists: the app's own playlists, one line each. An import adds them beside
   the account's own; one the account has already is left out.
 - skips: videos skipped, and why.
+- kinds: what the person said a video or a channel is, one line each. What the
+  account says already stays.
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
@@ -27,10 +29,11 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SKIPS , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SKIPS , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , places , watched
 from app.lists import skips
 from app.lists import store as lists
+from app.mixes import kinds , recipe
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
 from app.models.users import User
 from app.playlists import rules , runs
@@ -245,7 +248,7 @@ def left_places( tx: Transaction , user: User ) -> None:
 def export_lists( tx: Transaction , user: User , out: Any ) -> None:
     found = sorted( ( record for _ , record in tx.all( BUCKET_LISTS ) if record[ "user_id" ] == user.id and not record.get( "deleted_at" ) ) , key=lambda record: record[ "id" ] )
     for record in found:
-        out.write( { name: record[ name ] for name in ( "name" , "slug" , "kind" , "items" , "current" , "percent" , "clear_watched" , "lock" ) } )
+        out.write( { **{ name: record[ name ] for name in ( "name" , "slug" , "kind" , "items" , "current" , "percent" , "clear_watched" , "lock" ) } , "mix": record.get( "mix" ) or {} } )
 
 
 def _source( part: str , value: dict[ str , Any ] ) -> tuple[ str , str ]:
@@ -263,6 +266,24 @@ def _source( part: str , value: dict[ str , Any ] ) -> tuple[ str , str ]:
     return video , ""
 
 
+CLOCK_TIME = re.compile( r"([01][0-9]|2[0-3]):[0-5][0-9]" )
+REASONS = ( "new" , "older" , "episode" , "unfinished" , "homepage" , "again" )
+
+
+def _clock_time( value: Any ) -> str:
+    return value if isinstance( value , str ) and CLOCK_TIME.fullmatch( value ) else ""
+
+
+def _reason( value: Any ) -> dict[ str , Any ]:
+    """Why a mix chose it, or {}."""
+    if not isinstance( value , dict ) or value.get( "code" ) not in REASONS or value.get( "kind" ) not in kinds.KINDS:
+        return {}
+    return {
+        "code": value[ "code" ] , "kind": value[ "kind" ] , "channel": _text( value.get( "channel" ) , 60 ) , **( { "trend": value[ "trend" ] } if value.get( "trend" ) in ( "more" , "less" ) else {} ) ,
+        **{ name: int( _number( value[ name ] ) ) for name in ( "plays" , "finishes" , "percent" , "season" , "episode" ) if name in value } ,
+    }
+
+
 def _list_item( value: Any ) -> dict[ str , Any ]:
     if not isinstance( value , dict ):
         raise _bad( "lists" , "an item needs a video" )
@@ -272,6 +293,9 @@ def _list_item( value: Any ) -> dict[ str , Any ]:
         **lists.new_item( video , url , _text( value.get( "title" ) , 300 ) , _text( value.get( "channel" ) , 300 ) , int( _number( value.get( "duration" ) ) ) , stays if stays in lists.STAYS else "" , bool( value.get( "batch" ) ) ,
                           day if isinstance( day , str ) and DAY.match( day ) else "" ) ,
         "added_at": _iso( "lists" , value.get( "added_at" ) ) ,
+        "limit": min( 86_400 , int( _number( value.get( "limit" ) ) ) ) , "start_at": min( 1_000_000 , int( _number( value.get( "start_at" ) ) ) ) ,
+        "from_time": _clock_time( value.get( "from_time" ) ) , "to_time": _clock_time( value.get( "to_time" ) ) ,
+        "queued": bool( value.get( "queued" ) ) , "why": _reason( value.get( "why" ) ) ,
     }
 
 
@@ -289,7 +313,7 @@ def import_lists( tx: Transaction , user: User , reader: Iterable[ dict[ str , A
         at = next( ( n for n , each in enumerate( items ) if each.get( "id" ) == line.get( "current" ) ) , -1 )
         percent = int( _number( line.get( "percent" ) ) )
         try:
-            lists.create_tx( tx , user.id , name , kind , made , current=made[ at ][ "id" ] if at >= 0 else "" , percent=percent if 10 <= percent <= 100 else 90 , clear_watched=bool( line.get( "clear_watched" ) ) , lock=bool( line.get( "lock" ) ) )
+            lists.create_tx( tx , user.id , name , kind , made , current=made[ at ][ "id" ] if at >= 0 else "" , percent=percent if 10 <= percent <= 100 else 90 , clear_watched=bool( line.get( "clear_watched" ) ) , lock=bool( line.get( "lock" ) ) , mix=recipe.clean( line.get( "mix" ) ) )
         except lists.ListError as error:
             raise _bad( "lists" , str( error ) ) from None
         report.copied += 1
@@ -329,6 +353,35 @@ def import_skips( tx: Transaction , user: User , reader: Iterable[ dict[ str , A
 
 def left_skips( tx: Transaction , user: User ) -> None:
     tx.delete_where( BUCKET_SKIPS , lambda _ , record: record[ "user_id" ] == user.id )
+
+
+def export_kinds( tx: Transaction , user: User , out: Any ) -> None:
+    record = tx.get( BUCKET_KINDS , user.id )
+    if record is not None:
+        for part in ( "videos" , "channels" ):
+            for key , kind in sorted( record[ part ].items() ):
+                out.write( { "of": part , "id": key , "kind": kind } )
+
+
+def import_kinds( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    report = PartReport()
+    record = tx.get( BUCKET_KINDS , user.id ) or { "user_id": user.id , "videos": {} , "channels": {} }
+    for line in reader:
+        part , key , kind = line.get( "of" ) , line.get( "id" ) , line.get( "kind" )
+        if part not in ( "videos" , "channels" ) or not isinstance( key , str ) or not PLAYLIST_ID.match( key ) or kind not in kinds.KINDS:
+            raise _bad( "kinds" , "a line needs a video or a channel, and its kind" )
+        if key in record[ part ]:
+            report.skipped += 1
+            continue
+        record[ part ][ key ] = kind
+        report.copied += 1
+    if report.copied:
+        tx.put( BUCKET_KINDS , user.id , record )
+    return report
+
+
+def left_kinds( tx: Transaction , user: User ) -> None:
+    tx.delete( BUCKET_KINDS , user.id )
 
 
 # ---------------------------------------------------------------------------
@@ -469,6 +522,7 @@ register_user_data( "watched" , _copy_by_export( export_watched , import_watched
 register_user_data( "places" , _copy_by_export( export_places , import_places ) , export=export_places , import_=import_places , left=left_places , not_mirrored="measured for each account" )
 register_user_data( "lists" , _copy_by_export( export_lists , import_lists ) , export=export_lists , import_=import_lists , left=left_lists , not_mirrored="each account's lists change as it watches" )
 register_user_data( "skips" , _copy_by_export( export_skips , import_skips ) , export=export_skips , import_=import_skips , left=left_skips , not_mirrored="each account's own" )
+register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , export=export_kinds , import_=import_kinds , left=left_kinds , not_mirrored="each account's own" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

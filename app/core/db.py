@@ -86,6 +86,9 @@ BUCKET_LISTS = "lists"
 BUCKET_LISTS_STATE = "lists_state"
 # Videos someone skipped. See app/lists/skips.py.
 BUCKET_SKIPS = "skips"
+# What a person said about the kind of videos and channels. See
+# app/mixes/kinds.py.
+BUCKET_KINDS = "kinds"
 # What a person watched, day by day. See app/library/history.py.
 BUCKET_HISTORY = "history"
 # How far each person's history is known to have no gaps.
@@ -130,6 +133,7 @@ BUCKETS = (
     BUCKET_LISTS ,
     BUCKET_LISTS_STATE ,
     BUCKET_SKIPS ,
+    BUCKET_KINDS ,
     BUCKET_HISTORY ,
     BUCKET_HISTORY_COMPLETE ,
     BUCKET_HISTORY_HEARD ,

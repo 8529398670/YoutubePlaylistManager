@@ -17,7 +17,7 @@ from app.core import config_live , instances
 from app.core.changes import Notifier
 from app.core.db import Store
 from app.library import owned
-from app.library.catalog import Catalog , thumbnail_of
+from app.library.catalog import DETAIL_PARTS , Catalog , thumbnail_of
 from app.models import users , utc_now , youtube_accounts
 from app.youtube import feeds , oauth , quota , web
 from app.youtube.client import ApiError , NotConnectedError , YouTube
@@ -130,7 +130,7 @@ def fill_details( catalog: Catalog , api: YouTube ) -> int:
     wanted = catalog.wanting_details( DETAILS )
     for start in range( 0 , len( wanted ) , 50 ):
         ids = wanted[ start:start + 50 ]
-        catalog.save_videos( ids , list( api.by_id( "videos" , "snippet,contentDetails,statistics" , ids ) ) )
+        catalog.save_videos( ids , list( api.by_id( "videos" , DETAIL_PARTS , ids ) ) )
     return len( wanted )
 
 
