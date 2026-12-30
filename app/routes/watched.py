@@ -15,7 +15,7 @@ from msgspec import Meta
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.apidocs import Reply , route
+from app.apidocs import PUBLIC , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.assets import CODE_ROOT
 from app.core.logs import KIND_ADMIN
@@ -239,3 +239,16 @@ def get_extension( request: Request ) -> Response:
     if not EXTENSION_DIR.is_dir():
         raise Refused( 404 , "the extension is not in this build" )
     return Response( extension_zip() , media_type="application/zip" , headers={ "content-disposition": f'attachment; filename="{EXTENSION_NAME}.zip"' } )
+
+
+@route(
+    "GET /api/stable-volume.user.js" , summary="The sound script for Safari" ,
+    tag=TAG , errors=( 404 , ) , reply_type="text/javascript" , access=PUBLIC ,
+    description="The part of the extension that switches Stable volume and Voice boost, as a userscript for Safari on iPad. It needs no sign-in, since the app that installs it has none, and holds nothing of anyone's." ,
+)
+def get_sound_script( request: Request ) -> Response:
+    """Its address has to end in .user.js for the Userscripts app to offer it."""
+    script = EXTENSION_DIR / "sound.js"
+    if not script.is_file():
+        raise Refused( 404 , "the script is not in this build" )
+    return Response( script.read_bytes() , media_type="text/javascript" )

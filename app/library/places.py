@@ -164,16 +164,20 @@ def of_videos( store: Store , user_id: int , video_ids: Iterable[ str ] ) -> dic
     return { video: _place( record ) for video , record in found.items() if record is not None }
 
 
-def share_since( store: Store , user_id: int , video_id: str , since: float ) -> Share | None:
-    """What was played after since (Unix seconds). None when nothing was."""
+def share_since( store: Store , user_id: int , video_id: str , since: float , start: float = 0 , end: float = 0 ) -> Share | None:
+    """What was played after since (Unix seconds). None when nothing was. With
+    an end, only the part from start to end counts."""
     record = store.get( BUCKET_PLACES , _key( user_id , video_id ) )
     if record is None:
         return None
     later = [ each for each in record[ "stretches" ] if each[ "until" ] >= since and each[ "end" ] > each[ "start" ] ]
     if not later or record[ "duration" ] <= 0:
         return None
-    covered = sum( end - start for start , end in watched.join( ( each[ "start" ] , each[ "end" ] ) for each in later ) )
-    return Share( percent=100 * covered / record[ "duration" ] , finished=_place( record ).finished )
+    place = _place( record )
+    last = min( end or record[ "duration" ] , record[ "duration" ] )
+    first = start if end and start < last else 0
+    covered = sum( max( 0 , min( until , last ) - max( begun , first ) ) for begun , until in watched.join( ( each[ "start" ] , each[ "end" ] ) for each in later ) )
+    return Share( percent=100 * covered / ( last - first ) , finished=place.finished or place.spot >= last - END_SECONDS )
 
 
 def everything( store: Store , user_id: int ) -> list[ Place ]:

@@ -199,6 +199,8 @@ const Volume = {
     const frame = PlayerYouTube.frame();
     if ( event.origin !== this.YOUTUBE || !frame || event.source !== frame.contentWindow || !event.data || event.data.from !== "ytpm-sound" ) return;
     this.helper = { stable: event.data.stable === true , voice: event.data.voice === true };
+    // For the Connections screen (connections.js).
+    Player.remember( "helper" , String( Date.now() ) );
     this.paint();
   },
 
@@ -207,7 +209,7 @@ const Volume = {
     Dom.text( Dom.get( "player-volume-now" ) , this.level + "%" );
     const effect = Dom.get( "player-effect" );
     const can = this.helper;
-    Dom.show( Dom.get( "player-effect-box" ) , Boolean( can && ( can.stable || can.voice || this.effect ) ) );
+    Dom.show( Dom.get( "player-effect-box" ) , Boolean( can ) );
     effect.value = this.effect;
     Dom.show( Dom.get( "player-captions-box" ) , Player.driver === PlayerYouTube );
     Dom.get( "player-captions" ).value = this.captions;

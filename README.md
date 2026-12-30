@@ -76,7 +76,7 @@ The extension works in Chrome, Edge and other Chromium browsers, version 116 or 
 
 It records the videos played in that browser. Every half hour it also copies your YouTube history page, which covers your other devices. It also copies the list of videos on your YouTube homepage, for the **Today** screen. In the popup you can pause everything, or switch off either copy.
 
-From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set.
+From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set. Safari on iPad can do the same with a userscript: the **Connections** screen has the steps.
 
 Chrome does not update an unpacked extension by itself. For a new version, download it again, replace the folder's contents and press reload on `chrome://extensions`.
 

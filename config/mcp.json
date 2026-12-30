@@ -5612,10 +5612,16 @@
         "readOnlyHint": false,
         "title": "Say how long and when videos play"
       },
-      "description": "For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.",
+      "description": "For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, the part of it to play, and the hours of the day it plays in. What is not sent is cleared.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "end_at": {
+            "description": "Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end.",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "from_time": {
             "description": "A time of day such as 21:00, or empty.",
             "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
@@ -5643,7 +5649,7 @@
             "type": "string"
           },
           "start_at": {
-            "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left.",
+            "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set.",
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"

@@ -35,7 +35,8 @@ Name = Annotated[ str , Meta( min_length=1 , max_length=150 , pattern=r"\S" , ex
 ItemID = Annotated[ str , Meta( pattern=r"^[0-9a-f]{12}$" ) ]
 Items = Annotated[ list[ ItemID ] , Meta( min_length=1 , max_length=lists.MAX_ITEMS , description="Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own." ) ]
 Limit = Annotated[ int , Meta( ge=0 , le=86_400 , description="How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end." ) ]
-StartAt = Annotated[ int , Meta( ge=0 , le=1_000_000 , description="Where it begins the first time it plays, in seconds. After that it goes on from where it was left." ) ]
+StartAt = Annotated[ int , Meta( ge=0 , le=1_000_000 , description="Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set." ) ]
+EndAt = Annotated[ int , Meta( ge=0 , le=1_000_000 , description="Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end." ) ]
 ClockTime = Annotated[ str , Meta( pattern=r"^(([01][0-9]|2[0-3]):[0-5][0-9])?$" , description="A time of day such as 21:00, or empty." ) ]
 VideoID = Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
 
@@ -84,9 +85,16 @@ def lengths( request: Request , found: list[ lists.OwnList ] ) -> dict[ str , in
     return { video: row[ "duration" ] or 0 for video , row in rows.items() }
 
 
+def seconds_of( item: lists.Item , known: dict[ str , int ] ) -> int:
+    """How long it plays: its part, when it has one."""
+    whole = known.get( item[ "video" ] ) or item[ "duration" ]
+    end = min( item[ "end_at" ] , whole or item[ "end_at" ] )
+    return end - item[ "start_at" ] if end > item[ "start_at" ] else whole
+
+
 def list_row( found: lists.OwnList , known: dict[ str , int ] ) -> ListRow:
     return ListRow(
-        id=found.id , name=found.name , slug=found.slug , kind=found.kind , count=len( found.items ) , seconds=sum( known.get( each[ "video" ] ) or each[ "duration" ] for each in found.items ) ,
+        id=found.id , name=found.name , slug=found.slug , kind=found.kind , count=len( found.items ) , seconds=sum( seconds_of( each , known ) for each in found.items ) ,
         today=sum( 1 for each in found.items if each[ "batch" ] and found.leaves( each ) == lists.STAYS_TODAY ) , current=found.current , percent=found.percent ,
         clear_watched=found.clear_watched , lock=found.lock , follow=found.follow , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
     )
@@ -118,6 +126,7 @@ class ListItem( Reply ):
     added_at: DateTime
     limit: Limit
     start_at: StartAt
+    end_at: EndAt
     from_time: Annotated[ ClockTime , Meta( description="The playlist passes over it before this time of day. Later than to_time: overnight." ) ]
     to_time: Annotated[ ClockTime , Meta( description="The playlist passes over it from this time of day on." ) ]
     queued: Annotated[ bool , Meta( description="Put in by hand to play soon." ) ]
@@ -419,16 +428,20 @@ class TimeItems( RequestType , kw_only=True ):
     items: Items
     limit: Limit = 0
     start_at: StartAt = 0
+    end_at: EndAt = 0
     from_time: ClockTime = ""
     to_time: ClockTime = ""
 
 
 @route(
     "POST /api/lists/{name}/items/timing" , summary="Say how long and when videos play" ,
-    tag=TAG , errors=( 404 , ) , description="For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared." ,
+    tag=TAG , errors=( 404 , ) , description="For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, the part of it to play, and the hours of the day it plays in. What is not sent is cleared." ,
     mcp="set_own_playlist_timing" ,
 )
 def time_items( request: Request , body: TimeItems ) -> OneList:
+    if 0 < body.end_at <= body.start_at:
+        raise Refused( 400 , "the end has to come after the start" , field="end_at" )
+
     def work( _: Transaction , found: lists.OwnList ) -> None:
         wanted = set( body.items )
         for each in found.items:
@@ -711,7 +724,9 @@ class UnfinishedReply( Paged ):
 def list_unfinished( request: Request , body: Page ) -> UnfinishedReply:
     store , user_id = get_store( request ) , me( request )
     skipped = { each[ "video" ] for each in skips.of_person( store , user_id ) }
-    page = cut_page( [ each for each in places.everything( store , user_id ) if not each.finished and each.spot >= STARTED_SECONDS and each.video_id not in skipped ] , body )
+    # Whoever wanted only a part of it is done at the end of that part.
+    ends = { item[ "video" ]: item[ "end_at" ] for found in lists.of_person( store , user_id ) for item in [ *( each[ "item" ] for each in found.gone ) , *found.items ] if item[ "end_at" ] }
+    page = cut_page( [ each for each in places.everything( store , user_id ) if not each.finished and each.spot >= STARTED_SECONDS and each.video_id not in skipped and each.spot < ends.get( each.video_id , float( "inf" ) ) - places.END_SECONDS ] , body )
     rows = page.pop( "rows" )
     # Its name: from a playlist it is or was in, or else from the history.
     named: dict[ str , dict[ str , Any ] ] = {}

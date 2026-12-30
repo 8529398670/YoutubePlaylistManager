@@ -265,7 +265,8 @@ const Lists = {
     if ( row.from_time && row.to_time ) parts.push( Managed.words( "lists.timed_between" , { from: row.from_time , to: row.to_time } ) );
     else if ( row.from_time ) parts.push( Managed.words( "lists.timed_from" , { from: row.from_time } ) );
     else if ( row.to_time ) parts.push( Managed.words( "lists.timed_to" , { to: row.to_time } ) );
-    if ( row.start_at > 0 ) parts.push( Managed.words( "lists.timed_start" , { time: Videos.length( row.start_at ) } ) );
+    if ( row.end_at > 0 ) parts.push( Managed.words( "lists.timed_part" , { from: Videos.length( row.start_at ) , to: Videos.length( row.end_at ) } ) );
+    else if ( row.start_at > 0 ) parts.push( Managed.words( "lists.timed_start" , { time: Videos.length( row.start_at ) } ) );
     return parts.join( " · " );
   },
 
@@ -274,12 +275,13 @@ const Lists = {
     if ( await Dom.form( {
       title: I18n.get( "lists.timing" ),
       fields: [
-        { name: "minutes" , type: "number" , label: I18n.get( "lists.limit" ) , help: I18n.get( "lists.limit_help" ) , value: row && row.limit > 0 ? Math.max( 1 , Math.round( row.limit / 60 ) ) : "" , min: 1 , max: 1440 },
         { name: "start" , label: I18n.get( "lists.start_at" ) , help: I18n.get( "lists.start_help" ) , value: row && row.start_at > 0 ? Videos.length( row.start_at ) : "" , maxLength: 12 },
+        { name: "end" , label: I18n.get( "lists.end_at" ) , help: I18n.get( "lists.end_help" ) , value: row && row.end_at > 0 ? Videos.length( row.end_at ) : "" , maxLength: 12 },
+        { name: "minutes" , type: "number" , label: I18n.get( "lists.limit" ) , help: I18n.get( "lists.limit_help" ) , value: row && row.limit > 0 ? Math.max( 1 , Math.round( row.limit / 60 ) ) : "" , min: 1 , max: 1440 },
         { name: "from" , type: "time" , label: I18n.get( "lists.from_time" ) , value: row ? row.from_time : "" },
         { name: "to" , type: "time" , label: I18n.get( "lists.to_time" ) , help: I18n.get( "lists.time_help" ) , value: row ? row.to_time : "" },
       ],
-      save: async ( values ) => { await Api.setTiming( id , items , { limit: Math.round( ( values.minutes || 0 ) * 60 ) , start_at: this.readTime( values.start ) , from_time: values.from , to_time: values.to } ); },
+      save: async ( values ) => { await Api.setTiming( id , items , { limit: Math.round( ( values.minutes || 0 ) * 60 ) , start_at: this.readTime( values.start ) , end_at: this.readTime( values.end ) , from_time: values.from , to_time: values.to } ); },
     } ) ) this.picks.clear();
   },
 

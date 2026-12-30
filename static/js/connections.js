@@ -106,7 +106,14 @@ const Connections = {
     }
   },
 
+  // Whether the sound script or the extension answered the player here.
+  paintSound() {
+    const last = Number( Player.setting( "helper" , "0" ) );
+    Dom.text( Dom.get( "sound-status" ) , last ? Managed.words( "connections.sound_works" , { when: Dom.ago( new Date( last ) ) } ) : I18n.get( "connections.sound_silent" ) );
+  },
+
   paintWatched( watched ) {
+    this.paintSound();
     const any = watched.videos + watched.estimated > 0;
     const words = !any ? I18n.get( "connections.watch_none" ) : I18n.get( "connections.watch_facts" )
       .replace( "{time}" , Videos.total( watched.seconds ) ).replace( "{count}" , Videos.count( watched.videos ) ).replace( "{estimated}" , Videos.count( watched.estimated ) ).replace( "{when}" , Dom.ago( new Date( watched.last_at ) ) );

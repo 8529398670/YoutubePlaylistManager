@@ -60,7 +60,7 @@ def settle( store: Store , user_id: int , videos: Iterable[ str ] | None = None 
             leaves = each.leaves( item )
             if leaves == lists.STAYS_KEEP or ( only is not None and item[ "video" ] not in only ):
                 continue
-            share = places.share_since( store , user_id , item[ "video" ] , _added( item ) )
+            share = places.share_since( store , user_id , item[ "video" ] , _added( item ) , item[ "start_at" ] , item[ "end_at" ] )
             # What is on now goes only when it is over.
             if item[ "id" ] == each.current and not ( share and share.finished ):
                 continue

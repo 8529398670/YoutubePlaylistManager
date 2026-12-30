@@ -2467,7 +2467,7 @@ For single videos, whatever the playlist's kind.
 
 ## set_own_playlist_timing
 
-For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.
+For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, the part of it to play, and the hours of the day it plays in. What is not sent is cleared.
 
 |  |  |
 |---|---|
@@ -2479,11 +2479,12 @@ For single videos in a playlist: a time limit after which the next one plays, wh
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `end_at` | integer | no | 0 to 1000000 | Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end. |
 | `from_time` | string | no |  | A time of day such as 21:00, or empty. |
 | `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
 | `limit` | integer | no | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
-| `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
+| `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set. |
 | `to_time` | string | no |  | A time of day such as 21:00, or empty. |
 
 ## set_shortcuts

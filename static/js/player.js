@@ -313,7 +313,7 @@ const Player = {
     return rows.filter( ( row ) => !row.video.gone && row.video.kind !== "upcoming" ).map( ( row ) => this.listItem( row ) );
   },
 
-  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item , queued: row.queued , limit: row.limit , startAt: row.start_at , from: row.from_time , to: row.to_time }; },
+  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item , queued: row.queued , limit: row.limit , startAt: row.start_at , endAt: row.end_at , from: row.from_time , to: row.to_time }; },
 
   // Whether the playlist plays it at this time of day.
   inTime( item ) {
@@ -521,7 +521,7 @@ const Player = {
     this.address = part.slug;
     const here = items.findIndex( ( each ) => each.entry === this.item.entry );
     // The same object: at() looks for it.
-    if ( here >= 0 ) items[ here ] = Object.assign( this.item , { queued: items[ here ].queued , limit: items[ here ].limit , from: items[ here ].from , to: items[ here ].to } );
+    if ( here >= 0 ) items[ here ] = Object.assign( this.item , { queued: items[ here ].queued , limit: items[ here ].limit , startAt: items[ here ].startAt , endAt: items[ here ].endAt , from: items[ here ].from , to: items[ here ].to } );
     else {
       const after = this.queue.slice( this.at() + 1 ).map( ( each ) => items.findIndex( ( other ) => other.entry === each.entry ) ).find( ( at ) => at >= 0 );
       items.splice( after === undefined ? items.length : after , 0 , this.item );
@@ -740,9 +740,11 @@ const Player = {
     }
     if ( opening !== this.opening ) return;
     const waiting = this.waitingSpot( item.id );
-    // Never played here: it begins where the playlist says.
-    const fresh = item.startAt > 0 && waiting === null && place && !place.finished && place.trail.length === 0;
-    const at = options.at !== undefined ? options.at : waiting !== null ? waiting : fresh ? item.startAt : place ? place.spot : 0;
+    const left = waiting !== null ? waiting : place ? place.spot : 0;
+    // It begins where the playlist says: never played here, or only a part of
+    // it is wanted and it was left outside that.
+    const fresh = item.endAt > 0 ? left < item.startAt || left >= item.endAt - this.END_SECONDS : item.startAt > 0 && waiting === null && place && !place.finished && place.trail.length === 0;
+    const at = options.at !== undefined ? options.at : fresh ? item.startAt : left;
     if ( !options.followed ) Together.opened( item , at , options.play , options.auto );
     this.spot = at;
     this.left = place ? place.trail.map( ( each ) => each.at ).reverse().filter( ( each ) => Math.abs( each - at ) > this.JOIN_SECONDS ) : [];
@@ -785,6 +787,20 @@ const Player = {
       this.say( I18n.get( "player.time_up" ) );
       return;
     }
+    if ( this.list ) Api.playingItem( this.list.id , "" ).catch( () => {} );
+    this.over();
+  },
+
+  // The part of it that was wanted was played.
+  partOver() {
+    this.spent = 0;
+    this.keepSpent();
+    this.report( true );
+    if ( this.sleepAtEnd ) {
+      this.fallAsleep();
+      return;
+    }
+    if ( this.onward( true ) ) return;
     if ( this.list ) Api.playingItem( this.list.id , "" ).catch( () => {} );
     this.over();
   },
@@ -952,6 +968,8 @@ const Player = {
     const now = { place: this.driver.time() , at: performance.now() };
     if ( this.locked && this.stretch && ( this.puttingBack || ( !this.meant && !this.goesOn( now ) ) ) && this.goBack( now.place ) ) return;
     this.settle();
+    // Played up to its end, not jumped past it.
+    const over = this.item.endAt > 0 && Boolean( this.last ) && this.last.place < this.item.endAt && now.place >= this.item.endAt && this.goesOn( now );
     if ( this.goesOn( now ) ) {
       const gained = now.place - this.stretch.end;
       if ( gained > 0 ) {
@@ -974,11 +992,15 @@ const Player = {
       this.timeUp();
       return;
     }
+    if ( over && Together.lead ) {
+      this.partOver();
+      return;
+    }
     if ( this.part && this.part.cut && Together.lead && this.partIsUp() ) {
       this.goOn( "next" , false );
       return;
     }
-    if ( length > 0 && length - now.place < 20 ) this.lookAhead();
+    if ( ( length > 0 && length - now.place < 20 ) || ( this.item.endAt > now.place && this.item.endAt - now.place < 20 ) ) this.lookAhead();
     // Apple's fullscreen has to be handed the next video before this one ends.
     if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.hasNext() && !this.sleepAtEnd ) this.ended();
   },
@@ -1403,7 +1425,7 @@ const Player = {
     }
     const length = this.driver.length();
     const left = this.item && this.item.limit > 0 ? Managed.words( "player.time_left" , { time: Videos.length( Math.max( 0 , Math.ceil( this.item.limit - this.spent ) ) ) } ) : "";
-    const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( left ? " · " + left : "" );
+    const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( this.item && this.item.endAt > 0 ? " · " + Managed.words( "lists.timed_end" , { time: Videos.length( this.item.endAt ) } ) : "" ) + ( left ? " · " + left : "" );
     const time = Dom.get( "player-time" );
     if ( time.textContent !== words ) Dom.text( time , words );
     if ( !this.part || Dom.get( "player-part" ).hidden ) return;

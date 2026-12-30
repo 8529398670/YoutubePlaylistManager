@@ -101,6 +101,18 @@ CATEGORY_FOR = timedelta( days=365 )
 
 # A full video that can play here.
 PLAYABLE = "kind = 'video' AND gone_at IS NULL AND duration >= 60 AND embeddable = 1"
+# May be a Short, not looked at yet.
+UNSURE = f"kind = 'video' AND kind_checked = 0 AND gone_at IS NULL AND duration BETWEEN 1 AND {SHORT_MAX_SECONDS}"
+# From before categories were kept.
+NO_CATEGORY = "category IS NULL AND fetched_at IS NOT NULL AND gone_at IS NULL"
+# Answer from an index alone: the table is hundreds of megabytes, mostly
+# descriptions, more than a small server keeps in memory.
+INDEXES = f"""
+CREATE INDEX IF NOT EXISTS videos_playable ON videos (channel_id, published_at) WHERE {PLAYABLE};
+CREATE INDEX IF NOT EXISTS videos_listed ON videos (channel_id, published_at, kind, duration, fetched_at, views, title, gone_at) WHERE gone_at IS NULL;
+CREATE INDEX IF NOT EXISTS videos_unsure ON videos (published_at) WHERE {UNSURE};
+CREATE INDEX IF NOT EXISTS videos_no_category ON videos (published_at) WHERE {NO_CATEGORY};
+"""
 # What the table got later. A category of NULL was never asked for.
 ADDED = { "category": "TEXT" , "topics": "TEXT NOT NULL DEFAULT ''" , "embeddable": "INTEGER NOT NULL DEFAULT 1" }
 
@@ -190,7 +202,9 @@ class Catalog:
             for name , column in ADDED.items():
                 if name not in have:
                     connection.execute( f"ALTER TABLE videos ADD COLUMN {name} {column}" )
-            connection.execute( f"CREATE INDEX IF NOT EXISTS videos_playable ON videos (channel_id, published_at) WHERE {PLAYABLE}" )
+            # Sorted in memory: a container's /tmp can be smaller than an index.
+            connection.execute( "PRAGMA temp_store = MEMORY" )
+            connection.executescript( INDEXES )
             self.path.chmod( 0o600 )
             self._ready.add( self.path )
         finally:
@@ -254,7 +268,7 @@ class Catalog:
         """With how many of its videos the catalog has, and the newest one."""
         with self.reading() as connection:
             rows = connection.execute(
-                "SELECT c.*, count(v.id) AS known, max(v.published_at) AS newest FROM channels c LEFT JOIN videos v ON v.channel_id = c.id AND v.gone_at IS NULL "
+                "SELECT c.*, count(v.n) AS known, max(v.published_at) AS newest FROM channels c LEFT JOIN videos v INDEXED BY videos_listed ON v.channel_id = c.id AND v.gone_at IS NULL "
                 "WHERE c.id IN (SELECT value FROM json_each(?)) GROUP BY c.id" , ( json.dumps( list( ids ) ) , ) ,
             )
             return { row[ "id" ]: dict( row ) for row in rows }
@@ -314,7 +328,7 @@ class Catalog:
             if len( rows ) < most:
                 have = { row[ 0 ] for row in rows }
                 rows += [ row for row in connection.execute(
-                    "SELECT id FROM videos WHERE category IS NULL AND fetched_at IS NOT NULL AND gone_at IS NULL AND published_at >= ? ORDER BY published_at DESC LIMIT ?" , ( _stamp( utc_now() - CATEGORY_FOR ) , most ) ,
+                    f"SELECT id FROM videos WHERE {NO_CATEGORY} AND published_at >= ? ORDER BY published_at DESC LIMIT ?" , ( _stamp( utc_now() - CATEGORY_FOR ) , most ) ,
                 ) if row[ 0 ] not in have ][ : most - len( rows ) ]
             return [ row[ 0 ] for row in rows ]
 
@@ -351,8 +365,7 @@ class Catalog:
     def maybe_shorts( self , most: int ) -> list[ str ]:
         with self.reading() as connection:
             rows = connection.execute(
-                "SELECT id FROM videos WHERE kind = 'video' AND kind_checked = 0 AND gone_at IS NULL AND duration BETWEEN 1 AND ? ORDER BY published_at DESC LIMIT ?" ,
-                ( SHORT_MAX_SECONDS , most ) ,
+                f"SELECT id FROM videos WHERE {UNSURE} ORDER BY published_at DESC LIMIT ?" , ( most , ) ,
             )
             return [ row[ 0 ] for row in rows ]
 
@@ -407,11 +420,15 @@ class Catalog:
             return [] , 0
         condition = " AND ".join( where )
         order = SORTS[ wanted.sort ] + ( " DESC" if wanted.descending else " ASC" )
+        # The text index already names the few to look at.
+        table = "videos v" if query else "videos v INDEXED BY videos_listed"
         with self.reading() as connection:
-            total = connection.execute( f"SELECT count(*) FROM videos v WHERE {condition}" , values ).fetchone()[ 0 ]
+            total = connection.execute( f"SELECT count(*) FROM {table} WHERE {condition}" , values ).fetchone()[ 0 ]
+            # Only the page's own videos are read whole.
             rows = connection.execute(
-                f"SELECT v.*, c.title AS channel_title FROM videos v LEFT JOIN channels c ON c.id = v.channel_id WHERE {condition} "
-                f"ORDER BY {order} NULLS LAST, v.n LIMIT ? OFFSET ?" , [ *values , wanted.limit , wanted.offset ] ,
+                "SELECT v.*, c.title AS channel_title FROM videos v LEFT JOIN channels c ON c.id = v.channel_id "
+                f"WHERE v.n IN (SELECT v.n FROM {table} WHERE {condition} ORDER BY {order} NULLS LAST, v.n LIMIT ? OFFSET ?) "
+                f"ORDER BY {order} NULLS LAST, v.n" , [ *values , wanted.limit , wanted.offset ] ,
             ).fetchall()
         return [ dict( row ) for row in rows ] , total
 

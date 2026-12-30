@@ -296,7 +296,7 @@ def _list_item( value: Any ) -> dict[ str , Any ]:
         **lists.new_item( video , url , _text( value.get( "title" ) , 300 ) , _text( value.get( "channel" ) , 300 ) , int( _number( value.get( "duration" ) ) ) , stays if stays in lists.STAYS else "" , bool( value.get( "batch" ) ) ,
                           day if isinstance( day , str ) and DAY.match( day ) else "" ) ,
         "added_at": _iso( "lists" , value.get( "added_at" ) ) ,
-        "limit": min( 86_400 , int( _number( value.get( "limit" ) ) ) ) , "start_at": min( 1_000_000 , int( _number( value.get( "start_at" ) ) ) ) ,
+        "limit": min( 86_400 , int( _number( value.get( "limit" ) ) ) ) , "start_at": min( 1_000_000 , int( _number( value.get( "start_at" ) ) ) ) , "end_at": min( 1_000_000 , int( _number( value.get( "end_at" ) ) ) ) ,
         "from_time": _clock_time( value.get( "from_time" ) ) , "to_time": _clock_time( value.get( "to_time" ) ) ,
         "queued": bool( value.get( "queued" ) ) , "why": _reason( value.get( "why" ) ) ,
     }

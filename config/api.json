@@ -2463,6 +2463,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "end_at": {
+            "description": "Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end.",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "from_time": {
             "description": "The playlist passes over it before this time of day. Later than to_time: overnight.",
             "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
@@ -2492,7 +2498,7 @@
             "type": "boolean"
           },
           "start_at": {
-            "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left.",
+            "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set.",
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
@@ -2533,6 +2539,7 @@
         },
         "required": [
           "added_at",
+          "end_at",
           "from_time",
           "item",
           "leaves",
@@ -18040,7 +18047,7 @@
     },
     "/api/lists/{name}/items/timing": {
       "post": {
-        "description": "For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.",
+        "description": "For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, the part of it to play, and the hours of the day it plays in. What is not sent is cleared.",
         "operationId": "post_api_lists_name_items_timing",
         "parameters": [
           {
@@ -18064,6 +18071,12 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "end_at": {
+                    "description": "Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "from_time": {
                     "description": "A time of day such as 21:00, or empty.",
                     "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
@@ -18086,7 +18099,7 @@
                     "type": "integer"
                   },
                   "start_at": {
-                    "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left.",
+                    "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set.",
                     "maximum": 1000000,
                     "minimum": 0,
                     "type": "integer"
@@ -28666,6 +28679,38 @@
         "summary": "Say why you skipped a video",
         "tags": [
           "Own playlists"
+        ]
+      }
+    },
+    "/api/stable-volume.user.js": {
+      "get": {
+        "description": "The part of the extension that switches Stable volume and Voice boost, as a userscript for Safari on iPad. It needs no sign-in, since the app that installs it has none, and holds nothing of anyone's.",
+        "operationId": "get_api_stable_volume_user_js",
+        "responses": {
+          "200": {
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "The sound script for Safari",
+        "tags": [
+          "Watch progress"
         ]
       }
     },

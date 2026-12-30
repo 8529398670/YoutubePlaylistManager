@@ -272,15 +272,28 @@ class ListsRouteTest( ListsTestCase ):
 
     def test_timing( self ) -> None:
         ids = self.make( "keep" , A , B )
-        timing = { "limit": 1800 , "start_at": 90 , "from_time": "21:00" , "to_time": "02:30" }
+        timing = { "limit": 1800 , "start_at": 90 , "end_at": 2700 , "from_time": "21:00" , "to_time": "02:30" }
         self.send( "/api/lists/mix/items/timing" , { "items": [ ids[ 0 ] ] , **timing } )
         first , second = self.send( "/api/lists/mix" )[ "items" ]
         self.assertEqual( { name: first[ name ] for name in timing } , timing )
         self.assertEqual( { name: second[ name ] for name in timing } , lists.TIMING )
-        for bad in ( { "from_time": "24:00" } , { "to_time": "9:00" } , { "limit": -1 } , { "limit": 100_000 } ):
+        for bad in ( { "from_time": "24:00" } , { "to_time": "9:00" } , { "limit": -1 } , { "start_at": 60 , "end_at": 60 } , { "limit": 100_000 } ):
             self.send( "/api/lists/mix/items/timing" , { "items": ids , **bad } , expect=400 )
         self.send( "/api/lists/mix/items/timing" , { "items": ids } )
         self.assertEqual( self.send( "/api/lists/mix" )[ "items" ][ 0 ][ "limit" ] , 0 )
+
+    def test_only_a_part_is_wanted( self ) -> None:
+        ids = self.make( "watch" , A , B )
+        self.send( "/api/lists/mix/items/timing" , { "items": [ ids[ 0 ] ] , "start_at": 20 , "end_at": 60 } )
+        self.send( "/api/lists/mix/playing" , { "item": ids[ 1 ] } )
+        # Outside of the part, and half of it.
+        self.play( A , 60 , 95 )
+        self.play( A , 20 , 40 )
+        self.assertEqual( [ each[ "item" ] for each in self.send( "/api/lists/mix" )[ "items" ] ] , ids )
+        self.assertEqual( len( self.send( "/api/unfinished" )[ "unfinished" ] ) , 1 )
+        self.play( A , 40 , 60 )
+        self.assertEqual( [ each[ "item" ] for each in self.send( "/api/lists/mix" )[ "items" ] ] , ids[ 1: ] )
+        self.assertEqual( self.send( "/api/unfinished" )[ "unfinished" ] , [] )
 
     def test_items_from_before_there_was_a_timing( self ) -> None:
         ids = self.make( "keep" , A , B )

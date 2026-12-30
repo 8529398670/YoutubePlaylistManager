@@ -63,8 +63,9 @@ Item = dict[ str , Any ]
 
 # How an item plays: limit is how many seconds it plays before the next one is
 # on, start_at where it begins the first time, and it is played only from
-# from_time to to_time ("21:00"), when those are set.
-TIMING: dict[ str , Any ] = { "limit": 0 , "start_at": 0 , "from_time": "" , "to_time": "" }
+# from_time to to_time ("21:00"), when those are set. With an end_at only that
+# part of it plays, from start_at every time.
+TIMING: dict[ str , Any ] = { "limit": 0 , "start_at": 0 , "end_at": 0 , "from_time": "" , "to_time": "" }
 # What an item from before has none of. queued: put in by hand to play soon.
 # why: the reason a mix chose it, {} when no mix did (app/mixes/build.py).
 LATER: dict[ str , Any ] = { **TIMING , "queued": False , "why": {} }

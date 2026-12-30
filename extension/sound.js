@@ -2,6 +2,8 @@
 // @name        YouTube Playlist Manager: sound
 // @description Lets the app's player switch YouTube's Stable volume and Voice boost.
 // @match       https://www.youtube.com/embed/*
+// @version     1.5.1
+// @grant       none
 // @inject-into page
 // @run-at      document-start
 // ==/UserScript==

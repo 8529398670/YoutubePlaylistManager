@@ -6228,7 +6228,7 @@ For single videos, whatever the playlist's kind.
 
 Say how long and when videos play
 
-For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, and the hours of the day it plays in. What is not sent is cleared.
+For single videos in a playlist: a time limit after which the next one plays, where to begin the first time, the part of it to play, and the hours of the day it plays in. What is not sent is cleared.
 
 |  |  |
 |---|---|
@@ -6247,10 +6247,11 @@ For single videos in a playlist: a time limit after which the next one plays, wh
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `end_at` | integer | no | 0 to 1000000 | Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end. |
 | `from_time` | string | no |  | A time of day such as 21:00, or empty. |
 | `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
 | `limit` | integer | no | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
-| `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
+| `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set. |
 | `to_time` | string | no |  | A time of day such as 21:00, or empty. |
 
 **Reply 200**: Success
@@ -7762,6 +7763,7 @@ Leanings learned from the videos you added to your managed playlists and those y
 | GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
 | POST | [`/api/places`](#post-apiplaces) | Report what the player played | browser session or API key, anyone signed in |
 | GET | [`/api/places/{video_id}`](#get-apiplacesvideo_id) | Where you are in a video | browser session or API key, anyone signed in |
+| GET | [`/api/stable-volume.user.js`](#get-apistable-volumeuserjs) | The sound script for Safari | anyone |
 | POST | [`/api/volumes/{video_id}`](#post-apivolumesvideo_id) | Set the sound and captions of a video | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
@@ -7860,6 +7862,21 @@ Where to open a video, and the places it was left at. An accidental jump does no
 | `trail[].left_at` | string (date-time) | yes |  |  |
 | `video_id` | string | yes |  |  |
 | `volume` | integer | yes |  | How loud to play it, in percent of the device's volume. |
+
+### GET /api/stable-volume.user.js
+
+The sound script for Safari
+
+The part of the extension that switches Stable volume and Voice boost, as a userscript for Safari on iPad. It needs no sign-in, since the app that installs it has none, and holds nothing of anyone's.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+Text, as `text/javascript`.
 
 ### POST /api/volumes/{video_id}
 
@@ -8928,12 +8945,13 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `added_at` | string (date-time) | yes |  |  |
+| `end_at` | integer | yes | 0 to 1000000 | Where it stops, in seconds, and the next one plays. Only the part from start_at to here plays, every time, and it counts as watched once that part was. 0: to its end. |
 | `from_time` | string | yes |  | The playlist passes over it before this time of day. Later than to_time: overnight. |
 | `item` | string | yes |  | Its own id in the playlist. |
 | `leaves` | string | yes | one of `keep`, `watched`, `today` | What stays comes to, with the playlist's kind. |
 | `limit` | integer | yes | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
 | `queued` | boolean | yes |  | Put in by hand to play soon. |
-| `start_at` | integer | yes | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
+| `start_at` | integer | yes | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set. |
 | `stays` | string | yes | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
 | `to_time` | string | yes |  | The playlist passes over it from this time of day on. |
 | `url` | string | yes |  | For a direct link to a sound or video file. Empty for YouTube. |

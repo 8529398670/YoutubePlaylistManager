@@ -315,7 +315,7 @@ class MixesTest( RoutesTestCase ):
         from app.library import parts
         from app.models.user_data import CopyOptions , IDMap
 
-        item = { **lists.new_item( "UCvlog5" ) , "limit": 1800 , "start_at": 12 , "from_time": "21:00" , "to_time": "23:30" , "why": { "code": "episode" , "kind": "tv" , "channel": "UCx" , "plays": 3 , "finishes": 2 , "season": 1 , "episode": 4 } }
+        item = { **lists.new_item( "UCvlog5" ) , "limit": 1800 , "start_at": 12 , "end_at": 900 , "from_time": "21:00" , "to_time": "23:30" , "why": { "code": "episode" , "kind": "tv" , "channel": "UCx" , "plays": 3 , "finishes": 2 , "season": 1 , "episode": 4 } }
         with self.store.transaction() as tx:
             lists.create_tx( tx , self.uid , "M" , lists.KIND_DAILY , [ item ] , mix=recipe.now_playing() )
         kinds.say( self.store , self.uid , "vlog" , channel="UCx" )
@@ -332,7 +332,8 @@ class MixesTest( RoutesTestCase ):
         self.publish( "UCa" , ( "old" , "vlog" , 10 , 3 ) )
         catalog = Catalog( self.store )
         connection = sqlite3.connect( catalog.path )
-        connection.execute( "DROP INDEX videos_playable" )
+        for name in ( "videos_playable" , "videos_listed" , "videos_unsure" , "videos_no_category" ):
+            connection.execute( f"DROP INDEX {name}" )
         for name in ( "category" , "topics" , "embeddable" ):
             connection.execute( f"ALTER TABLE videos DROP COLUMN {name}" )
         connection.commit()

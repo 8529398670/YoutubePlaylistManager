@@ -6,14 +6,15 @@ import json
 import sqlite3
 import tarfile
 import io
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any , Iterator
 from unittest import mock
 
 from app.core import backup
 from app.core.static_files import StaticServer
 from app.library import owned , sync
-from app.library.catalog import Catalog , Filter , match_query , seconds_of
+from app.library.catalog import SORTS , Catalog , Filter , match_query , seconds_of
 from app.models import users , youtube_accounts
 from app.tests.route_support import RoutesTestCase
 from app.youtube import client , feeds , oauth , quota , web
@@ -122,6 +123,30 @@ class SyncTest( RoutesTestCase ):
         quota.charge( self.control , "other:1" , quota.BACKFILL_UNITS , background=True )
         self.sync()
         self.assertEqual( Catalog( self.store ).search( Filter( channels=[ "UCa" , "UCb" ] , limit=100 ) )[ 1 ] , 3 )
+
+    def test_lists_and_counts_do_not_read_whole_rows( self ) -> None:
+        self.sync()
+        catalog , plans = Catalog( self.store ) , []
+        reading = Catalog.reading
+
+        @contextmanager
+        def watching( this: Catalog ) -> Iterator[ sqlite3.Connection ]:
+            with reading( this ) as connection:
+                asked: list[ str ] = []
+                connection.set_trace_callback( asked.append )
+                yield connection
+                connection.set_trace_callback( None )
+                for query in asked:
+                    plans.extend( row[ 3 ] for row in connection.execute( "EXPLAIN QUERY PLAN " + query ) )
+
+        with mock.patch.object( Catalog , "reading" , watching ):
+            for sort in SORTS:
+                self.assertEqual( catalog.search( Filter( channels=[ "UCa" , "UCb" ] , kinds=( "video" , ) , sort=sort , limit=100 ) )[ 1 ] , 61 )
+            catalog.channels( [ "UCa" ] )
+            catalog.counts( [ "UCa" ] )
+        used = [ step for step in plans if "videos_" in step ]
+        self.assertGreaterEqual( len( used ) , 2 * len( SORTS ) + 2 )
+        self.assertEqual( [ step for step in used if "COVERING INDEX videos_listed" not in step ] , [] )
 
     def test_a_deleted_video_is_marked_gone_and_keeps_its_title( self ) -> None:
         self.sync()

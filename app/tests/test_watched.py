@@ -203,6 +203,12 @@ class WatchedTest( RoutesTestCase ):
         self.assertEqual( ( watched.everything( self.store , self.admin.id ) , history.entries( self.store , self.admin.id ) ) , ( [] , [] ) )
         self.assertEqual( history.complete_to( self.store , self.admin.id ) , "" )
 
+    def test_the_sound_script_needs_no_sign_in( self ) -> None:
+        reply = self.request( "GET" , "/api/stable-volume.user.js" )
+        self.assertEqual( reply.status_code , 200 )
+        self.assertTrue( reply.headers[ "content-type" ].startswith( "text/javascript" ) )
+        self.assertTrue( reply.text.startswith( "// ==UserScript==" ) )
+
     def test_the_download_is_the_extension( self ) -> None:
         self.assertEqual( self.call( "GET" , "/api/extension.zip" )[ 0 ] , 401 )
         reply = self.request( "GET" , "/api/extension.zip" , cookie=self.user_cookie )
