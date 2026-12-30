@@ -1018,6 +1018,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player:not([data-buttons="over"]) .player-more { display: none; }
 
 html.player-full { overflow: hidden; scrollbar-gutter: auto; }
+/* An installed app on an iPhone or iPad has no real fullscreen, and its status
+   bar takes the page's color: black, so it goes with the video. */
+html.player-full, html.player-full body { background: #000; }
 .player[data-mode="full"] { inset: 0; }
 .player[data-mode="full"] .player-in-mini { display: none; }
 .player[data-mode="full"] .player-stage { flex: 1; min-height: 200px; }
@@ -1072,6 +1075,9 @@ html.player-full { overflow: hidden; scrollbar-gutter: auto; }
 .player[data-mode="full"][data-buttons="over"] .player-under { color: #d5d9dc; }
 /* Before the first tap, the middle belongs to YouTube's play button. */
 .player[data-mode="full"][data-buttons="over"].player-cold :is(.player-buttons, .player-seek-row, .player-tools) { display: none; }
+/* YouTube shows its own title there. What to do is said at the foot. */
+.player[data-mode="full"][data-buttons="over"].player-cold .player-names { visibility: hidden; }
+.player[data-mode="full"][data-buttons="over"].player-cold .player-says { align-self: center; margin-top: auto; text-align: center; }
 .player[data-mode="full"][data-buttons="over"] .player-options { display: none; }
 .player[data-mode="full"][data-buttons="over"].player-more-open .player-options { display: flex; max-height: 45vh; overflow-y: auto; }
 .player[data-mode="full"][data-buttons="over"] :is(.player-options, .player-places) { align-self: center; max-width: 52rem; padding: 0.75rem 1rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 1rem; background: rgba(20, 22, 24, 0.92); }
