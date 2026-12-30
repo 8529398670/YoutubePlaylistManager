@@ -192,20 +192,19 @@ const Lists = {
     const timed = this.timingWords( row );
     if ( timed ) words.querySelector( ".video-words" ).appendChild( Dom.el( "div" , { class: "small text-body-secondary" , text: timed } ) );
     const one = [ row.item ];
-    const actions = [
-      this.button( "tools.move_top" , () => this.move( one , "" ) ),
-      this.button( "lists.stays" , () => this.stays( one , row ) ),
-      this.button( "lists.timing" , () => this.timing( one , row ) ),
-      this.button( "lists.add_to" , () => this.addTo( [ video ] ) ),
-      ...( row.url ? [ this.button( "lists.rename_link" , () => this.rename( row ) ) ] : [] ),
-      this.button( "tools.remove" , () => this.takeOut( one ) , "btn-outline-danger" ),
-    ];
+    title.menu = { own: [
+      { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.move( one , "" ) },
+      { key: "lists.stays" , icon: "pin" , run: () => this.stays( one , row ) },
+      { key: "lists.timing" , icon: "clock" , run: () => this.timing( one , row ) },
+      ...( row.url ? [ { key: "lists.rename_link" , icon: "pencil" , run: () => this.rename( row ) } ] : [] ),
+      { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( one ) , danger: true },
+    ] };
     const line = this.add( "list-table",
       Dom.el( "td" , { children: [ words ] } ),
       this.cell( Videos.length( video.duration ) ),
       Dom.el( "td" , { class: "text-nowrap" , children: Videos.watched( video ) } ),
       Dom.el( "td" , { class: "text-nowrap" , text: I18n.get( "lists.leaves_" + row.leaves ) } ),
-      Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ Dom.rowActions( video.title , actions , 0 ) ] } ) );
+      Dom.el( "td" , { class: "text-end" , children: [ Menu.dots( title ) ] } ) );
     line.dataset.key = line.dataset.entry = row.item;
     line.prepend( this.picks.cell( row.item , video.title , this.drag( row.item ) ) );
   },
@@ -397,6 +396,9 @@ const Lists = {
     } );
   },
 
+  // A video from any screen, for Api.addItems.
+  linkOf( video ) { return { link: video.url || video.id , title: ( video.title || "" ).slice( 0 , 300 ) , channel: ( video.channel_title || "" ).slice( 0 , 300 ) }; },
+
   // Videos from any screen: { id , title , channel_title , url }.
   async addTo( videos ) {
     let found;
@@ -421,7 +423,7 @@ const Lists = {
         if ( !values.to && !values.new_title ) throw new Error( I18n.get( "edits.title_needed" ) );
         const id = values.to || ( await Api.createList( { name: values.new_title , kind: "keep" } ) ).playlist.id;
         this.chosen = id;
-        await this.send( id , videos.map( ( video ) => ( { link: video.url || video.id , title: ( video.title || "" ).slice( 0 , 300 ) , channel: ( video.channel_title || "" ).slice( 0 , 300 ) } ) ) , values );
+        await this.send( id , videos.map( ( video ) => this.linkOf( video ) ) , values );
       },
     } ) );
   },

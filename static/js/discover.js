@@ -67,8 +67,14 @@ const Discover = {
         Pager.label( "find-table" );
       } },
     } );
-    const buttons = found.kind === "video" ? [ ...Edits.videoButtons( found , this.shown.liked ) , subscribe ] : [ subscribe ];
-    row.appendChild( Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ Dom.rowActions( found.title , buttons , 1 ) ] } ) );
+    const title = row.querySelector( ".video-title" );
+    const buttons = [ subscribe ];
+    if ( title ) {
+      title.menu = { liked: this.shown.liked };
+      buttons.unshift( Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( "lists.add_to" ) , attrs: { type: "button" , "data-write": "" } , on: { click: () => Lists.addTo( [ found ] ) } } ) );
+      buttons.push( Menu.dots( title ) );
+    }
+    row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ Dom.rowActions( found.title , buttons , 3 ) ] } ) );
     return row;
   },
 

@@ -5976,12 +5976,13 @@ Adds YouTube videos and direct links, in the order given. In a daily playlist th
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `queued` | boolean | no |  | Only to be played soon, with where next or queue: in a daily playlist these do not count as the new day's videos. |
 | `stays` | string | no | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
 | `videos` | array of object | yes |  |  |
 | `videos[].channel` | string | no | at most 300 characters |  |
 | `videos[].link` | string | yes | 1 to 2000 characters | A YouTube video's id or link, or a direct https link to a sound or video file. |
 | `videos[].title` | string | no | at most 300 characters | For what is not in the library. Worked out when left out. |
-| `where` | string | no | one of ``, `top`, `next`, `end` | next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end. |
+| `where` | string | no | one of ``, `top`, `next`, `queue`, `end` | next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end. |
 
 **Reply 200**: Success
 
@@ -8637,6 +8638,7 @@ One of these:
 | `published_at` | string | yes |  |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
+| `url` | string | no |  | In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers. |
 | `views` | integer or null | yes |  |  |
 | `watched` | [`Watched`](#watched) or null | yes |  | Null until the browser extension has seen you play it. |
 

@@ -217,16 +217,6 @@ const Edits = {
       },
     } );
   },
-
-  // Buttons for a video's row menu, on any list of videos.
-  videoButtons( video , liked ) {
-    const button = ( key , press ) => Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( key ) , attrs: { type: "button" , "data-write": "" , "data-key": key } , on: { click: press } } );
-    return [
-      button( "lists.add_to" , () => Lists.addTo( [ video ] ) ),
-      button( "edits.add_to" , () => this.addToPlaylist( [ video.id ] ) ),
-      button( liked ? "edits.unlike" : "edits.like" , () => this.run( () => Api.rateVideos( [ video.id ] , liked ? "none" : "like" , video.title ) ) ),
-    ];
-  },
 };
 
 // Rows that can be ticked, and the bar that acts on them. The bar shows while

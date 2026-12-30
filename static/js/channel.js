@@ -83,18 +83,17 @@ const Channel = {
   uploadRow( video ) {
     const privacy = I18n.get( "playlists.privacy_" + video.privacy ) || video.privacy;
     const when = video.publish_at ? Managed.words( "channel.publishes" , { when: new Date( video.publish_at ).toLocaleString() } ) : "";
+    const words = Videos.cell( { ...video , kind: "video" } , when , true );
+    const title = words.querySelector( ".video-title" );
+    title.menu = { own: [ { key: "channel.thumbnail" , icon: "image" , run: () => this.thumbnail( video ) } ] };
     return Dom.el( "tr" , { attrs: { "data-key": video.id } , children: [
-      Dom.el( "td" , { children: [ Videos.cell( { ...video , kind: "video" } , when , true ) ] } ),
+      Dom.el( "td" , { children: [ words ] } ),
       Dom.el( "td" , { text: privacy } ),
       Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( video.published_at ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( video.views ) } ),
       Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( video.likes ) } ),
       Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( video.comments ) } ),
-      Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ Dom.rowActions( video.title , [
-        this.button( "channel.edit" , () => this.edit( video ) ),
-        this.button( "channel.thumbnail" , () => this.thumbnail( video ) ),
-        ...Edits.videoButtons( video ).slice( 0 , 2 ),
-      ] , 1 ) ] } ),
+      Dom.el( "td" , { class: "text-end" , children: [ Dom.rowActions( video.title , [ this.button( "channel.edit" , () => this.edit( video ) ) , Menu.dots( title ) ] ) ] } ),
     ] } );
   },
 

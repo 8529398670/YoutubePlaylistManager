@@ -928,6 +928,16 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .watched-bar { display: block; width: 6rem; height: 0.4rem; }
 .channel-picture { flex: none; display: inline-block; width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: var(--app-radius-pill); background: var(--app-border); }
 
+/* A video's menu (menu.js), where the pointer is. Above the player. */
+.video-menu { position: fixed; z-index: 1080; min-width: 15rem; max-width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow-y: auto; overscroll-behavior: contain; }
+.video-menu .dropdown-item { display: flex; align-items: center; gap: 0.6rem; }
+.video-menu .dropdown-item .bi { flex: none; }
+/* Holding a video opens that menu, and not what the device does with links. */
+@media (pointer: coarse) {
+  tr:has(.video-title), .video { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .video-title, .video img { -webkit-user-drag: none; }
+}
+
 /* A viewer reads and changes nothing (role viewer): app.js marks <html>
    data-view-only, and every control that writes carries data-write. The
    server refuses those calls anyway (403 view_only); this only keeps them out

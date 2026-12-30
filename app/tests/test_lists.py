@@ -245,6 +245,27 @@ class ListsRouteTest( RoutesTestCase ):
             self.send( "/api/lists/mix/skip" , { "item": ids[ 0 ] } )
         self.assertEqual( ( self.shown() , self.send( "/api/skipped" )[ "skipped" ][ 0 ][ "times" ] ) , ( "a" , 2 ) )
 
+    def test_queued_videos_play_after_the_current_one( self ) -> None:
+        self.make( "daily" , A , B , C )
+        first = self.send( "/api/lists/mix" )[ "items" ][ 0 ][ "item" ]
+        self.send( "/api/lists/mix/playing" , { "item": first } )
+        later = [ letter * 11 for letter in "efg" ]
+        with self.tomorrow():
+            for video , where in zip( later , ( "queue" , "queue" , "next" ) ):
+                added = self.send( "/api/lists/mix/items/add" , { "videos": [ { "link": video } ] , "where": where , "stays": "watched" , "queued": True } )
+                # Not the new day's videos: yesterday's stay.
+                self.assertEqual( added[ "left" ] , [] )
+        rows = self.send( "/api/lists/mix" )[ "items" ]
+        self.assertEqual( [ each[ "video" ][ "id" ] for each in rows ] , [ A , later[ 2 ] , later[ 0 ] , later[ 1 ] , B , C ] )
+        self.assertEqual( [ each[ "leaves" ] for each in rows ][ 1:4 ] , [ "watched" ] * 3 )
+
+    def test_a_direct_link_in_the_history_can_be_played( self ) -> None:
+        self.make( "keep" , SOUND )
+        video = self.send( "/api/lists/mix" )[ "items" ][ 0 ][ "video" ][ "id" ]
+        self.play( video , 0 , 60 )
+        found = self.send( "/api/history" )[ "entries" ][ 0 ][ "video" ]
+        self.assertEqual( ( found[ "id" ] , found[ "url" ] , found[ "thumbnail" ] ) , ( video , SOUND , "" ) )
+
     def test_timing( self ) -> None:
         ids = self.make( "keep" , A , B )
         timing = { "limit": 1800 , "start_at": 90 , "from_time": "21:00" , "to_time": "02:30" }

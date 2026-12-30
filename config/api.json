@@ -3866,6 +3866,10 @@
           "title": {
             "type": "string"
           },
+          "url": {
+            "description": "In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers.",
+            "type": "string"
+          },
           "views": {
             "type": [
               "integer",
@@ -16924,6 +16928,10 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "queued": {
+                    "description": "Only to be played soon, with where next or queue: in a daily playlist these do not count as the new day's videos.",
+                    "type": "boolean"
+                  },
                   "stays": {
                     "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
                     "enum": [
@@ -16963,11 +16971,12 @@
                     "type": "array"
                   },
                   "where": {
-                    "description": "next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end.",
+                    "description": "next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end.",
                     "enum": [
                       "",
                       "top",
                       "next",
+                      "queue",
                       "end"
                     ],
                     "type": "string"

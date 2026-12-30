@@ -358,6 +358,7 @@ const App = {
     const inControl = me.scope === "c";
     if ( !inControl ) {
       Player.init();
+      Menu.init();
       Today.init();
       Managed.init();
       PlaylistTools.init();

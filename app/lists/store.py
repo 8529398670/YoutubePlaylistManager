@@ -64,6 +64,8 @@ Item = dict[ str , Any ]
 # on, start_at where it begins the first time, and it is played only from
 # from_time to to_time ("21:00"), when those are set.
 TIMING: dict[ str , Any ] = { "limit": 0 , "start_at": 0 , "from_time": "" , "to_time": "" }
+# What an item from before has none of. queued: put in by hand to play soon.
+LATER: dict[ str , Any ] = { **TIMING , "queued": False }
 
 
 class ListError( ValueError ):
@@ -78,8 +80,8 @@ class OwnList:
     slug: str
     kind: str = KIND_KEEP
     # In order: { id , video , url , title , channel , duration , stays ,
-    # batch , day , added_at , and TIMING }. day is the person's own day it went in, and
-    # batch whether it came as part of that day's batch.
+    # batch , day , added_at , and LATER }. day is the person's own day it went
+    # in, and batch whether it came as part of that day's batch.
     items: list[ Item ] = field( default_factory=list )
     # The item playing, or played last. "" is the first.
     current: str = ""
@@ -107,9 +109,8 @@ class OwnList:
     def from_record( cls , record: Record ) -> "OwnList":
         known = { each.name for each in fields( cls ) }
         found = cls( **{ **{ name: value for name , value in record.items() if name in known } , **{ name: from_iso( record.get( name ) ) for name in TIMES } } )
-        # Items from before there was a timing.
-        found.items = [ { **TIMING , **each } for each in found.items ]
-        found.gone = [ { **each , "item": { **TIMING , **each[ "item" ] } } for each in found.gone ]
+        found.items = [ { **LATER , **each } for each in found.items ]
+        found.gone = [ { **each , "item": { **LATER , **each[ "item" ] } } for each in found.gone ]
         return found
 
     def index( self , item_id: str ) -> int:
@@ -154,13 +155,17 @@ class OwnList:
         return len( back )
 
     def put_in( self , items: Sequence[ Item ] , where: str = "" ) -> None:
-        """where: "top", "next" (after the current one), or the end."""
+        """where: "top", "next" (after the current one), "queue" (after what is
+        queued behind the current one), or the end."""
         if len( self.items ) + len( items ) > MAX_ITEMS:
             raise ListError( f"a playlist holds at most {MAX_ITEMS} videos" )
-        at = { "top": 0 , "next": self.index( self.current ) + 1 }.get( where , len( self.items ) )
+        after = self.index( self.current ) + 1
         # Where nothing has played yet, the first is the one that is on.
-        if where == "next" and not self.current and self.items:
-            at = 1
+        if not self.current and self.items:
+            after = 1
+        at = { "top": 0 , "next": after , "queue": after }.get( where , len( self.items ) )
+        while where == "queue" and at < len( self.items ) and self.items[ at ][ "queued" ]:
+            at += 1
         self.items[ at:at ] = items
 
     def move( self , ids: Sequence[ str ] , after: str ) -> None:
@@ -252,7 +257,7 @@ def read_link( link: str ) -> tuple[ str , str , str ]:
 def new_item( video: str , url: str = "" , title: str = "" , channel: str = "" , duration: int = 0 , stays: str = "" , batch: bool = False , day: str = "" ) -> Item:
     return {
         "id": secrets.token_hex( 6 ) , "video": video , "url": url , "title": title[ :300 ] , "channel": channel[ :300 ] , "duration": duration ,
-        "stays": stays , "batch": batch , "day": day , "added_at": to_iso( utc_now() ) , **TIMING ,
+        "stays": stays , "batch": batch , "day": day , "added_at": to_iso( utc_now() ) , **LATER ,
     }
 
 
@@ -271,6 +276,15 @@ def _mine( rows: Iterable[ tuple[ Any , Record ] ] , user_id: int ) -> list[ Own
 
 def of_person( store: Store , user_id: int ) -> list[ OwnList ]:
     return sorted( _mine( store.all( BUCKET_LISTS ) , user_id ) , key=lambda each: each.name.lower() )
+
+
+def links( store: Store , user_id: int , videos: Iterable[ str ] ) -> dict[ str , str ]:
+    """The addresses of those that are direct links, as far as a playlist
+    remembers them."""
+    wanted = { each for each in videos if is_link( each ) }
+    if not wanted:
+        return {}
+    return { item[ "video" ]: item[ "url" ] for found in of_person( store , user_id ) for item in [ *( each[ "item" ] for each in found.gone ) , *found.items ] if item[ "video" ] in wanted }
 
 
 def _pick( found: list[ OwnList ] , name: str ) -> OwnList | None:

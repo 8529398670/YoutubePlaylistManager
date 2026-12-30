@@ -163,12 +163,13 @@ Adds YouTube videos and direct links, in the order given. In a daily playlist th
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `queued` | boolean | no |  | Only to be played soon, with where next or queue: in a daily playlist these do not count as the new day's videos. |
 | `stays` | string | no | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
 | `videos` | array of object | yes |  |  |
 | `videos[].channel` | string | no | at most 300 characters |  |
 | `videos[].link` | string | yes | 1 to 2000 characters | A YouTube video's id or link, or a direct https link to a sound or video file. |
 | `videos[].title` | string | no | at most 300 characters | For what is not in the library. Worked out when left out. |
-| `where` | string | no | one of ``, `top`, `next`, `end` | next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end. |
+| `where` | string | no | one of ``, `top`, `next`, `queue`, `end` | next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end. |
 
 ## add_to_playlist
 

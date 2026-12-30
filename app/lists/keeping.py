@@ -80,10 +80,11 @@ def settle( store: Store , user_id: int , videos: Iterable[ str ] | None = None 
 
 def add_tx( tx: Transaction , found: lists.OwnList , items: list[ lists.Item ] , where: str = "" ) -> list[ lists.Item ]:
     """Puts items in. In a daily list the first of a new day sends the batch
-    before away, and today's go on top. Answers what left."""
+    before away, and today's go on top; not what is only queued by hand.
+    Answers what left."""
     today = lists.today_tx( tx , found.user_id )
     left: list[ lists.Item ] = []
-    batch = [ each for each in items if found.kind == lists.KIND_DAILY and each[ "stays" ] != lists.STAYS_KEEP ]
+    batch = [ each for each in items if found.kind == lists.KIND_DAILY and each[ "stays" ] != lists.STAYS_KEEP and not each[ "queued" ] ]
     for each in items:
         each[ "day" ] = today
     if batch:

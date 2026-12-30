@@ -249,16 +249,14 @@ const PlaylistTools = {
     await this.change( () => Api.removeVideos( id , entries ) );
   },
 
-  // A row's buttons: Pin when the playlist is managed, and the rest in a menu.
-  buttons( video ) {
-    const button = ( key , press , look = "btn-outline-secondary" ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" , "data-write": "" } , on: { click: press } } );
-    const rest = [
-      button( "tools.move_top" , () => this.moveAfter( [ video.entry ] , "" ) ),
-      button( "tools.move" , () => this.moveTo( [ video.entry ] ) ),
-      button( "tools.send" , () => this.send( [ video.entry ] ) ),
-      ...Edits.videoButtons( video ).filter( ( each ) => each.dataset.key !== "edits.add_to" ),
-      button( "tools.remove" , () => this.takeOut( [ video.entry ] ) , "btn-outline-danger" ),
-    ];
-    return Dom.rowActions( video.title , Managed.now ? [ Managed.pin( video ) , ...rest ] : rest , Managed.now ? 1 : 0 );
+  // A row's buttons: Pin when the playlist is managed, and the menu.
+  buttons( video , title ) {
+    title.menu = { youtube: false , own: [
+      { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( [ video.entry ] , "" ) },
+      { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( [ video.entry ] ) },
+      { key: "tools.send" , icon: "youtube" , run: () => this.send( [ video.entry ] ) },
+      { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( [ video.entry ] ) , danger: true },
+    ] };
+    return Dom.rowActions( video.title , [ Managed.now ? Managed.pin( video ) : null , Menu.dots( title ) ] );
   },
 };

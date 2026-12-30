@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import UTC , datetime , timedelta
 from typing import Annotated , Any , ClassVar , Literal
 
+import msgspec
 from msgspec import Meta
 from starlette.requests import Request
 
@@ -14,6 +15,7 @@ from app.apidocs import Request as RequestType
 from app.core.security import actor_from
 from app.library import history , insights , owned , watched
 from app.library.catalog import Catalog , Filter
+from app.lists import store as lists
 from app.models import to_iso
 from app.playlists import rules
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
@@ -48,6 +50,7 @@ class Video( Reply ):
     thumbnail: str
     gone: Annotated[ bool , Meta( description="It went private or was deleted." ) ]
     watched: Annotated[ Watched | None , Meta( description="Null until the browser extension has seen you play it." ) ]
+    url: Annotated[ str , Meta( description="In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers." ) ] = ""
 
 
 def video_row( row: dict[ str , Any ] , progress: watched.Progress | None ) -> Video:
@@ -240,17 +243,18 @@ class HistoryReply( Paged ):
     entries: list[ HistoryEntry ]
 
 
-def history_video( entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None ) -> Video:
+def history_video( entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None , links: dict[ str , str ] ) -> Video:
     """From the catalog where it has the video, or else what the history page
     said about it."""
     row = known or {
         "id": entry[ "video" ] , "title": "" , "channel_id": "" , "channel_title": "" , "published_at": "" , "duration": None ,
         "kind": "" , "language": "" , "views": None , "likes": None , "gone_at": None ,
     }
-    return video_row( {
+    video = video_row( {
         **row , "title": row[ "title" ] or entry[ "title" ] , "channel_id": row[ "channel_id" ] or entry[ "channel_id" ] , "channel_title": row[ "channel_title" ] or entry[ "channel" ] ,
         "duration": row[ "duration" ] or entry[ "duration" ] or None , "kind": history.KIND_SHORT if entry[ "kind" ] == history.KIND_SHORT else row[ "kind" ] or history.KIND_VIDEO ,
     } , progress )
+    return msgspec.structs.replace( video , thumbnail="" , url=links.get( video.id , "" ) ) if lists.is_link( video.id ) else video
 
 
 @route(
@@ -266,16 +270,16 @@ def list_history( request: Request , body: ListHistory ) -> HistoryReply:
         known = catalog.videos( { entry[ "video" ] for _ , entry in found } )
 
         def matches( entry: history.Entry ) -> bool:
-            video = history_video( entry , known.get( entry[ "video" ] ) , None )
+            video = history_video( entry , known.get( entry[ "video" ] ) , None , {} )
             return ( not body.kind or ( video.kind == history.KIND_SHORT ) == ( body.kind == history.KIND_SHORT ) ) and ( wanted in video.title.lower() or wanted in video.channel_title.lower() )
 
         found = [ each for each in found if matches( each[ 1 ] ) ]
     total , end = len( found ) , body.offset + body.limit
     found = found[ body.offset:end ]
     videos = { entry[ "video" ] for _ , entry in found }
-    known , seen = catalog.videos( videos ) , watched.of_videos( store , user_id , videos )
+    known , seen , links = catalog.videos( videos ) , watched.of_videos( store , user_id , videos ) , lists.links( store , user_id , videos )
     return HistoryReply(
-        entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) ) ) for day , entry in found ] ,
+        entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) , links ) ) for day , entry in found ] ,
         next=end if end < total else None , total=total ,
     )
 
@@ -324,9 +328,9 @@ class HistoryVideosReply( Paged ):
     videos: list[ HistoryVideo ]
 
 
-def history_video_row( stats: insights.VideoStats , entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None ) -> HistoryVideo:
+def history_video_row( stats: insights.VideoStats , entry: history.Entry , known: dict[ str , Any ] | None , progress: watched.Progress | None , links: dict[ str , str ] ) -> HistoryVideo:
     return HistoryVideo(
-        video=history_video( entry , known , progress ) , plays=stats.plays , days=len( stats.days ) , first=stats.first , last=stats.last ,
+        video=history_video( entry , known , progress , links ) , plays=stats.plays , days=len( stats.days ) , first=stats.first , last=stats.last ,
         watch_seconds=round( stats.watch_seconds ) , measured=stats.measured ,
     )
 
@@ -337,8 +341,9 @@ def history_video_row( stats: insights.VideoStats , entry: history.Entry , known
     mcp="list_history_videos" , read_only=True ,
 )
 def list_history_videos( request: Request , body: ListHistoryVideos ) -> HistoryVideosReply:
-    _ , _ , found , known , progress = _history_found( request , body.since , body.until )
+    store , user_id , found , known , progress = _history_found( request , body.since , body.until )
     found , videos = _filtered( found , known , progress , body.q , body.kind )
+    links = lists.links( store , user_id , videos )
     descending = body.dir == "desc" or ( not body.dir and body.sort != "title" )
     rows = insights.sort( videos.values() , body.sort , descending )
     total , end = len( rows ) , body.offset + body.limit
@@ -346,7 +351,7 @@ def list_history_videos( request: Request , body: ListHistoryVideos ) -> History
     for _ , entry in found:
         latest.setdefault( entry[ "video" ] , entry )
     return HistoryVideosReply(
-        videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) ) for stats in rows[ body.offset:end ] ] ,
+        videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in rows[ body.offset:end ] ] ,
         next=end if end < total else None , total=total ,
     )
 
@@ -388,7 +393,7 @@ def get_history_video( request: Request , body: HistoryVideoPath ) -> HistoryVid
     stats = insights.per_video( found , known , progress )[ body.video_id ]
     counts = Counter( day[ :7 ] for day , _ in stats.playings )
     months = insights._months( min( counts ) , max( counts ) )
-    row = history_video_row( stats , found[ 0 ][ 1 ] , known.get( body.video_id ) , progress.get( body.video_id ) )
+    row = history_video_row( stats , found[ 0 ][ 1 ] , known.get( body.video_id ) , progress.get( body.video_id ) , lists.links( store , user_id , [ body.video_id ] ) )
     return HistoryVideoReply(
         **{ name: getattr( row , name ) for name in row.__struct_fields__ } ,
         playings=[ Playing( day=day , at=at or None ) for day , at in stats.playings ] ,
@@ -447,8 +452,9 @@ class HistoryInsightsReply( Reply ):
     mcp="history_insights" , read_only=True ,
 )
 def history_insights( request: Request , body: HistoryInsightsQuery ) -> HistoryInsightsReply:
-    _ , _ , found , known , progress = _history_found( request , body.since , body.until )
+    store , user_id , found , known , progress = _history_found( request , body.since , body.until )
     found , videos = _filtered( found , known , progress , "" , body.kind )
+    links = lists.links( store , user_id , videos )
     today = ( datetime.now( UTC ) + timedelta( minutes=body.tz_offset ) ).date()
     result = insights.summarize( found , videos , body.tz_offset , today )
     latest: dict[ str , history.Entry ] = {}
@@ -461,6 +467,6 @@ def history_insights( request: Request , body: HistoryInsightsQuery ) -> History
         longest_streak=Streak( days=result.longest_streak[ 0 ] , start=result.longest_streak[ 1 ] , end=result.longest_streak[ 2 ] ) ,
         current_streak=result.current_streak , timed_plays=result.timed_plays , hours=result.hours ,
         months=[ MonthCount( month=month , plays=plays , seconds=round( seconds ) ) for month , plays , seconds in result.months ] ,
-        top_videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) ) for stats in result.top_videos ] ,
+        top_videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in result.top_videos ] ,
         top_channels=[ ChannelCount( channel=name , channel_id=channel_id , plays=plays , videos=count , seconds=round( seconds ) ) for name , channel_id , plays , count , seconds in result.top_channels ] ,
     )

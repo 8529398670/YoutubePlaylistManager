@@ -784,6 +784,26 @@ videos:
   estimate_further: "YouTube: ~{percent}%"
   estimate_title: "From your YouTube history: how far into the video you were when you stopped."
 
+# The menu of a video: right click, or hold it on a touch screen (static/js/menu.js).
+menu:
+  play: "Play now"
+  play_next: "Play next"
+  queue: "Add to queue"
+  from_start: "Start from the beginning"
+  places: "Places you left it at"
+  no_places: "Not played here yet."
+  place_guessed: "from your YouTube history"
+  on_youtube: "Open on YouTube"
+  copy_link: "Copy link"
+  copy_failed: "The browser did not allow copying."
+  back: "Back"
+  more_choices: "New playlist, and more choices"
+  plays_next: "It plays next."
+  queued: "Added to the queue."
+  # The playlist where videos wait when nothing is playing.
+  queue_name: "Queue"
+  in_queue: "Added to {name}."
+
 # The app's own player (static/js/player.js).
 player:
   heading: "Player"

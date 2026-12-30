@@ -170,8 +170,41 @@ const Player = {
     const table = link.closest( "[data-plays-on]" );
     const rows = table ? Dom.all( ".video-title" , table ).map( ( each ) => each.playerItem ).filter( Boolean ) : [];
     const item = link.playerItem;
-    this.chosen = { item: item , queue: rows.length > 0 ? rows : [ item ] , list: ( table && table.playerList ) || null };
+    this.chosen = { item: item , queue: rows.length > 0 ? rows : [ item ] , list: ( table && table.playerList ) || null , at: this.wantedAt };
     window.setTimeout( () => { this.chosen = null; } );
+  },
+
+  // The same as a click on the title, but from a certain place.
+  playAt( link , at ) {
+    this.wantedAt = at;
+    link.click();
+    this.wantedAt = undefined;
+  },
+
+  // Plays a video soon and then goes on: next, or after the others queued. In
+  // one of the app's playlists it is put there, for all devices, and leaves
+  // once it is watched. With nothing on, it waits in a playlist called Queue.
+  async enqueue( video , next ) {
+    const send = ( id ) => Api.addItems( id , { videos: [ Lists.linkOf( video ) ] , where: next ? "next" : "queue" , stays: "watched" , queued: true } );
+    const words = I18n.get( next ? "menu.plays_next" : "menu.queued" );
+    if ( this.list ) {
+      const id = this.list.id;
+      const added = ( await send( id ) ).added;
+      Undo.record( { label: words , toast: true , undo: () => Api.removeItems( id , added ) , redo: () => Api.restoreItems( id , added ) } );
+      return;
+    }
+    if ( this.item ) {
+      let at = this.at() + 1;
+      while ( !next && this.queue[ at ] && this.queue[ at ].queued ) at += 1;
+      this.queue = [ ...this.queue.slice( 0 , at ) , { ...this.itemOf( video ) , queued: true } , ...this.queue.slice( at ) ];
+      this.paint();
+      Dom.toast( words , "ok" );
+      return;
+    }
+    const found = ( await Picks.all( "lists" , ( offset ) => Api.lists( offset ) ) ).find( ( each ) => each.slug === "queue" );
+    const list = found || ( await Api.createList( { name: I18n.get( "menu.queue_name" ) , kind: "watch" } ) ).playlist;
+    await send( list.id );
+    Dom.toast( Managed.words( "menu.in_queue" , { name: list.name } ) , "ok" , { text: I18n.get( "player.play" ) , run: () => this.playList( list.slug ) } );
   },
 
   // Plays one of the app's own playlists from where it was left. Called in a
@@ -201,6 +234,7 @@ const Player = {
     if ( same && ( !chosen || this.driver && this.driver.playing() ) ) {
       this.setMode( "full" );
       if ( chosen && this.screen() === "real" ) this.enterFullscreen();
+      if ( chosen && chosen.at !== undefined ) this.seek( chosen.at );
       return;
     }
     const item = chosen ? chosen.item : this.queue.find( ( each ) => each.id === id ) || { id: id , title: "" , channel: "" , url: "" };
@@ -219,7 +253,7 @@ const Player = {
     }
     // A page just loaded waits for its one tap: no browser starts a sound
     // without it.
-    this.open( item , { play: Boolean( chosen ) } );
+    this.open( item , { play: Boolean( chosen ) , at: chosen ? chosen.at : undefined } );
     // The table may show only the first of a long playlist.
     if ( chosen && chosen.list ) this.refreshQueue();
   },

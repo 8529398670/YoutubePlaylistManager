@@ -285,8 +285,9 @@ class NewItem( msgspec.Struct ):
 class AddItems( RequestType , kw_only=True ):
     name: ListName
     videos: Annotated[ list[ NewItem ] , Meta( min_length=1 , max_length=1000 ) ]
-    where: Annotated[ Literal[ "" , "top" , "next" , "end" ] , Meta( description="next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end." ) ] = ""
+    where: Annotated[ Literal[ "" , "top" , "next" , "queue" , "end" ] , Meta( description="next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end." ) ] = ""
     stays: Stays = ""
+    queued: Annotated[ bool , Meta( description="Only to be played soon, with where next or queue: in a daily playlist these do not count as the new day's videos." ) ] = False
 
 
 class AddedReply( Reply ):
@@ -324,6 +325,8 @@ def add_items( request: Request , body: AddItems ) -> AddedReply:
     for each , video , url , guess in read:
         row , said = known.get( video ) , asked.get( video , ( "" , "" ) )
         items.append( lists.new_item( video , url , each.title or ( row[ "title" ] if row else "" ) or said[ 0 ] or guess , each.channel or ( ( row[ "channel_title" ] or "" ) if row else "" ) or said[ 1 ] , ( row[ "duration" ] or 0 ) if row else 0 , body.stays ) )
+    for item in items:
+        item[ "queued" ] = body.queued
     found , left = change( request , body.name , lambda tx , one: keeping.add_tx( tx , one , items , body.where ) )
     return AddedReply( playlist=list_row( found , lengths( request , [ found ] ) ) , added=[ each[ "id" ] for each in items ] , left=[ each[ "id" ] for each in left ] )
 

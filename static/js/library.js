@@ -72,7 +72,7 @@ const Library = {
       ( video ) => {
         const row = Videos.row( video );
         row.prepend( this.videos.cell( video.id , video.title ) );
-        row.appendChild( Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ Dom.rowActions( video.title , Edits.videoButtons( video ) , 0 ) ] } ) );
+        row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ Menu.dots( row.querySelector( ".video-title" ) ) ] } ) );
         Dom.get( "videos-table" ).querySelector( "tbody" ).appendChild( row );
       } );
     if ( page ) Dom.text( Dom.get( "videos-count" ) , I18n.get( "library.count" ).replace( "{count}" , page.total.toLocaleString() ) );
@@ -165,7 +165,7 @@ const Library = {
       // By entry, since a video can be in a playlist twice.
       row.dataset.key = row.dataset.entry = video.entry;
       row.prepend( PlaylistTools.picks.cell( video.entry , video.title , PlaylistTools.drag( video.entry ) ) );
-      row.appendChild( Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ PlaylistTools.buttons( video ) ] } ) );
+      row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ PlaylistTools.buttons( video , row.querySelector( ".video-title" ) ) ] } ) );
       Dom.get( "playlist-table" ).querySelector( "tbody" ).appendChild( row );
     } );
     if ( !page || Nav.current() !== "playlist" || this.playlist.address !== address ) return;
