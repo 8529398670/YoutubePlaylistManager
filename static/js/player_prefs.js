@@ -1,0 +1,108 @@
+// How the player behaves: a person's own settings, and those of the playlist
+// that plays, which come first (app/library/player.py). A video's own captions
+// and sound come before both (volume.js).
+//
+// The Player screen changes a person's own, and a playlist's are in its Edit
+// form. The menus in the player itself change whichever of the two counts.
+const PlayerPrefs = {
+  // In the order they are shown. The first is what counts where nothing is set.
+  CHOICES: {
+    captions: [ "" , "on" , "off" ],
+    effect: [ "" , "stable" , "voice" , "off" ],
+    buttons: [ "over" , "fold" , "always" ],
+    fullscreen: [ "on" , "off" ],
+  },
+  mine: {},
+
+  init() {
+    // What it was the last time, until the server has answered.
+    try {
+      this.mine = JSON.parse( Player.setting( "prefs" , "{}" ) ) || {};
+    } catch ( error ) {
+      this.mine = {};
+    }
+    Dom.show( Dom.get( "player-panel-screen" ) , true );
+    Dom.get( "player-prefs" ).replaceChildren( ...Object.keys( this.CHOICES ).map( ( name ) => this.row( name ) ) );
+    this.paint();
+    Changes.watch( "volumes" , { refresh: () => this.load() } );
+    this.load();
+  },
+
+  async load() {
+    try {
+      this.take( ( await Api.playerSettings() ).player );
+    } catch ( error ) { /* as it was the last time */ }
+  },
+
+  take( mine ) {
+    this.mine = mine;
+    Player.remember( "prefs" , JSON.stringify( mine ) );
+    this.paint();
+    Player.prefsChanged();
+  },
+
+  ofList() { return ( Player.list && Player.list.player ) || {}; },
+
+  get( name ) { return this.ofList()[ name ] || this.mine[ name ] || this.CHOICES[ name ][ 0 ]; },
+
+  // From a menu in the player.
+  async set( name , value ) {
+    const list = Player.list;
+    if ( !list || !this.ofList()[ name ] ) return this.save( name , value );
+    list.player = { ...list.player , [ name ]: value };
+    Player.prefsChanged();
+    try {
+      await Api.editList( list.id , { player: { [ name ]: value } } );
+    } catch ( error ) {
+      Player.say( Dom.worded( error ) );
+    }
+  },
+
+  async save( name , value ) {
+    this.take( { ...this.mine , [ name ]: value } );
+    try {
+      this.take( ( await Api.setPlayerSettings( { [ name ]: value } ) ).player );
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+      this.load();
+    }
+  },
+
+  words( name , value ) { return I18n.get( "prefs." + name + "_" + ( value || "usual" ) ); },
+
+  options( name ) { return this.CHOICES[ name ].map( ( each ) => ( { value: each , label: this.words( name , each ) } ) ); },
+
+  // ---- The Player screen ----
+
+  row( name ) {
+    const id = "player-prefs-" + name;
+    const select = Dom.el( "select" , { class: "form-select" , attrs: { id: id , "aria-describedby": id + "-help" } , children: this.options( name ).map( ( each ) => Dom.el( "option" , { text: each.label , attrs: { value: each.value } } ) ) , on: { change: () => this.save( name , select.value ) } } );
+    return Dom.el( "div" , { class: "mb-4" , children: [
+      Dom.el( "label" , { class: "form-label" , text: I18n.get( "prefs." + name ) , attrs: { for: id } } ),
+      select,
+      Dom.el( "div" , { class: "form-text" , text: I18n.get( "prefs." + name + "_help" ) , attrs: { id: id + "-help" } } ),
+    ] } );
+  },
+
+  paint() { Object.keys( this.CHOICES ).forEach( ( name ) => { Dom.get( "player-prefs-" + name ).value = this.mine[ name ] || this.CHOICES[ name ][ 0 ]; } ); },
+
+  // ---- A playlist's Edit form ----
+
+  fields( list ) {
+    return Object.keys( this.CHOICES ).map( ( name ) => {
+      // "" is taken: here it means as the person's own settings say.
+      const options = this.options( name ).filter( ( each ) => each.value );
+      return { name: "player_" + name , type: "select" , label: I18n.get( "prefs." + name ) , value: ( list.player && list.player[ name ] ) || "" , options: [ { value: "" , label: Managed.words( "prefs.as_mine" , { now: this.words( name , this.mine[ name ] || this.CHOICES[ name ][ 0 ] ) } ) } , ...options ] };
+    } );
+  },
+
+  // Takes the fields above out of what the form answered.
+  split( values ) {
+    const rest = { ...values , player: {} };
+    Object.keys( this.CHOICES ).forEach( ( name ) => {
+      rest.player[ name ] = values[ "player_" + name ];
+      delete rest[ "player_" + name ];
+    } );
+    return rest;
+  },
+};

@@ -18,6 +18,9 @@ const Volume = {
   captions: "",
   // Until when to look for the video's captions: they come after it began.
   captionsDue: 0,
+  // When they were last told to stay off.
+  captionsAt: 0,
+  CAPTIONS_MS: 2000,
   // Whether they showed before the first video that was set to something, or
   // null. YouTube keeps the last choice for the next video.
   captionsBefore: null,
@@ -63,6 +66,17 @@ const Volume = {
     }
   },
 
+  // The video's own setting, or else the playlist's or the person's.
+  wanted( name ) { return this[ name ] || PlayerPrefs.get( name ); },
+
+  prefsChanged() {
+    this.captionsDue = Date.now() + 8000;
+    this.captionsAt = 0;
+    this.useCaptions();
+    this.tellHelper();
+    this.paint();
+  },
+
   // Another video is about to load.
   begin( place ) {
     this.level = place ? place.volume : 100;
@@ -76,7 +90,7 @@ const Volume = {
     const words = [];
     if ( this.byHand() && this.level < 100 ) words.push( this.downWords() );
     // YouTube draws them in the page, not in the video.
-    if ( this.captions === "on" && Player.driver === PlayerYouTube && Player.screen() === "apple" ) words.push( I18n.get( "player.captions_apple" ) );
+    if ( this.wanted( "captions" ) === "on" && Player.driver === PlayerYouTube && Player.screen() === "apple" ) words.push( I18n.get( "player.captions_apple" ) );
     if ( words.length > 0 ) Player.say( words.join( " " ) );
   },
 
@@ -151,18 +165,38 @@ const Volume = {
     Player.remember( "volume" , String( this.usual ) );
   },
 
+  // Off stays off for as long as the video plays: YouTube turns captions on by
+  // itself, for a video in another language or as the account has it. The rest
+  // is done once for each video.
   useCaptions() {
-    if ( !this.captionsDue || Player.driver !== PlayerYouTube ) return;
+    if ( Player.driver !== PlayerYouTube ) return;
+    const want = this.wanted( "captions" );
+    if ( want === "off" ) {
+      this.keepOff();
+      return;
+    }
+    if ( !this.captionsDue ) return;
     if ( Date.now() > this.captionsDue ) this.captionsDue = 0;
     const found = PlayerYouTube.captions();
     if ( !found || found.all.length === 0 ) return;
     this.captionsDue = 0;
     const showed = this.captionsBefore;
-    if ( this.captions === "" && showed === null ) return;
+    if ( want === "" && showed === null ) return;
     if ( showed === null ) this.captionsBefore = Boolean( found.now.languageCode );
-    if ( this.captions === "" ) this.captionsBefore = null;
-    if ( this.captions === "off" || ( this.captions === "" && !showed ) ) PlayerYouTube.setCaptions( {} );
+    if ( want === "" ) this.captionsBefore = null;
+    if ( want === "" && !showed ) PlayerYouTube.setCaptions( {} );
     else PlayerYouTube.setCaptions( { languageCode: this.language( found.all ) } );
+  },
+
+  // Said again and again, and not only when they show: the player goes on
+  // naming a track after it was switched off, so what it says is no help.
+  keepOff() {
+    if ( Date.now() - this.captionsAt < this.CAPTIONS_MS ) return;
+    this.captionsAt = Date.now();
+    const found = PlayerYouTube.captions();
+    if ( !found ) return;
+    if ( this.captionsBefore === null ) this.captionsBefore = Boolean( found.now.languageCode );
+    PlayerYouTube.setCaptions( {} );
   },
 
   // The browser's language, or English, or whatever there is.
@@ -192,7 +226,7 @@ const Volume = {
 
   tellHelper() {
     const frame = Player.driver === PlayerYouTube && PlayerYouTube.frame();
-    if ( frame && frame.contentWindow ) frame.contentWindow.postMessage( { for: "ytpm-sound" , effect: this.effect } , this.YOUTUBE );
+    if ( frame && frame.contentWindow ) frame.contentWindow.postMessage( { for: "ytpm-sound" , effect: this.wanted( "effect" ) } , this.YOUTUBE );
   },
 
   onHelper( event ) {

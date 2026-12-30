@@ -5,7 +5,7 @@ browser extension feeds too (app/routes/watched.py)."""
 from __future__ import annotations
 
 from datetime import UTC , datetime
-from typing import Annotated , Literal
+from typing import Annotated , ClassVar , Literal
 
 import msgspec
 from msgspec import Meta
@@ -14,7 +14,7 @@ from starlette.requests import Request
 from app.apidocs import PATH , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from , scope_from
-from app.library import history , places , volumes , watched
+from app.library import history , places , player , volumes , watched
 from app.library.sync import TOPIC
 from app.lists import keeping
 from app.models import to_iso
@@ -87,9 +87,9 @@ def send_places( request: Request , body: SendPlaces ) -> OkReply:
     return OkReply( ok=True )
 
 
-Effect = Annotated[ Literal[ "" , "stable" , "voice" , "off" ] , Meta( description="Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them." ) ]
+Effect = Annotated[ Literal[ "" , "stable" , "voice" , "off" ] , Meta( description="Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them." ) ]
 
-Captions = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether YouTube's captions show. Empty: as YouTube has it." ) ]
+Captions = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube." ) ]
 
 
 class LeftAt( Reply ):
@@ -156,3 +156,61 @@ def set_volume( request: Request , body: SetVolume ) -> OkReply:
     volumes.put( get_store( request ) , actor_from( request ).user.id , body.video_id , body.volume , body.effect , body.captions )
     request.app.state.changes.tell( scope_from( request ) or "" , volumes.TOPIC )
     return OkReply( ok=True )
+
+
+Buttons = Annotated[ Literal[ "" , "over" , "fold" , "always" ] , Meta( description="over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over." ) ]
+Fullscreen = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on." ) ]
+
+
+class PlayerSettings( Reply ):
+    """How the player behaves. Empty in a playlist: as the person's own settings say."""
+
+    api_name: ClassVar[ str ] = "PlayerSettings"
+    captions: Captions = ""
+    effect: Effect = ""
+    buttons: Buttons = ""
+    fullscreen: Fullscreen = ""
+
+
+class PlayerChanges( msgspec.Struct ):
+    """What to change of the player's settings. What is left out stays as it was."""
+
+    captions: Captions | None = None
+    effect: Effect | None = None
+    buttons: Buttons | None = None
+    fullscreen: Fullscreen | None = None
+
+
+class PlayerReply( Reply ):
+    player: PlayerSettings
+
+
+class ShowPlayer( RequestType ):
+    pass
+
+
+@route(
+    "GET /api/player" , summary="Show your player settings" ,
+    tag=TAG , description="How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first." ,
+    mcp="get_player_settings" , read_only=True ,
+)
+def get_player( request: Request , body: ShowPlayer ) -> PlayerReply:
+    return PlayerReply( player=PlayerSettings( **player.of_person( get_store( request ) , actor_from( request ).user.id ) ) )
+
+
+class SetPlayer( RequestType , kw_only=True ):
+    captions: Captions | None = None
+    effect: Effect | None = None
+    buttons: Buttons | None = None
+    fullscreen: Fullscreen | None = None
+
+
+@route(
+    "POST /api/player" , summary="Change your player settings" ,
+    tag=TAG , description="For everything you play, on all your devices. What is left out stays as it was. Captions that are off are kept off in every video, also where YouTube turns them on by itself. One playlist's own settings are changed with POST /api/lists/{name}/edit (edit_own_playlist over MCP)." ,
+    mcp="set_player_settings" ,
+)
+def set_player( request: Request , body: SetPlayer ) -> PlayerReply:
+    made = player.put( get_store( request ) , actor_from( request ).user.id , { name: getattr( body , name ) for name in player.CHOICES } )
+    request.app.state.changes.tell( scope_from( request ) or "" , volumes.TOPIC )
+    return PlayerReply( player=PlayerSettings( **made ) )

@@ -89,6 +89,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_own_playlist`](#get_own_playlist) | [`GET /api/lists/{name}`](api.md#get-apilistsname) | any key | Show one of your own playlists |
 | [`get_own_playlist_mix`](#get_own_playlist_mix) | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) | any key | Show how a playlist fills itself |
 | [`get_place`](#get_place) | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) | any key | Where you are in a video |
+| [`get_player_settings`](#get_player_settings) | [`GET /api/player`](api.md#get-apiplayer) | any key | Show your player settings |
 | [`get_playing`](#get_playing) | [`GET /api/play/{name}`](api.md#get-apiplayname) | any key | Show what an address plays |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
@@ -139,6 +140,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_own_playlist_mix`](#set_own_playlist_mix) | [`POST /api/lists/{name}/mix`](api.md#post-apilistsnamemix) | any key | Change how a playlist fills itself |
 | [`set_own_playlist_stays`](#set_own_playlist_stays) | [`POST /api/lists/{name}/items/stays`](api.md#post-apilistsnameitemsstays) | any key | Say how long videos stay |
 | [`set_own_playlist_timing`](#set_own_playlist_timing) | [`POST /api/lists/{name}/items/timing`](api.md#post-apilistsnameitemstiming) | any key | Say how long and when videos play |
+| [`set_player_settings`](#set_player_settings) | [`POST /api/player`](api.md#post-apiplayer) | any key | Change your player settings |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
@@ -1229,6 +1231,11 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `lock` | boolean or null | no |  | Whether the player locks once this playlist plays. |
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 | `percent` | integer or null | no | 10 to 100 | How much has to be played to count as watched. |
+| `player` | object or null | no |  | The player's settings while it plays. An empty one goes back to your own settings. |
+| `player.buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
+| `player.captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
 | `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
 
@@ -1577,6 +1584,21 @@ Where to open a video, and the places it was left at. An accidental jump does no
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `video_id` | string | yes |  | The video's id. |
+
+## get_player_settings
+
+How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/player`](api.md#get-apiplayer) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## get_playing
 
@@ -2487,6 +2509,25 @@ For single videos in a playlist: a time limit after which the next one plays, wh
 | `start_at` | integer | no | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left, unless end_at is set. |
 | `to_time` | string | no |  | A time of day such as 21:00, or empty. |
 
+## set_player_settings
+
+For everything you play, on all your devices. What is left out stays as it was. Captions that are off are kept off in every video, also where YouTube turns them on by itself. One playlist's own settings are changed with POST /api/lists/{name}/edit (edit_own_playlist over MCP).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/player`](api.md#post-apiplayer) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
+
 ## set_shortcuts
 
 Replace your changed keyboard shortcuts: action name to binding, such as "search": "Mod+K" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.
@@ -2594,8 +2635,8 @@ Kept for this video, on all your devices. It lowers the video below the device's
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
-| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `video_id` | string | yes |  | The video's id. |
 | `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
 

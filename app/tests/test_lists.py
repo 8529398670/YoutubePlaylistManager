@@ -210,6 +210,9 @@ class ListsRouteTest( ListsTestCase ):
         self.assertEqual( self.send( "/api/lists" , { "name": "sleep asmr" } )[ "playlist" ][ "slug" ] , "sleep-asmr-2" )
         self.assertEqual( self.send( "/api/lists/sleep-asmr/edit" , { "slug": "night" , "title": "Night" , "lock": True } )[ "playlist" ][ "lock" ] , True )
         self.send( "/api/lists/night/edit" , { "slug": "sleep-asmr-2" } , expect=409 )
+        edited = self.send( "/api/lists/night/edit" , { "player": { "captions": "off" , "buttons": "fold" } } )[ "playlist" ]
+        self.assertEqual( ( edited[ "player" ][ "captions" ] , edited[ "lock" ] ) , ( "off" , True ) )
+        self.assertEqual( self.send( "/api/lists/night/edit" , { "player": { "buttons": "" } } )[ "playlist" ][ "player" ] , { "captions": "off" , "effect": "" , "buttons": "" , "fullscreen": "" } )
         for bad in ( "Night" , "a--b" , "a/b" , "-a" ):
             self.send( "/api/lists/night/edit" , { "slug": bad } , expect=409 )
         found = self.send( "/api/lists/night" )[ "playlist" ][ "id" ]

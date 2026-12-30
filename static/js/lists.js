@@ -335,9 +335,10 @@ const Lists = {
         { name: "percent" , type: "number" , label: I18n.get( "lists.percent" ) , help: I18n.get( "lists.percent_help" ) , value: list.percent , min: 10 , max: 100 , required: true },
         { name: "clear_watched" , type: "checkbox" , label: I18n.get( "lists.clear_watched" ) , value: list.clear_watched },
         { name: "lock" , type: "checkbox" , label: I18n.get( "lists.lock" ) , help: I18n.get( "lists.lock_help" ) , value: list.lock },
+        ...PlayerPrefs.fields( list ),
         ...( youtube.length > 1 ? [ { name: "follow" , type: "select" , label: I18n.get( "lists.follow" ) , help: I18n.get( "lists.follow_help" ) , options: youtube , value: list.follow } ] : [] ),
       ],
-      save: async ( values ) => { await Api.editList( list.id , { ...values , slug: values.slug.trim().toLowerCase() } ); },
+      save: async ( values ) => { await Api.editList( list.id , { ...PlayerPrefs.split( values ) , slug: values.slug.trim().toLowerCase() } ); },
     } );
   },
 

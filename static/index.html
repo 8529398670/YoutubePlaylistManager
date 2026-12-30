@@ -78,6 +78,7 @@
           <a class="nav-link" href="/insights" data-nav="insights"><i class="bi bi-graph-up" aria-hidden="true"></i><span data-i18n="nav.insights"></span></a>
           <a class="nav-link" href="/import" data-nav="import" data-write><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
           <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
+          <a class="nav-link" href="/player" data-nav="player" data-write><i class="bi bi-play-circle" aria-hidden="true"></i><span data-i18n="nav.player"></span></a>
           <a class="nav-link" href="/connections" data-nav="connections"><i class="bi bi-plug" aria-hidden="true"></i><span data-i18n="nav.connections"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
@@ -1143,6 +1144,18 @@
               <p class="fw-semibold" data-i18n="export.warning"></p>
               <a id="export-download" class="btn btn-primary" href="/api/account/export" download><i class="bi bi-download me-1" aria-hidden="true"></i><span data-i18n="export.download"></span></a>
               <p class="mt-3 mb-0 text-body-secondary"><span data-i18n="export.reimport"></span> <a href="/import" data-i18n="nav.import"></a></p>
+            </div>
+          </section>
+        </section>
+
+        <!-- How the player behaves for this person: js/player_prefs.js. -->
+        <section class="view" data-view="player" data-path="/player" id="player-panel-screen" hidden>
+          <h2 class="view-title" data-i18n="prefs.heading"></h2>
+          <p class="view-description" data-i18n="prefs.description"></p>
+          <section class="card" data-write>
+            <div class="card-body">
+              <div class="row"><div id="player-prefs" class="col-md-8 col-xl-6"></div></div>
+              <p class="small text-body-secondary mb-0" data-i18n="prefs.order"></p>
             </div>
           </section>
         </section>
@@ -2507,14 +2520,15 @@
   </div>
 
   <!-- The player (js/player.js). It fills the window on /watch/<id> and is
-       small in a corner on any other screen. Nothing is ever drawn over the
-       video: YouTube's rules do not allow it. -->
+       small in a corner on any other screen. The buttons lie over the video
+       and fade, or stay under it, as the person set it (js/player_prefs.js). -->
   <section id="player" class="player" data-mode="" data-i18n-attr="aria-label:player.heading" hidden>
     <div class="player-stage">
       <div id="player-youtube" class="player-frame" hidden></div>
       <video id="player-media" class="player-frame" playsinline preload="metadata" hidden></video>
       <!-- For links turned down on an iPhone (js/player_media.js). -->
       <video id="player-media-soft" class="player-frame" playsinline preload="metadata" crossorigin="anonymous" hidden></video>
+      <div id="player-shade" class="player-shade"></div>
     </div>
     <div class="player-panel">
       <div class="player-words">
@@ -2552,13 +2566,19 @@
         <button type="button" class="btn player-in-full" data-player-jump="60" data-i18n-attr="aria-label:player.forward_60,title:player.forward_60"><span>60</span><i class="bi bi-chevron-double-right" aria-hidden="true"></i></button>
         <button id="player-next" type="button" class="btn" data-i18n-attr="aria-label:player.next,title:player.next"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
       </div>
-      <div class="player-tools player-in-full">
+      <div class="player-seek-row player-in-full">
+        <input id="player-seek" type="range" class="player-seek" min="0" max="1" step="1" value="0" data-i18n-attr="aria-label:player.seek">
         <span id="player-time" class="player-time"></span>
+      </div>
+      <div class="player-tools player-in-full">
         <button id="player-skip" type="button" class="btn btn-outline-light" data-i18n-attr="title:skips.button_title"><i class="bi bi-hand-thumbs-down" aria-hidden="true"></i> <span data-i18n="skips.button"></span></button>
         <button id="player-takeback" type="button" class="btn btn-outline-light"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i> <span data-i18n="player.take_back"></span></button>
         <button id="player-places-button" type="button" class="btn btn-outline-light" aria-expanded="false" aria-controls="player-places"><i class="bi bi-signpost-split" aria-hidden="true"></i> <span data-i18n="player.places"></span></button>
         <button id="player-fullscreen" type="button" class="btn btn-outline-light" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
         <button id="player-lock" type="button" class="btn btn-outline-light" aria-pressed="false" data-i18n-attr="title:player.lock_title"><i class="bi bi-unlock" aria-hidden="true"></i> <span data-i18n="player.lock"></span></button>
+        <button id="player-more" type="button" class="btn btn-outline-light player-more" aria-expanded="false" aria-controls="player-options"><i class="bi bi-sliders" aria-hidden="true"></i> <span data-i18n="player.more"></span></button>
+      </div>
+      <div id="player-options" class="player-tools player-options player-in-full">
         <label class="player-choice" data-write data-i18n-attr="title:player.volume_title"><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="5"> <span id="player-volume-now" class="player-volume-now"></span></label>
         <label id="player-effect-box" class="player-choice" data-write hidden><span data-i18n="player.effect"></span> <select id="player-effect" class="form-select form-select-sm"></select></label>
         <label id="player-captions-box" class="player-choice" data-write><span data-i18n="player.captions"></span> <select id="player-captions" class="form-select form-select-sm"></select></label>
@@ -2619,6 +2639,7 @@
   <script src="/js/videos.js"></script>
   <script src="/js/menu.js"></script>
   <script src="/js/mixes.js"></script>
+  <script src="/js/player_prefs.js"></script>
   <script src="/js/volume.js"></script>
   <script src="/js/schedules.js"></script>
   <script src="/js/player_youtube.js"></script>

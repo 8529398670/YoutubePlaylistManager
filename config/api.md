@@ -6018,6 +6018,11 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `kind` | string or null | no | one of `daily`, `watch`, `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
 | `lock` | boolean or null | no |  | Whether the player locks once this playlist plays. |
 | `percent` | integer or null | no | 10 to 100 | How much has to be played to count as watched. |
+| `player` | object or null | no |  | The player's settings while it plays. An empty one goes back to your own settings. |
+| `player.buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
+| `player.captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
 | `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
 
@@ -7763,6 +7768,8 @@ Leanings learned from the videos you added to your managed playlists and those y
 | GET | [`/api/extension.zip`](#get-apiextensionzip) | The browser extension | browser session or API key, anyone signed in |
 | POST | [`/api/places`](#post-apiplaces) | Report what the player played | browser session or API key, anyone signed in |
 | GET | [`/api/places/{video_id}`](#get-apiplacesvideo_id) | Where you are in a video | browser session or API key, anyone signed in |
+| GET | [`/api/player`](#get-apiplayer) | Show your player settings | browser session or API key, anyone signed in |
+| POST | [`/api/player`](#post-apiplayer) | Change your player settings | browser session or API key, anyone signed in |
 | GET | [`/api/stable-volume.user.js`](#get-apistable-volumeuserjs) | The sound script for Safari | anyone |
 | POST | [`/api/volumes/{video_id}`](#post-apivolumesvideo_id) | Set the sound and captions of a video | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
@@ -7850,9 +7857,9 @@ Where to open a video, and the places it was left at. An accidental jump does no
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `captions` | string | yes | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
+| `captions` | string | yes | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
 | `duration` | number | yes |  | 0 when it is not known. |
-| `effect` | string | yes | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
+| `effect` | string | yes | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `finished` | boolean | yes |  |  |
 | `guessed` | boolean | yes |  | Whether spot comes from your YouTube history page, because the video was never played here. |
 | `spot` | number | yes |  | Where to open the video, in seconds. 0 when it was finished or never played. |
@@ -7862,6 +7869,52 @@ Where to open a video, and the places it was left at. An accidental jump does no
 | `trail[].left_at` | string (date-time) | yes |  |  |
 | `video_id` | string | yes |  |  |
 | `volume` | integer | yes |  | How loud to play it, in percent of the device's volume. |
+
+### GET /api/player
+
+Show your player settings
+
+How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_player_settings`](mcp.md#get_player_settings) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `player` | [`PlayerSettings`](#playersettings) | yes |  |  |
+
+### POST /api/player
+
+Change your player settings
+
+For everything you play, on all your devices. What is left out stays as it was. Captions that are off are kept off in every video, also where YouTube turns them on by itself. One playlist's own settings are changed with POST /api/lists/{name}/edit (edit_own_playlist over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_player_settings`](mcp.md#set_player_settings) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `player` | [`PlayerSettings`](#playersettings) | yes |  |  |
 
 ### GET /api/stable-volume.user.js
 
@@ -7900,9 +7953,9 @@ Kept for this video, on all your devices. It lowers the video below the device's
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as YouTube has it. |
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
 
 **Reply 200**: Success
@@ -8935,6 +8988,7 @@ One of these:
 | `mix` | boolean | yes |  | The app fills it by itself. |
 | `name` | string | yes |  |  |
 | `percent` | integer | yes |  | How much has to be played to count as watched. |
+| `player` | [`PlayerSettings`](#playersettings) | yes |  | The player's settings while it plays. Empty ones: as in GET /api/player (get_player_settings over MCP). |
 | `seconds` | integer | yes |  | How long it is, counting videos whose length is known. |
 | `slug` | string | yes |  | Its address: it plays at /play/{slug}. |
 | `today` | integer | yes |  | How many leave when the next day's videos go in. |
@@ -8974,6 +9028,15 @@ One of these:
 | `reason.trend` | string | no | one of ``, `more`, `less` |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
+
+### PlayerSettings
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `buttons` | string | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
+| `captions` | string | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `effect` | string | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `fullscreen` | string | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 
 ### Playing
 

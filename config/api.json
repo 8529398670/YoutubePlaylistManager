@@ -2419,6 +2419,10 @@
             "description": "How much has to be played to count as watched.",
             "type": "integer"
           },
+          "player": {
+            "$ref": "#/components/schemas/PlayerSettings",
+            "description": "The player's settings while it plays. Empty ones: as in GET /api/player (get_player_settings over MCP)."
+          },
           "seconds": {
             "description": "How long it is, counting videos whose length is known.",
             "type": "integer"
@@ -2450,6 +2454,7 @@
           "mix",
           "name",
           "percent",
+          "player",
           "seconds",
           "slug",
           "today",
@@ -2622,6 +2627,49 @@
           "thumbnail",
           "title"
         ],
+        "type": "object"
+      },
+      "PlayerSettings": {
+        "properties": {
+          "buttons": {
+            "description": "over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over.",
+            "enum": [
+              "",
+              "over",
+              "fold",
+              "always"
+            ],
+            "type": "string"
+          },
+          "captions": {
+            "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "effect": {
+            "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
+            "enum": [
+              "",
+              "stable",
+              "voice",
+              "off"
+            ],
+            "type": "string"
+          },
+          "fullscreen": {
+            "description": "Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Playing": {
@@ -17298,6 +17346,69 @@
                       "null"
                     ]
                   },
+                  "player": {
+                    "description": "The player's settings while it plays. An empty one goes back to your own settings.",
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "buttons": {
+                            "description": "over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over.",
+                            "enum": [
+                              "",
+                              "over",
+                              "fold",
+                              "always"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "captions": {
+                            "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+                            "enum": [
+                              "",
+                              "on",
+                              "off"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "effect": {
+                            "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
+                            "enum": [
+                              "",
+                              "stable",
+                              "voice",
+                              "off"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fullscreen": {
+                            "description": "Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on.",
+                            "enum": [
+                              "",
+                              "on",
+                              "off"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "slug": {
                     "description": "Its new address, like sleep-mix. An icon or bookmark of the old one stops working.",
                     "maxLength": 60,
@@ -24184,7 +24295,7 @@
                 "schema": {
                   "properties": {
                     "captions": {
-                      "description": "Whether YouTube's captions show. Empty: as YouTube has it.",
+                      "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
                       "enum": [
                         "",
                         "on",
@@ -24197,7 +24308,7 @@
                       "type": "number"
                     },
                     "effect": {
-                      "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them.",
+                      "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
                       "enum": [
                         "",
                         "stable",
@@ -25045,6 +25156,171 @@
         "summary": "Take playlists out of the queue",
         "tags": [
           "Own playlists"
+        ]
+      }
+    },
+    "/api/player": {
+      "get": {
+        "description": "How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.",
+        "operationId": "get_api_player",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "player": {
+                      "$ref": "#/components/schemas/PlayerSettings"
+                    }
+                  },
+                  "required": [
+                    "player"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show your player settings",
+        "tags": [
+          "Watch progress"
+        ]
+      },
+      "post": {
+        "description": "For everything you play, on all your devices. What is left out stays as it was. Captions that are off are kept off in every video, also where YouTube turns them on by itself. One playlist's own settings are changed with POST /api/lists/{name}/edit (edit_own_playlist over MCP).",
+        "operationId": "post_api_player",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "buttons": {
+                    "description": "over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over.",
+                    "enum": [
+                      "",
+                      "over",
+                      "fold",
+                      "always"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "captions": {
+                    "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "effect": {
+                    "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
+                    "enum": [
+                      "",
+                      "stable",
+                      "voice",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fullscreen": {
+                    "description": "Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "player": {
+                      "$ref": "#/components/schemas/PlayerSettings"
+                    }
+                  },
+                  "required": [
+                    "player"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change your player settings",
+        "tags": [
+          "Watch progress"
         ]
       }
     },
@@ -29949,7 +30225,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "captions": {
-                    "description": "Whether YouTube's captions show. Empty: as YouTube has it.",
+                    "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
                     "enum": [
                       "",
                       "on",
@@ -29965,7 +30241,7 @@
                     "type": "string"
                   },
                   "effect": {
-                    "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as YouTube has it. Only the browser extension can switch them, where YouTube offers them.",
+                    "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
                     "enum": [
                       "",
                       "stable",

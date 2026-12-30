@@ -95,6 +95,9 @@ class OwnList:
     # Whether the player locks once this list plays, against a slip of the
     # finger.
     lock: bool = False
+    # The player's settings while this list plays, where they are not the
+    # person's own (app/library/player.py).
+    player: dict[ str , str ] = field( default_factory=dict )
     # A YouTube playlist whose new videos go in here too, and its entries that
     # were seen already.
     follow: str = ""

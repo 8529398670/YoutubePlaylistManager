@@ -5,14 +5,17 @@
 // page start a video by itself only in a frame that was tapped before, so a
 // new frame would ask for a new tap.
 //
-// YouTube's rules: nothing may cover the player, and it is at least 200 by
-// 200 pixels. Its address is told where it is shown (referrerpolicy), or it
+// YouTube's rules: the player is at least 200 by 200 pixels, and nothing may
+// cover it. The buttons setting "over" does cover it, by the person's choice;
+// "fold" and "always" do not. Its address is told where it is shown (referrerpolicy), or it
 // refuses to play (error 153).
 const PlayerYouTube = {
   api: null,
   player: null,
   ready: false,
   inline: true,
+  // Whether the frame has none of YouTube's own buttons: ours are over it.
+  bare: false,
   // Whether anything has played in this frame yet.
   started: false,
   id: "",
@@ -42,6 +45,10 @@ const PlayerYouTube = {
   // can switch to.
   async load( item , at , play , inline ) {
     this.id = item.id;
+    // A new frame has to be tapped again on an iPhone or iPad, so one that has
+    // played stays as it is.
+    const bare = inline && PlayerPrefs.get( "buttons" ) === "over";
+    if ( this.player && this.bare !== bare && !( this.started && Player.apple() ) ) this.drop();
     this.waiting = { id: item.id , at: at , play: play };
     if ( this.player && this.inline !== inline ) this.drop();
     this.inline = inline;
@@ -51,7 +58,8 @@ const PlayerYouTube = {
     }
     await this.loadApi();
     if ( this.player || !this.waiting ) return;
-    const query = new URLSearchParams( { enablejsapi: "1" , origin: window.location.origin , playsinline: inline ? "1" : "0" , rel: "0" , start: String( Math.floor( this.waiting.at ) ) } );
+    this.bare = bare;
+    const query = new URLSearchParams( { enablejsapi: "1" , origin: window.location.origin , playsinline: inline ? "1" : "0" , rel: "0" , controls: bare ? "0" : "1" , start: String( Math.floor( this.waiting.at ) ) } );
     const frame = Dom.el( "iframe" , { attrs: {
       src: "https://www.youtube.com/embed/" + encodeURIComponent( this.waiting.id ) + "?" + query,
       allow: "autoplay; fullscreen; encrypted-media; picture-in-picture",

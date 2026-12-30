@@ -6,7 +6,7 @@ import time
 import unittest
 from typing import Any
 
-from app.library import history , parts , places , volumes , watched
+from app.library import history , parts , places , player , volumes , watched
 from app.models import api_keys , users
 from app.models.user_data import CopyOptions , IDMap
 from app.tests.route_support import RoutesTestCase
@@ -140,6 +140,27 @@ class PlacesRouteTest( RoutesTestCase ):
         self.assertEqual( sound() , ( 100 , "" ) )
         self.store.delete( "users" , self.admin.id )
         self.assertEqual( ( volumes.sweep( self.store ) , volumes.sweep( self.store ) ) , ( 1 , 0 ) )
+
+    def test_the_player_has_settings_of_its_own( self ) -> None:
+        def ask( method: str , body: Any = None , expect: int = 200 ) -> Any:
+            status , reply = self.call( method , "/api/player" , key=self.key , body=body )
+            self.assertEqual( status , expect , reply )
+            return reply.get( "player" )
+
+        usual = { "captions": "" , "effect": "" , "buttons": "" , "fullscreen": "" }
+        self.assertEqual( ask( "GET" ) , usual )
+        ask( "POST" , { "captions": "off" } )
+        self.assertEqual( ask( "POST" , { "buttons": "fold" } ) , { **usual , "captions": "off" , "buttons": "fold" } )
+        ask( "POST" , { "captions": "x" } , 400 )
+        # A video keeps its own, and the settings stay beside it.
+        self.call( "POST" , "/api/volumes/v1" , key=self.key , body={ "captions": "on" } )
+        self.assertEqual( ask( "POST" , { "buttons": "" } ) , { **usual , "captions": "off" } )
+        self.assertEqual( self.place()[ "captions" ] , "on" )
+        self.assertEqual( player.of_person( self.store , self.admin.id ) , {} )
+        with self.store.transaction() as tx:
+            for copied in ( 2 , 0 ):
+                self.assertEqual( parts._copy_by_export( parts.export_volumes , parts.import_volumes )( tx , self.user , self.admin , IDMap() , CopyOptions() ).copied , copied )
+        self.assertEqual( player.of_person( self.store , self.admin.id ) , { "captions": "off" } )
 
     def test_places_of_a_deleted_account_go( self ) -> None:
         self.send( ( 0 , 0 , 300 , 0 ) )

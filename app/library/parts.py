@@ -33,7 +33,7 @@ from datetime import datetime
 from typing import Any , Callable , Iterable
 
 from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
-from app.library import history , places , volumes , watched
+from app.library import history , places , player , volumes , watched
 from app.lists import schedules , skips
 from app.lists import store as lists
 from app.mixes import kinds , recipe
@@ -251,7 +251,7 @@ def left_places( tx: Transaction , user: User ) -> None:
 def export_lists( tx: Transaction , user: User , out: Any ) -> None:
     found = sorted( ( record for _ , record in tx.all( BUCKET_LISTS ) if record[ "user_id" ] == user.id and not record.get( "deleted_at" ) ) , key=lambda record: record[ "id" ] )
     for record in found:
-        out.write( { **{ name: record[ name ] for name in ( "name" , "slug" , "kind" , "items" , "current" , "percent" , "clear_watched" , "lock" ) } , "mix": record.get( "mix" ) or {} } )
+        out.write( { **{ name: record[ name ] for name in ( "name" , "slug" , "kind" , "items" , "current" , "percent" , "clear_watched" , "lock" ) } , "player": record.get( "player" ) or {} , "mix": record.get( "mix" ) or {} } )
 
 
 def _source( part: str , value: dict[ str , Any ] ) -> tuple[ str , str ]:
@@ -316,7 +316,7 @@ def import_lists( tx: Transaction , user: User , reader: Iterable[ dict[ str , A
         at = next( ( n for n , each in enumerate( items ) if each.get( "id" ) == line.get( "current" ) ) , -1 )
         percent = int( _number( line.get( "percent" ) ) )
         try:
-            lists.create_tx( tx , user.id , name , kind , made , current=made[ at ][ "id" ] if at >= 0 else "" , percent=percent if 10 <= percent <= 100 else 90 , clear_watched=bool( line.get( "clear_watched" ) ) , lock=bool( line.get( "lock" ) ) , mix=recipe.clean( line.get( "mix" ) ) )
+            lists.create_tx( tx , user.id , name , kind , made , current=made[ at ][ "id" ] if at >= 0 else "" , percent=percent if 10 <= percent <= 100 else 90 , clear_watched=bool( line.get( "clear_watched" ) ) , lock=bool( line.get( "lock" ) ) , player=player.clean( line.get( "player" ) ) , mix=recipe.clean( line.get( "mix" ) ) )
         except lists.ListError as error:
             raise _bad( "lists" , str( error ) ) from None
         report.copied += 1
@@ -427,6 +427,8 @@ def left_kinds( tx: Transaction , user: User ) -> None:
 
 def export_volumes( tx: Transaction , user: User , out: Any ) -> None:
     record = tx.get( BUCKET_VOLUMES , user.id ) or volumes.empty( user.id )
+    if record.get( "player" ):
+        out.write( { "player": record[ "player" ] } )
     for video in sorted( { *record[ "volume" ] , *record[ "effect" ] , *record[ "captions" ] } ):
         out.write( { "video": video , "volume": record[ "volume" ].get( video , volumes.FULL ) , "effect": record[ "effect" ].get( video , "" ) , "captions": record[ "captions" ].get( video , "" ) } )
 
@@ -435,6 +437,15 @@ def import_volumes( tx: Transaction , user: User , reader: Iterable[ dict[ str ,
     report = PartReport()
     record = tx.get( BUCKET_VOLUMES , user.id ) or volumes.empty( user.id )
     for line in reader:
+        if "player" in line:
+            # The settings already here come first.
+            kept , wanted = player.clean( record.get( "player" ) ) , player.clean( line[ "player" ] )
+            record[ "player" ] = { **wanted , **kept }
+            if record[ "player" ] == kept:
+                report.skipped += 1
+            else:
+                report.copied += 1
+            continue
         video , volume , effect , captions = line.get( "video" ) , line.get( "volume" ) , line.get( "effect" ) , line.get( "captions" )
         if not isinstance( video , str ) or not VIDEO_ID.match( video ) or type( volume ) is not int or not 0 <= volume <= volumes.FULL or effect not in volumes.EFFECTS or captions not in volumes.CAPTIONS:
             raise _bad( "volumes" , "a line needs a video, a volume from 0 to 100, an effect and captions" )

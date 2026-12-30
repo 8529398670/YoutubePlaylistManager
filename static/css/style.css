@@ -955,8 +955,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 
 /* ---- The player (js/player.js) ----
    Always dark, whatever the theme: it is a screen to watch, not a page. The
-   video and the buttons share the space side by side, never one over the
-   other. */
+   buttons lie over the video and fade, or share the space with it. */
 /* A row's menu, over the small player. */
 .view .dropdown-menu { z-index: 1040; }
 .player { position: fixed; z-index: 1035; display: flex; flex-direction: column; background: #000; color: #f1f1f1; color-scheme: dark; }
@@ -1002,14 +1001,21 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-lockbar { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3rem; }
 .player-lockbar[hidden] { display: none; }
 .player-lockbar .form-range { flex: 1; max-width: 20rem; height: 2.75rem; }
-.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer, .player-locked .player-part .btn { display: none; }
+.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer, .player-locked .player-part .btn, .player-locked .player-seek { display: none; }
 .player .player-strip { display: none; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.25rem; border: 0; color: #b4b9bd; }
 .player-why-title { flex-basis: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.player[data-mode="full"].player-idle .player-panel > * { display: none; }
-.player[data-mode="full"].player-idle .player-strip { display: flex; }
-/* Over a link's own picture. Never over YouTube's player. */
-.player[data-mode="full"][data-buttons="auto"][data-over="true"] .player-panel { position: absolute; right: 0; bottom: 0; left: 0; z-index: 1; width: auto; background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 30%); padding-top: 2.5rem; }
-.player[data-mode="full"][data-over="true"].player-idle .player-panel { display: none; }
+.player[data-mode="full"][data-buttons="fold"].player-idle .player-panel > * { display: none; }
+.player[data-mode="full"][data-buttons="fold"].player-idle .player-strip { display: flex; }
+.player-seek-row { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+.player-seek { flex: 1; min-width: 0; height: 2rem; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.player-seek:disabled, .player[data-seek="false"] .player-seek { display: none; }
+.player-seek::-webkit-slider-runnable-track { height: 0.3125rem; border-radius: 999px; background: linear-gradient(to right, #fff var(--played, 0%), rgba(255, 255, 255, 0.35) var(--played, 0%)); }
+.player-seek::-moz-range-track { height: 0.3125rem; border-radius: 999px; background: linear-gradient(to right, #fff var(--played, 0%), rgba(255, 255, 255, 0.35) var(--played, 0%)); }
+.player-seek::-webkit-slider-thumb { width: 1.125rem; height: 1.125rem; margin-top: -0.40625rem; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0.375rem rgba(0, 0, 0, 0.5); }
+.player-seek::-moz-range-thumb { width: 1.125rem; height: 1.125rem; border: 0; border-radius: 50%; background: #fff; }
+.player-seek:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; border-radius: 999px; }
+.player-shade { display: none; }
+.player:not([data-buttons="over"]) .player-more { display: none; }
 
 html.player-full { overflow: hidden; scrollbar-gutter: auto; }
 .player[data-mode="full"] { inset: 0; }
@@ -1038,6 +1044,53 @@ html.player-full { overflow: hidden; scrollbar-gutter: auto; }
   .player[data-mode="full"] .player-stage { flex: none; aspect-ratio: 16 / 9; }
   .player[data-mode="full"] .player-panel { flex: 1; max-height: none; }
   .player[data-mode="full"] .player-title { white-space: normal; }
+}
+
+/* The buttons over the video. All of it fades but the video itself, and the
+   same goes for the lock's slider. The panel lets every tap through that is
+   not on a button: to the shade, or to YouTube's own play button before the
+   first video. */
+.player[data-mode="full"][data-buttons="over"] { display: block; padding: 0; }
+.player[data-mode="full"][data-buttons="over"][hidden] { display: none; }
+.player[data-mode="full"][data-buttons="over"] .player-stage { position: absolute; inset: 0; min-height: 0; aspect-ratio: auto; }
+.player[data-mode="full"][data-buttons="over"][data-shade="true"] .player-shade { display: block; position: absolute; inset: 0; z-index: 1; background: rgba(0, 0, 0, 0.35); transition: background 0.35s; -webkit-tap-highlight-color: transparent; }
+.player[data-mode="full"][data-buttons="over"].player-idle .player-shade, .player[data-mode="full"][data-buttons="over"].player-locked .player-shade { background: transparent; }
+.player[data-mode="full"][data-buttons="over"] .player-panel {
+  position: absolute; inset: 0; z-index: 2; width: auto; max-height: none; overflow: hidden; pointer-events: none; transition: opacity 0.35s, visibility 0s;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent 7rem), linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent 11rem);
+}
+.player[data-mode="full"][data-buttons="over"].player-idle .player-panel { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
+.player[data-mode="full"][data-buttons="over"].player-idle { cursor: none; }
+.player[data-mode="full"][data-buttons="over"] .player-panel > * { flex-shrink: 0; }
+.player[data-mode="full"][data-buttons="over"] .player-panel :is(button, a, input, select, label, .player-places, .player-options, .player-lockbar) { pointer-events: auto; }
+.player[data-mode="full"][data-buttons="over"] .player-buttons { display: flex; align-self: center; gap: clamp(0.25rem, 2vw, 1.25rem); margin-block: auto; }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .btn { background: rgba(0, 0, 0, 0.6); }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .btn:hover { background: rgba(70, 76, 82, 0.8); }
+.player[data-mode="full"][data-buttons="over"] .player-buttons .player-main { min-width: 4.75rem; min-height: 4.75rem; order: 0; background: rgba(255, 255, 255, 0.92); font-size: 2.5rem; }
+.player[data-mode="full"][data-buttons="over"] .player-tools .btn-outline-light:not([aria-pressed="true"]) { border-color: rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.6); }
+.player[data-mode="full"][data-buttons="over"] .player-under { color: #d5d9dc; }
+/* Before the first tap, the middle belongs to YouTube's play button. */
+.player[data-mode="full"][data-buttons="over"].player-cold :is(.player-buttons, .player-seek-row, .player-tools) { display: none; }
+.player[data-mode="full"][data-buttons="over"] .player-options { display: none; }
+.player[data-mode="full"][data-buttons="over"].player-more-open .player-options { display: flex; max-height: 45vh; overflow-y: auto; }
+.player[data-mode="full"][data-buttons="over"] :is(.player-options, .player-places) { align-self: center; max-width: 52rem; padding: 0.75rem 1rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 1rem; background: rgba(20, 22, 24, 0.92); }
+.player[data-mode="full"][data-buttons="over"] .player-places { width: 100%; }
+/* The slider to unlock, alone at the foot of the screen. */
+.player[data-mode="full"][data-buttons="over"].player-locked .player-panel { background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 9rem); }
+.player[data-mode="full"][data-buttons="over"].player-locked .player-panel > :not(.player-lockbar) { display: none; }
+.player[data-mode="full"][data-buttons="over"] .player-lockbar:not([hidden]) { align-self: center; width: min(26rem, 100%); margin-top: auto; padding: 0.375rem 1.25rem; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 999px; background: rgba(20, 22, 24, 0.85); }
+@media (max-width: 600px), (max-height: 500px) {
+  .player[data-mode="full"][data-buttons="over"] .player-tools:not(.player-options) .btn span { display: none; }
+  .player[data-mode="full"][data-buttons="over"] .player-tools:not(.player-options) .btn { min-width: 2.75rem; min-height: 2.75rem; }
+  .player[data-mode="full"][data-buttons="over"] .player-buttons .btn { min-width: 2.5rem; padding: 0.25rem; }
+  .player[data-mode="full"][data-buttons="over"] .player-buttons .player-big { min-width: 3.25rem; min-height: 3.25rem; }
+  .player[data-mode="full"][data-buttons="over"] .player-buttons .player-main { min-width: 4rem; min-height: 4rem; }
+  .player[data-mode="full"][data-buttons="over"]:is(.player-more-open, :has(.player-places:not([hidden]))) .player-buttons { display: none; }
+  .player[data-mode="full"][data-buttons="over"]:is(.player-more-open, :has(.player-places:not([hidden]))) .player-seek-row { margin-top: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player[data-mode="full"][data-buttons="over"] :is(.player-panel, .player-shade), .player[data-mode="full"][data-buttons="over"].player-idle .player-panel { transition: none; }
 }
 
 /* Small, while another screen is open. YouTube asks for 200 by 200 at least. */

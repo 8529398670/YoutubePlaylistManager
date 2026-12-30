@@ -29,6 +29,7 @@ app:
 # button that opens/collapses it.
 nav:
   menu: "Menu"
+  player: "Player"
   close: "Close"
   skip: "Skip to content"
   # What a screen reader calls the two sets of links.
@@ -902,12 +903,12 @@ player:
   turn_down: "Turn it down to about {level}% for this one."
   turn_back: "Back to your usual volume."
   captions: "Captions"
-  captions_usual: "As YouTube has them"
+  captions_usual: "As in your settings"
   captions_on: "On"
   captions_off: "Off"
   captions_apple: "Captions do not show in Apple's player. Choose Fill the window under Screen."
   effect: "Sound"
-  effect_usual: "As YouTube has it"
+  effect_usual: "As in your settings"
   effect_stable: "Stable volume"
   effect_voice: "Voice boost"
   effect_off: "Neither"
@@ -926,8 +927,8 @@ player:
   unlock: "Slide to unlock"
   unlocked: "Unlocked."
   show: "Buttons"
-  show_always: "Always there"
-  show_auto: "Only when needed"
+  more: "More"
+  seek: "Place in the video"
   together: "Other devices"
   together_on: "Play in step"
   together_off: "On their own"
@@ -944,6 +945,34 @@ player:
   error_media: "This link could not be played. Its site may not allow it."
   error_other: "YouTube could not play this video."
   error_next: "Going on to the next one."
+
+# How the player behaves, for everything and for one playlist.
+prefs:
+  heading: "Player"
+  description: "How videos play for you, on all your devices."
+  order: "A playlist can have its own settings, under Edit playlist. They come before these. Captions and sound you set for one video come before both."
+  # In a playlist's form. {now} is what the person's own settings say.
+  as_mine: "As in your settings ({now})"
+  captions: "Captions"
+  captions_help: "Off keeps them off in every video, even when YouTube turns them back on."
+  captions_usual: "As YouTube has them"
+  captions_on: "On"
+  captions_off: "Off"
+  effect: "Sound"
+  effect_help: "Works only where the browser extension runs."
+  effect_usual: "As YouTube has it"
+  effect_stable: "Stable volume"
+  effect_voice: "Voice boost"
+  effect_off: "Neither"
+  buttons: "Buttons"
+  buttons_help: "Over the video, they fade 4 seconds after your last touch. Tap the video to bring them back."
+  buttons_over: "Over the video, then fade"
+  buttons_fold: "Under the video, folded away"
+  buttons_always: "Under the video, always there"
+  fullscreen: "Fullscreen when it plays"
+  fullscreen_help: "Browsers on iPhone may not allow it. There the video fills the window."
+  fullscreen_on: "On"
+  fullscreen_off: "Off"
 
 library:
   heading: "Library"

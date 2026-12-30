@@ -75,7 +75,18 @@ const Player = {
   locked: false,
   touchedAt: 0,
   LOCK_AFTER_MS: 10000,
-  HIDE_AFTER_MS: 5000,
+  HIDE_AFTER_MS: 4000,
+  // The menus under "More" close by themselves too, a little later.
+  MORE_AFTER_MS: 20000,
+  more: false,
+  // Whether the place is being chosen on the bar right now.
+  scrubbing: false,
+  // What the last press on the video was made with: "mouse", "touch", ...
+  pressedWith: "",
+  // The first play goes to fullscreen, also when it began with a tap on
+  // YouTube's own button. Not again after someone left fullscreen.
+  fullAtPlay: false,
+  leftFull: false,
   // The pauses undone lately, and the place an accidental scrub goes back to.
   undone: [],
   puttingBack: null,
@@ -86,6 +97,7 @@ const Player = {
 
   init() {
     PlayerMedia.init();
+    PlayerPrefs.init();
     Volume.init();
     [ PlayerYouTube , PlayerMedia ].forEach( ( driver ) => {
       driver.heard = ( what , detail ) => { if ( this.driver === driver ) this.onHeard( what , detail ); };
@@ -107,6 +119,8 @@ const Player = {
     press( "player-skip" , () => this.skip() );
     press( "player-part-next" , () => this.goOn( "next" , false ) );
     press( "player-lock" , () => this.toggleLock() );
+    press( "player-more" , () => this.showMore( !this.more ) );
+    this.initSeek();
     press( "player-strip" , () => this.touched() );
     this.initTouch();
     Changes.watch( "lists" , { refresh: () => this.refreshQueue() } );
@@ -118,7 +132,10 @@ const Player = {
       Together.goodbye();
     } );
     document.addEventListener( "visibilitychange" , () => { if ( document.hidden ) this.report( true ); } );
-    document.addEventListener( "fullscreenchange" , () => this.paintFullscreen() );
+    document.addEventListener( "fullscreenchange" , () => {
+      if ( !this.fullscreenElement() ) this.leftFull = true;
+      this.paintFullscreen();
+    } );
     window.addEventListener( "online" , () => this.send( false ) );
     window.setInterval( () => this.look() , this.TICK_MS );
     window.setInterval( () => this.report( false ) , this.REPORT_MS );
@@ -154,9 +171,9 @@ const Player = {
   },
 
   screen() {
-    const saved = this.setting( "screen" , "" );
-    if ( this.screens().includes( saved ) ) return saved;
-    return this.touch() && this.canFullscreen() ? "real" : "fill";
+    // Apple's player is for this device only; the rest is a setting.
+    if ( this.apple() && this.setting( "screen" , "" ) === "apple" ) return "apple";
+    return this.canFullscreen() && PlayerPrefs.get( "fullscreen" ) === "on" ? "real" : "fill";
   },
 
   device() {
@@ -262,7 +279,7 @@ const Player = {
     const same = this.item && ( screen === "play" ? this.item.entry === chosen.item.entry && this.part && this.part.slug === id : this.item.id === id );
     if ( same && ( !chosen || this.driver && this.driver.playing() ) ) {
       this.setMode( "full" );
-      if ( chosen && this.screen() === "real" ) this.enterFullscreen();
+      if ( chosen ) this.goFull( true );
       if ( chosen && chosen.at !== undefined ) this.seek( chosen.at );
       return;
     }
@@ -283,7 +300,10 @@ const Player = {
     this.setMode( "full" );
     if ( chosen ) {
       if ( this.queue.some( ( each ) => each.url ) ) PlayerMedia.unlock();
-      if ( this.screen() === "real" ) this.enterFullscreen();
+      this.goFull( true );
+    } else {
+      this.fullAtPlay = true;
+      this.leftFull = false;
     }
     // A page just loaded waits for its one tap: no browser starts a sound
     // without it.
@@ -335,7 +355,10 @@ const Player = {
     this.setMode( "full" );
     if ( play ) {
       PlayerMedia.unlock();
-      if ( this.screen() === "real" ) this.enterFullscreen();
+      this.goFull( true );
+    } else {
+      this.fullAtPlay = true;
+      this.leftFull = false;
     }
     Dom.text( Dom.get( "player-title" ) , I18n.get( "ui.loading" ) );
     Dom.text( Dom.get( "player-under" ) , "" );
@@ -566,6 +589,7 @@ const Player = {
     window.clearTimeout( this.whyTimer );
     Dom.show( box , Boolean( item ) );
     if ( !item ) return;
+    if ( !this.locked ) this.touched();
     const button = ( words , look , press ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: words , attrs: { type: "button" } , on: { click: async () => {
       this.askWhy( null );
       try {
@@ -589,21 +613,32 @@ const Player = {
 
   // ---- Lock, and buttons that come and go ----
   //
-  // YouTube's rules allow nothing over its player and no blocking of it. So a
-  // lock turns off every button and key of ours, and what happens to
-  // YouTube's own player is undone: a pause plays on, a scrub goes back. For
-  // the same reason our buttons lie over a direct link's picture, but fold
-  // into a strip under a YouTube video.
+  // With the buttons over the video (PlayerPrefs, "over"), they fade a few
+  // seconds after the last touch, and the lock's slider with them: a tap brings
+  // back whichever it is. A sheet of glass over the video (player-shade) hears
+  // that tap, because one on YouTube's frame never reaches this page. It lies
+  // there only once the video plays: the first tap has to be YouTube's own on
+  // an iPhone or iPad, and so has one on an ad before the video.
+  //
+  // With the buttons under it, nothing covers the video, as YouTube's rules
+  // want. A lock then turns off every button and key of ours, and what happens
+  // to YouTube's own player is undone: a pause plays on, a scrub goes back.
+
+  isOver() { return PlayerPrefs.get( "buttons" ) === "over" && this.screen() !== "apple"; },
+
+  // Waiting for a tap on the video itself.
+  cold() { return this.driver === PlayerYouTube && ( PlayerYouTube.mustBeTapped() || Dom.get( "player" ).classList.contains( "player-blocked" ) ); },
 
   initTouch() {
     const box = Dom.get( "player" );
     // Capture: also what a button does with the press for itself.
     [ "pointerdown" , "keydown" , "input" ].forEach( ( name ) => Dom.get( "player" ).querySelector( ".player-panel" ).addEventListener( name , () => this.touched() , true ) );
     box.addEventListener( "pointermove" , ( event ) => { if ( event.pointerType === "mouse" ) this.touched(); } );
-    box.querySelector( ".player-stage" ).addEventListener( "click" , () => {
-      if ( this.setting( "buttons" , "always" ) === "auto" && !box.classList.contains( "player-idle" ) && this.driver && this.driver.playing() ) this.setIdle( true );
-      else this.touched();
-    } );
+    const stage = box.querySelector( ".player-stage" );
+    stage.addEventListener( "pointerdown" , ( event ) => { this.pressedWith = event.pointerType; } );
+    stage.addEventListener( "click" , () => this.tapped() );
+    stage.addEventListener( "dblclick" , () => { if ( this.pressedWith === "mouse" && this.isOver() && !this.locked ) this.toggleFullscreen(); } );
+    document.addEventListener( "keydown" , ( event ) => { if ( event.key === "Tab" && this.item && box.dataset.mode === "full" ) this.touched(); } );
     const slider = Dom.get( "player-unlock" );
     // A slide, not a tap: it has to begin at the lock's end of the bar.
     let bad = false;
@@ -619,6 +654,21 @@ const Player = {
       slider.value = "0";
       bad = false;
     } );
+  },
+
+  // On the video. A mouse plays and pauses, as it does everywhere; a finger
+  // shows the buttons and puts them away.
+  tapped() {
+    const box = Dom.get( "player" );
+    if ( box.dataset.mode !== "full" ) return;
+    if ( this.pressedWith === "mouse" && this.isOver() && !this.locked ) {
+      this.toggle();
+      this.touched();
+      return;
+    }
+    if ( this.more ) this.showMore( false );
+    else if ( PlayerPrefs.get( "buttons" ) !== "always" && !box.classList.contains( "player-idle" ) && this.driver && this.driver.playing() ) this.setIdle( true );
+    else this.touched();
   },
 
   touched() {
@@ -638,8 +688,8 @@ const Player = {
   },
 
   unlock() {
-    this.touchedAt = Date.now();
     this.setLocked( false );
+    this.touched();
     this.say( I18n.get( "player.unlocked" ) );
   },
 
@@ -650,16 +700,22 @@ const Player = {
     Dom.get( "player" ).classList.toggle( "player-locked" , locked );
     Dom.show( Dom.get( "player-lockbar" ) , locked );
     Dom.get( "player-unlock" ).value = "0";
-    if ( locked ) this.showPlaces( false );
+    if ( !locked ) return;
+    this.showPlaces( false );
+    this.showMore( false );
   },
 
   // Looked at while it plays: is it time to lock, or to put the buttons away?
   settle() {
     const still = Date.now() - this.touchedAt;
     const asking = this.offered || !Dom.get( "player-why" ).hidden || !Dom.get( "player-places" ).hidden;
-    if ( asking ) return;
+    if ( asking || this.scrubbing ) return;
+    if ( this.more ) {
+      if ( still > this.MORE_AFTER_MS ) this.showMore( false );
+      return;
+    }
     if ( this.lockOn && !this.locked && this.canLock() && still > this.LOCK_AFTER_MS ) this.setLocked( true );
-    if ( this.setting( "buttons" , "always" ) === "auto" && still > this.HIDE_AFTER_MS ) this.setIdle( true );
+    if ( PlayerPrefs.get( "buttons" ) !== "always" && still > this.HIDE_AFTER_MS ) this.setIdle( true );
   },
 
   // Paused while locked: it plays on. Three times in ten seconds is someone
@@ -861,6 +917,7 @@ const Player = {
     if ( !this.driver ) return;
     if ( this.driver.playing() ) this.driver.pause();
     else {
+      this.goFull( false );
       // A link may come after a video: the tap counts for it too.
       if ( this.driver !== PlayerMedia ) PlayerMedia.unlock();
       this.driver.play();
@@ -910,6 +967,24 @@ const Player = {
     this.paint();
   },
 
+  // ---- The bar to choose a place on ----
+
+  initSeek() {
+    const bar = Dom.get( "player-seek" );
+    bar.addEventListener( "input" , () => {
+      this.scrubbing = true;
+      this.paintTime();
+    } );
+    // Also a drag that ends where it began, which changes nothing.
+    const done = () => { this.scrubbing = false; };
+    bar.addEventListener( "change" , () => {
+      done();
+      this.seek( Number( bar.value ) );
+      this.touched();
+    } );
+    [ "pointerup" , "pointercancel" , "blur" ].forEach( ( name ) => bar.addEventListener( name , () => window.setTimeout( done ) ) );
+  },
+
   // ---- Following what plays ----
 
   onHeard( what , detail ) {
@@ -917,15 +992,20 @@ const Player = {
       this.loading = false;
       Volume.playing();
       Dom.get( "player" ).classList.remove( "player-blocked" );
+      if ( this.fullAtPlay ) this.goFull( false );
+      this.fullAtPlay = false;
       const rate = Together.lead || !Together.state ? Number( this.setting( "rate" , "1" ) ) : Together.state.rate;
       // YouTube starts every video at its usual speed.
       if ( this.driver.rate() !== rate ) this.driver.setRate( rate );
       this.tellPlaying();
     }
-    if ( what !== "playing" && !this.locked ) this.touched();
+    // Not for a wait for the network, nor between two videos.
+    const stopped = [ "blocked" , "error" ].includes( what ) || ( what === "ended" && !this.hasNext() ) || ( what === "paused" && !( this.driver.length() - this.driver.time() < 1 ) );
+    if ( stopped && !this.locked ) this.touched();
     if ( what === "blocked" ) {
       this.setLocked( false );
       Dom.get( "player" ).classList.add( "player-blocked" );
+      this.fullAtPlay = true;
       this.say( I18n.get( this.driver === PlayerYouTube ? "player.tap_video" : "player.tap_play" ) );
     }
     if ( what === "error" ) this.failed( detail );
@@ -955,11 +1035,13 @@ const Player = {
 
   // Four times a second: did it play on from the last look, or jump?
   look() {
-    if ( !this.item || !this.driver || this.loading || this.going ) return;
+    if ( !this.item || !this.driver ) return;
+    // Also while it loads: captions can be there before the picture.
+    Volume.useCaptions();
+    if ( this.loading || this.going ) return;
     if ( this.sleepAt > 0 && Date.now() >= this.sleepAt ) this.fallAsleep();
     Together.tick();
     Volume.heed();
-    Volume.useCaptions();
     if ( !this.driver.playing() || !this.driver.current() ) {
       this.last = null;
       this.paintTime();
@@ -1210,6 +1292,16 @@ const Player = {
 
   // ---- Fullscreen ----
 
+  // Something was started. chosen: another video or playlist, and not only
+  // Play, which leaves the window as it is once someone left fullscreen.
+  goFull( chosen ) {
+    if ( chosen ) {
+      this.leftFull = false;
+      this.touched();
+    }
+    if ( this.screen() === "real" && !this.leftFull && Dom.get( "player" ).dataset.mode === "full" ) this.enterFullscreen();
+  },
+
   enterFullscreen() {
     const box = Dom.get( "player" );
     const enter = box.requestFullscreen || box.webkitRequestFullscreen;
@@ -1231,7 +1323,10 @@ const Player = {
   },
 
   chooseScreen( screen ) {
-    this.remember( "screen" , screen );
+    this.remember( "screen" , screen === "apple" ? "apple" : "" );
+    // Where there is no real fullscreen, filling the window says nothing about
+    // the other devices.
+    if ( screen !== "apple" && this.canFullscreen() ) PlayerPrefs.set( "fullscreen" , screen === "real" ? "on" : "off" );
     if ( screen === "apple" ) this.setLocked( false );
     if ( screen !== "real" ) this.leaveFullscreen();
     else this.enterFullscreen();
@@ -1283,18 +1378,31 @@ const Player = {
     sleep.addEventListener( "change" , () => this.chooseSleep( sleep.value ) );
     const screen = Dom.get( "player-screen" );
     screen.replaceChildren( ...this.screens().map( ( each ) => option( each , I18n.get( "player.screen_" + each ) ) ) );
-    screen.value = this.screen();
     screen.addEventListener( "change" , () => this.chooseScreen( screen.value ) );
     const buttons = Dom.get( "player-show" );
-    buttons.replaceChildren( ...[ "always" , "auto" ].map( ( each ) => option( each , I18n.get( "player.show_" + each ) ) ) );
-    buttons.value = this.setting( "buttons" , "always" );
-    buttons.addEventListener( "change" , () => {
-      this.remember( "buttons" , buttons.value );
-      this.touched();
-      this.paint();
-    } );
+    buttons.replaceChildren( ...PlayerPrefs.options( "buttons" ).map( ( each ) => option( each.value , each.label ) ) );
+    buttons.addEventListener( "change" , () => PlayerPrefs.set( "buttons" , buttons.value ) );
     Dom.show( Dom.get( "player-screen-box" ) , this.screens().length > 1 );
     Dom.show( Dom.get( "player-fullscreen" ) , this.canFullscreen() );
+  },
+
+  // Set here, on the Player screen or on another device.
+  prefsChanged() {
+    Volume.prefsChanged();
+    if ( !this.item || !this.driver ) return;
+    this.touched();
+    this.paint();
+    // YouTube's own buttons come and go only with a new frame.
+    const bare = PlayerYouTube.inline && this.isOver();
+    if ( this.loading || this.driver !== PlayerYouTube || !PlayerYouTube.player || PlayerYouTube.bare === bare || ( PlayerYouTube.started && this.apple() ) ) return;
+    this.open( this.item , { play: !this.driver.paused() , at: this.driver.time() , followed: true } );
+  },
+
+  showMore( open ) {
+    this.more = open;
+    Dom.get( "player" ).classList.toggle( "player-more-open" , open );
+    Dom.get( "player-more" ).setAttribute( "aria-expanded" , String( open ) );
+    if ( open ) this.showPlaces( false );
   },
 
   // ---- Places ----
@@ -1346,6 +1454,7 @@ const Player = {
   // After a jump nobody asked for with a button.
   offer( open , place ) {
     this.offered = open;
+    if ( open && !this.locked ) this.touched();
     Dom.show( Dom.get( "player-offer" ) , open );
     if ( !open ) return;
     const known = place !== undefined && place > 0;
@@ -1356,8 +1465,14 @@ const Player = {
 
   paint() {
     const box = Dom.get( "player" );
-    box.dataset.buttons = this.setting( "buttons" , "always" );
-    box.dataset.over = String( this.driver === PlayerMedia );
+    const over = this.isOver();
+    box.dataset.buttons = over ? "over" : PlayerPrefs.get( "buttons" ) === "fold" ? "fold" : "always";
+    // Where nothing else has a bar to choose a place on.
+    box.dataset.seek = String( over || this.driver === PlayerMedia || PlayerYouTube.bare );
+    box.dataset.shade = String( over && !this.loading && !this.cold() );
+    box.classList.toggle( "player-cold" , this.cold() );
+    Dom.get( "player-show" ).value = PlayerPrefs.get( "buttons" );
+    Dom.get( "player-screen" ).value = this.screen();
     if ( !this.item ) return;
     const title = this.item.title || ( this.driver ? this.driver.title() : "" ) || I18n.get( "player.untitled" );
     Dom.text( Dom.get( "player-title" ) , title );
@@ -1425,7 +1540,15 @@ const Player = {
     }
     const length = this.driver.length();
     const left = this.item && this.item.limit > 0 ? Managed.words( "player.time_left" , { time: Videos.length( Math.max( 0 , Math.ceil( this.item.limit - this.spent ) ) ) } ) : "";
-    const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( this.item && this.item.endAt > 0 ? " · " + Managed.words( "lists.timed_end" , { time: Videos.length( this.item.endAt ) } ) : "" ) + ( left ? " · " + left : "" );
+    const words = Videos.length( this.scrubbing ? Number( Dom.get( "player-seek" ).value ) : Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( this.item && this.item.endAt > 0 ? " · " + Managed.words( "lists.timed_end" , { time: Videos.length( this.item.endAt ) } ) : "" ) + ( left ? " · " + left : "" );
+    const bar = Dom.get( "player-seek" );
+    bar.disabled = length === 0;
+    if ( !this.scrubbing ) {
+      bar.max = String( Math.max( 1 , Math.floor( length ) ) );
+      bar.value = String( Math.floor( this.driver.time() ) );
+    }
+    bar.style.setProperty( "--played" , ( length > 0 ? Math.min( 100 , Number( bar.value ) / length * 100 ) : 0 ) + "%" );
+    bar.setAttribute( "aria-valuetext" , Videos.length( Number( bar.value ) ) );
     const time = Dom.get( "player-time" );
     if ( time.textContent !== words ) Dom.text( time , words );
     if ( !this.part || Dom.get( "player-part" ).hidden ) return;

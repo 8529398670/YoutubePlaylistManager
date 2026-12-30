@@ -12,7 +12,7 @@ from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.db import Transaction
 from app.core.security import actor_from , manager_from , scope_from
-from app.library import history , owned , places , watched
+from app.library import history , owned , places , player , watched
 from app.library.catalog import Catalog
 from app.lists import keeping , schedules , skips
 from app.lists import store as lists
@@ -22,6 +22,7 @@ from app.playlists.job import of_person as youtube_of
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store , run
 from app.routes.library import Video , video_row
+from app.routes.places import PlayerChanges , PlayerSettings
 from app.youtube import oauth , quota , web
 from app.youtube.client import ApiError , NotConnectedError
 
@@ -75,6 +76,7 @@ class ListRow( Reply ):
     percent: Annotated[ int , Meta( description="How much has to be played to count as watched." ) ]
     clear_watched: Annotated[ bool , Meta( description="In a daily playlist: today's videos also leave once watched." ) ]
     lock: Annotated[ bool , Meta( description="The player locks once this playlist plays." ) ]
+    player: Annotated[ PlayerSettings , Meta( description="The player's settings while it plays. Empty ones: as in GET /api/player (get_player_settings over MCP)." ) ]
     follow: Annotated[ str , Meta( description="The id of the YouTube playlist whose new videos go in here too." ) ]
     mix: Annotated[ bool , Meta( description="The app fills it by itself." ) ]
     updated_at: DateTime | None
@@ -96,7 +98,7 @@ def list_row( found: lists.OwnList , known: dict[ str , int ] ) -> ListRow:
     return ListRow(
         id=found.id , name=found.name , slug=found.slug , kind=found.kind , count=len( found.items ) , seconds=sum( seconds_of( each , known ) for each in found.items ) ,
         today=sum( 1 for each in found.items if each[ "batch" ] and found.leaves( each ) == lists.STAYS_TODAY ) , current=found.current , percent=found.percent ,
-        clear_watched=found.clear_watched , lock=found.lock , follow=found.follow , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
+        clear_watched=found.clear_watched , lock=found.lock , player=PlayerSettings( **player.clean( found.player ) ) , follow=found.follow , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
     )
 
 
@@ -241,6 +243,7 @@ class EditList( RequestType , kw_only=True ):
     percent: Annotated[ int , Meta( ge=10 , le=100 , description="How much has to be played to count as watched." ) ] | None = None
     clear_watched: bool | None = None
     lock: Annotated[ bool | None , Meta( description="Whether the player locks once this playlist plays." ) ] = None
+    player: Annotated[ PlayerChanges | None , Meta( description="The player's settings while it plays. An empty one goes back to your own settings." ) ] = None
     follow: Annotated[ str , Meta( max_length=200 , description="A YouTube playlist whose new videos go in here too, by id or slug. Empty stops it." ) ] | None = None
 
 
@@ -265,6 +268,8 @@ def edit_list( request: Request , body: EditList ) -> OneList:
         for name in ( "kind" , "percent" , "clear_watched" , "lock" ):
             if getattr( body , name ) is not None:
                 setattr( found , name , getattr( body , name ) )
+        if body.player is not None:
+            found.player = player.merged( found.player , { name: getattr( body.player , name ) for name in player.CHOICES } )
         if body.follow is not None and ( followed.id if followed else "" ) != found.follow:
             # Only what is added there from now on.
             found.follow = followed.id if followed else ""
