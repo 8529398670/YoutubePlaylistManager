@@ -93,7 +93,7 @@ const Channel = {
       Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ Dom.rowActions( video.title , [
         this.button( "channel.edit" , () => this.edit( video ) ),
         this.button( "channel.thumbnail" , () => this.thumbnail( video ) ),
-        ...Edits.videoButtons( video ).slice( 0 , 1 ),
+        ...Edits.videoButtons( video ).slice( 0 , 2 ),
       ] , 1 ) ] } ),
     ] } );
   },

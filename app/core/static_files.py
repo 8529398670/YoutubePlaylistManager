@@ -50,6 +50,11 @@ SCREEN_PATH_UNDER = re.compile( r'data-path-under="/([a-z0-9-]+(?:/[a-z0-9-]+)*)
 # did not work, a sign-in that took too long, a session that ended.
 SIGNED_OUT_PATHS = frozenset( { "signed-out/invalid" , "signed-out/expired" , "signed-out/ended" } )
 
+# A playlist's own address. Its page names a manifest of its own, so an icon
+# on the Home Screen opens that playlist and not the front page.
+PLAY_PATH = re.compile( r"^play/([a-z0-9-]{1,60})$" )
+MANIFEST_LINK = b'href="/site.webmanifest"'
+
 # The platform's MIME table varies; these are the ones the frontend relies on.
 mimetypes.add_type( "text/javascript" , ".js" )
 mimetypes.add_type( "text/javascript" , ".mjs" )
@@ -159,11 +164,13 @@ class StaticServer:
         parent , _ , last = page.rpartition( "/" )
         return page in exact or ( parent in under and last != "" and not last.startswith( "." ) )
 
-    def _read_text_asset( self , path: Path , accepts_gzip: bool , if_none_match: str ) -> tuple[ bytes | None , str , bool ]:
+    def _read_text_asset( self , path: Path , accepts_gzip: bool , if_none_match: str , play: str = "" ) -> tuple[ bytes | None , str , bool ]:
         """The body to send (None for a 304), its tag, and whether it is gzipped.
         The tag is compared before gzipping: an unchanged file costs neither
         the bytes nor the CPU."""
         body = path.read_bytes()
+        if play:
+            body = body.replace( MANIFEST_LINK , f'href="/site.webmanifest?play={play}"'.encode() , 1 )
         tag = etag( body )
         if if_none_match and etag_matches( if_none_match , tag ):
             return None , tag , False
@@ -192,7 +199,8 @@ class StaticServer:
         if path is None or not path.is_file():
             return _not_found( request )
 
-        return await self._send( request , path )
+        found = PLAY_PATH.match( page )
+        return await self._send( request , path , play=found.group( 1 ) if found else "" )
 
     async def serve_join_page( self , request: Request ) -> Response:
         """An invite link's page. While auth.invite_links is off a person with
@@ -235,7 +243,7 @@ class StaticServer:
         response.headers[ "referrer-policy" ] = "no-referrer"
         return response
 
-    async def _send( self , request: Request , path: Path , keep: bool = True ) -> Response:
+    async def _send( self , request: Request , path: Path , keep: bool = True , play: str = "" ) -> Response:
         """Serve a file resolve() has already approved, by the caching rule at
         the top of this module. keep=False is for the pages routes serve (one
         whose URL holds a credential, the docs page): no-store, no tag."""
@@ -248,7 +256,7 @@ class StaticServer:
         accepts_gzip = "gzip" in request.headers.get( "accept-encoding" , "" )
         if_none_match = request.headers.get( "if-none-match" , "" ) if keep else ""
         try:
-            body , tag , compressed = await run_in_threadpool( self._read_text_asset , path , accepts_gzip , if_none_match )
+            body , tag , compressed = await run_in_threadpool( self._read_text_asset , path , accepts_gzip , if_none_match , play )
         except OSError:
             return _not_found( request )
         # private: the browser keeps it, a proxy or CDN never does (see the

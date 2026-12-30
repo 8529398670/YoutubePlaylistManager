@@ -147,7 +147,7 @@ class PlaylistRow( Reply ):
 
     api_name: ClassVar[ str ] = "Playlist"
     id: str
-    slug: Annotated[ str , Meta( description="Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it." ) ]
+    slug: Annotated[ str , Meta( description="Its name in a web address: its page is /youtube-playlists/{slug}. Made from the title, so renaming the playlist changes it." ) ]
     title: str
     description: str
     privacy: str

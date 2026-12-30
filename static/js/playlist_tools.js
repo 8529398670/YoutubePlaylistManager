@@ -4,8 +4,8 @@ const PlaylistTools = {
   // The playlist showing, as the server has it.
   now: null,
   picks: null,
-  // The entry being dragged.
-  dragged: null,
+  // Makes the handle to drag a row by.
+  drag: null,
 
   init() {
     Dom.onPress( Dom.get( "playlist-new" ) , () => this.create() );
@@ -21,7 +21,7 @@ const PlaylistTools = {
     Dom.onPress( Dom.get( "playlist-picked-move" ) , () => this.moveTo( this.picks.keys() ) );
     Dom.onPress( Dom.get( "playlist-picked-send" ) , () => this.send( this.picks.keys() ) );
     Dom.onPress( Dom.get( "playlist-picked-remove" ) , () => this.takeOut( this.picks.keys() ) );
-    this.watchDrag( Dom.get( "playlist-table" ).querySelector( "tbody" ) );
+    this.drag = Drag.make( "playlist-table" , this.picks , ( moving , after ) => this.moveAfter( moving , after ) );
   },
 
   // Another playlist is about to show.
@@ -189,54 +189,6 @@ const PlaylistTools = {
 
   // -- a playlist's videos -----------------------------------------------------
 
-  // The handle to drag a row by, for its first cell.
-  grip( entry ) {
-    const grip = Dom.el( "span" , { class: "row-grip" , attrs: { draggable: "true" , title: I18n.get( "tools.drag" ) , "aria-hidden": "true" } , children: [ Dom.el( "i" , { class: "bi bi-grip-vertical" } ) ] } );
-    grip.addEventListener( "dragstart" , ( event ) => {
-      this.dragged = entry;
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData( "text/plain" , "" );
-      event.dataTransfer.setDragImage( grip.closest( "tr" ) , 0 , 0 );
-    } );
-    grip.addEventListener( "dragend" , () => {
-      this.dragged = null;
-      this.mark( null );
-    } );
-    return grip;
-  },
-
-  mark( row , under ) {
-    Dom.all( ".drop-over, .drop-under" , Dom.get( "playlist-table" ) ).forEach( ( each ) => each.classList.remove( "drop-over" , "drop-under" ) );
-    if ( row ) row.classList.add( under ? "drop-under" : "drop-over" );
-  },
-
-  watchDrag( body ) {
-    const spot = ( event ) => {
-      const row = event.target.closest( "tr[data-entry]" );
-      if ( !row ) return null;
-      const box = row.getBoundingClientRect();
-      return { row: row , under: event.clientY > box.top + box.height / 2 };
-    };
-    body.addEventListener( "dragover" , ( event ) => {
-      const found = this.dragged ? spot( event ) : null;
-      if ( !found ) return;
-      event.preventDefault();
-      this.mark( found.row , found.under );
-    } );
-    body.addEventListener( "drop" , ( event ) => {
-      const found = this.dragged ? spot( event ) : null;
-      if ( !found ) return;
-      event.preventDefault();
-      const moving = this.picks.has( this.dragged ) ? this.picks.keys() : [ this.dragged ];
-      const rows = Dom.all( "tr[data-entry]" , body ).map( ( row ) => row.dataset.entry );
-      let at = rows.indexOf( found.row.dataset.entry ) - ( found.under ? 0 : 1 );
-      // Dropped next to one that moves as well: the nearest above that stays.
-      while ( at >= 0 && moving.includes( rows[ at ] ) ) at -= 1;
-      this.mark( null );
-      this.moveAfter( moving , at >= 0 ? rows[ at ] : "" );
-    } );
-  },
-
   // Runs a change of the ticked videos, which are done with once it is accepted.
   async change( work ) {
     if ( await Edits.run( work ) ) this.picks.clear();
@@ -304,7 +256,7 @@ const PlaylistTools = {
       button( "tools.move_top" , () => this.moveAfter( [ video.entry ] , "" ) ),
       button( "tools.move" , () => this.moveTo( [ video.entry ] ) ),
       button( "tools.send" , () => this.send( [ video.entry ] ) ),
-      ...Edits.videoButtons( video ).slice( 1 ),
+      ...Edits.videoButtons( video ).filter( ( each ) => each.dataset.key !== "edits.add_to" ),
       button( "tools.remove" , () => this.takeOut( [ video.entry ] ) , "btn-outline-danger" ),
     ];
     return Dom.rowActions( video.title , Managed.now ? [ Managed.pin( video ) , ...rest ] : rest , Managed.now ? 1 : 0 );

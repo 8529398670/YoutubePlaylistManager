@@ -45,6 +45,7 @@ class Progress:
     seconds: float
     covered: float
     duration: float
+    first_at: datetime
     last_at: datetime
     estimate: int | None
 
@@ -75,7 +76,7 @@ def _key( user_id: int , video_id: str ) -> str:
 def _progress( record: Record ) -> Progress:
     return Progress(
         seconds=record[ "seconds" ] , covered=sum( end - start for start , end in record[ "parts" ] ) ,
-        duration=record[ "duration" ] , last_at=from_iso( record[ "last_at" ] ) ,
+        duration=record[ "duration" ] , first_at=from_iso( record[ "first_at" ] ) , last_at=from_iso( record[ "last_at" ] ) ,
         estimate=record.get( "estimate" ) ,
     )
 

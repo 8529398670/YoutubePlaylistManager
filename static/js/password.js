@@ -77,7 +77,7 @@ const Password = {
         TwoFactor.ask( result.challenge );
         return;
       }
-      window.location.replace( "/" );
+      App.goWanted();
     } catch ( error ) {
       App.showError( error.message );
     }

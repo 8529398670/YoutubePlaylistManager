@@ -220,8 +220,9 @@ const Edits = {
 
   // Buttons for a video's row menu, on any list of videos.
   videoButtons( video , liked ) {
-    const button = ( key , press ) => Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( key ) , attrs: { type: "button" , "data-write": "" } , on: { click: press } } );
+    const button = ( key , press ) => Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( key ) , attrs: { type: "button" , "data-write": "" , "data-key": key } , on: { click: press } } );
     return [
+      button( "lists.add_to" , () => Lists.addTo( [ video ] ) ),
       button( "edits.add_to" , () => this.addToPlaylist( [ video.id ] ) ),
       button( liked ? "edits.unlike" : "edits.like" , () => this.run( () => Api.rateVideos( [ video.id ] , liked ? "none" : "like" , video.title ) ) ),
     ];
@@ -298,6 +299,63 @@ const Picks = {
       offset = page.next;
     }
     return found;
+  },
+};
+
+// Dragging a table's rows to reorder them. Each row has data-entry. Answers a
+// function that makes the handle for a row's first cell.
+//
+//   const grip = Drag.make( "list-table" , picks , ( moving , after ) => ... );
+//
+// A ticked row takes the other ticked ones along. after is the entry they go
+// below, "" for the top.
+const Drag = {
+  make( table , picks , moved ) {
+    const element = Dom.get( table );
+    const body = element.querySelector( "tbody" );
+    let dragged = null;
+
+    const mark = ( row , under ) => {
+      Dom.all( ".drop-over, .drop-under" , element ).forEach( ( each ) => each.classList.remove( "drop-over" , "drop-under" ) );
+      if ( row ) row.classList.add( under ? "drop-under" : "drop-over" );
+    };
+    const spot = ( event ) => {
+      const row = dragged ? event.target.closest( "tr[data-entry]" ) : null;
+      if ( !row ) return null;
+      event.preventDefault();
+      const box = row.getBoundingClientRect();
+      return { row: row , under: event.clientY > box.top + box.height / 2 };
+    };
+    body.addEventListener( "dragover" , ( event ) => {
+      const found = spot( event );
+      if ( found ) mark( found.row , found.under );
+    } );
+    body.addEventListener( "drop" , ( event ) => {
+      const found = spot( event );
+      if ( !found ) return;
+      const moving = picks.has( dragged ) ? picks.keys() : [ dragged ];
+      const rows = Dom.all( "tr[data-entry]" , body ).map( ( row ) => row.dataset.entry );
+      let at = rows.indexOf( found.row.dataset.entry ) - ( found.under ? 0 : 1 );
+      // Dropped next to one that moves as well: the nearest above that stays.
+      while ( at >= 0 && moving.includes( rows[ at ] ) ) at -= 1;
+      mark( null );
+      moved( moving , at >= 0 ? rows[ at ] : "" );
+    } );
+
+    return ( entry ) => {
+      const grip = Dom.el( "span" , { class: "row-grip" , attrs: { draggable: "true" , title: I18n.get( "tools.drag" ) , "aria-hidden": "true" } , children: [ Dom.el( "i" , { class: "bi bi-grip-vertical" } ) ] } );
+      grip.addEventListener( "dragstart" , ( event ) => {
+        dragged = entry;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData( "text/plain" , "" );
+        event.dataTransfer.setDragImage( grip.closest( "tr" ) , 0 , 0 );
+      } );
+      grip.addEventListener( "dragend" , () => {
+        dragged = null;
+        mark( null );
+      } );
+      return grip;
+    };
   },
 };
 

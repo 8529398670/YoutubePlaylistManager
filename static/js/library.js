@@ -33,6 +33,9 @@ const Library = {
       }
       return found.slice( 0 , 1000 );
     } );
+    Dom.onPress( Dom.get( "videos-picked-list" ) , async () => {
+      if ( await Lists.addTo( this.videos.keys().map( ( id ) => ( { id: id } ) ) ) ) this.videos.clear();
+    } );
     Dom.onPress( Dom.get( "videos-picked-add" ) , async () => {
       if ( await Edits.addToPlaylist( this.videos.keys() ) ) this.videos.clear();
     } );
@@ -111,7 +114,7 @@ const Library = {
 
   async refreshPlaylists() {
     await Pager.load( "playlists-table" , "playlists" , ( offset ) => Api.playlists( offset ) , ( playlist ) => {
-      const open = Dom.el( "a" , { text: playlist.title , attrs: { href: "/playlists/" + encodeURIComponent( playlist.slug ) , target: "_blank" , rel: "noopener" } , on: { click: ( event ) => this.openBehind( event ) } } );
+      const open = Dom.el( "a" , { text: playlist.title , attrs: { href: "/youtube-playlists/" + encodeURIComponent( playlist.slug ) , target: "_blank" , rel: "noopener" } , on: { click: ( event ) => this.openBehind( event ) } } );
       Dom.get( "playlists-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": playlist.id } , children: [
         Dom.el( "td" , { children: [ open ] } ),
         Dom.el( "td" , { class: "text-nowrap" , text: Videos.count( playlist.count ) } ),
@@ -161,7 +164,7 @@ const Library = {
       const row = Videos.row( video );
       // By entry, since a video can be in a playlist twice.
       row.dataset.key = row.dataset.entry = video.entry;
-      row.prepend( PlaylistTools.picks.cell( video.entry , video.title , PlaylistTools.grip( video.entry ) ) );
+      row.prepend( PlaylistTools.picks.cell( video.entry , video.title , PlaylistTools.drag( video.entry ) ) );
       row.appendChild( Dom.el( "td" , { class: "text-end" , attrs: { "data-write": "" } , children: [ PlaylistTools.buttons( video ) ] } ) );
       Dom.get( "playlist-table" ).querySelector( "tbody" ).appendChild( row );
     } );
@@ -170,7 +173,7 @@ const Library = {
     // Renamed since it was opened: its address goes along, so a reload finds it.
     if ( page.playlist.slug !== address && address !== page.playlist.id ) {
       this.playlist.address = page.playlist.slug;
-      window.history.replaceState( null , "" , "/playlists/" + encodeURIComponent( page.playlist.slug ) );
+      window.history.replaceState( null , "" , "/youtube-playlists/" + encodeURIComponent( page.playlist.slug ) );
     }
     Dom.text( Dom.get( "playlist-title" ) , page.playlist.title );
     PlaylistTools.paint( page.playlist );

@@ -69,7 +69,8 @@
           <a class="nav-link" href="/today" data-nav="today"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.today"></span></a>
           <a class="nav-link" href="/library" data-nav="library"><i class="bi bi-collection-play" aria-hidden="true"></i><span data-i18n="nav.library"></span></a>
           <a class="nav-link" href="/subscriptions" data-nav="subscriptions"><i class="bi bi-person-video2" aria-hidden="true"></i><span data-i18n="nav.subscriptions"></span></a>
-          <a class="nav-link" href="/playlists" data-nav="playlists"><i class="bi bi-music-note-list" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
+          <a class="nav-link" href="/playlists" data-nav="lists"><i class="bi bi-play-btn" aria-hidden="true"></i><span data-i18n="nav.lists"></span></a>
+          <a class="nav-link" href="/youtube-playlists" data-nav="playlists"><i class="bi bi-youtube" aria-hidden="true"></i><span data-i18n="nav.playlists"></span></a>
           <a class="nav-link" href="/find" data-nav="find"><i class="bi bi-search" aria-hidden="true"></i><span data-i18n="nav.find"></span></a>
           <a class="nav-link" href="/channel" data-nav="channel"><i class="bi bi-camera-video" aria-hidden="true"></i><span data-i18n="nav.channel"></span></a>
           <a class="nav-link" href="/edits" data-nav="edits"><i class="bi bi-pencil-square" aria-hidden="true"></i><span data-i18n="nav.edits"></span></a>
@@ -146,6 +147,14 @@
         <div class="card-body">
           <h2 class="h4 card-title" data-i18n="signed_out.heading"></h2>
           <p data-i18n="signed_out.body"></p>
+          <form id="paste-link-form" class="mb-3" autocomplete="off">
+            <label for="paste-link" class="form-label" data-i18n="signed_out.paste_label"></label>
+            <div class="d-flex flex-wrap gap-2">
+              <input id="paste-link" class="form-control flex-grow-1 w-auto" autocapitalize="none" spellcheck="false" maxlength="2000" required />
+              <button type="submit" class="btn btn-primary" data-i18n="signed_out.paste_button"></button>
+            </div>
+            <div class="form-text" data-i18n="signed_out.paste_help"></div>
+          </form>
           <p id="invalid-link" class="alert alert-warning mb-0" data-i18n="signed_out.invalid_link" hidden></p>
           <p id="sign-in-expired" class="alert alert-warning mb-0" data-i18n="signed_out.sign_in_expired" hidden></p>
           <p id="session-ended" class="alert alert-warning mb-0" data-i18n="signed_out.session_ended" hidden></p>
@@ -395,6 +404,7 @@
               <p id="videos-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
               <div id="videos-picked" class="pick-bar" data-write hidden>
                 <span class="pick-count" role="status"></span>
+                <button id="videos-picked-list" type="button" class="btn btn-sm btn-primary" data-i18n="lists.add_to"></button>
                 <button id="videos-picked-add" type="button" class="btn btn-sm btn-primary" data-i18n="edits.add_to"></button>
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
               </div>
@@ -450,7 +460,112 @@
           </section>
         </section>
 
-        <section class="view view-wide" data-view="playlists" data-path="/playlists" id="playlists-panel" hidden>
+        <section class="view view-wide" data-view="lists" data-path="/playlists" id="lists-panel" hidden>
+          <h2 class="view-title" data-i18n="lists.heading"></h2>
+          <p class="view-description" data-i18n="lists.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="lists.list_heading"></h3>
+              <button id="lists-new" type="button" class="btn btn-primary" data-write data-i18n="lists.new"></button>
+              <div class="table-responsive mt-3">
+                <table id="lists-table" class="table table-hover align-middle mb-0" data-empty="lists.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="lists.table_name"></th>
+                      <th scope="col" data-i18n="lists.table_kind"></th>
+                      <th scope="col" data-i18n="lists.table_count"></th>
+                      <th scope="col" data-i18n="lists.table_length"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="lists.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="lists.unfinished_heading"></h3>
+              <p data-i18n="lists.unfinished_description"></p>
+              <div class="table-responsive">
+                <table id="unfinished-table" class="table table-hover align-middle mb-0" data-empty="lists.unfinished_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="lists.table_spot"></th>
+                      <th scope="col" data-i18n="lists.table_when"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section id="skipped-card" class="card" data-path="/skipped">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="skips.heading"></h3>
+              <p data-i18n="skips.description"></p>
+              <div class="table-responsive">
+                <table id="skipped-table" class="table table-hover align-middle mb-0" data-empty="skips.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="skips.table_why"></th>
+                      <th scope="col" data-i18n="skips.table_list"></th>
+                      <th scope="col" data-i18n="lists.table_when"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="lists.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view view-wide" data-view="list" data-path-under="/playlists" data-nav-as="lists" id="list-panel" hidden>
+          <h2 id="list-title" class="view-title text-break" data-i18n="lists.one_heading"></h2>
+          <p id="list-facts" class="view-description"></p>
+          <p><a href="/playlists" data-i18n="lists.all_link"></a></p>
+          <div id="list-tools" class="d-flex flex-wrap gap-2 mb-3" hidden>
+            <button id="list-play" type="button" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> <span data-i18n="lists.play"></span></button>
+            <button id="list-add" type="button" class="btn btn-outline-secondary" data-write data-i18n="lists.add"></button>
+            <button id="list-edit" type="button" class="btn btn-outline-secondary" data-write data-i18n="lists.edit"></button>
+            <button id="list-address" type="button" class="btn btn-outline-secondary" data-i18n="lists.address"></button>
+            <button id="list-delete" type="button" class="btn btn-outline-danger" data-write data-i18n="lists.delete"></button>
+          </div>
+          <section class="card">
+            <div class="card-body">
+              <div id="list-picked" class="pick-bar" data-write hidden>
+                <span class="pick-count" role="status"></span>
+                <button id="list-picked-stays" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="lists.stays"></button>
+                <button id="list-picked-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="lists.add_to"></button>
+                <button id="list-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="tools.remove"></button>
+                <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
+              </div>
+              <div class="table-responsive">
+                <table id="list-table" data-plays-on class="table table-hover align-middle mb-0" data-empty="lists.items_empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="lists.table_length"></th>
+                      <th scope="col" data-i18n="lists.table_seen"></th>
+                      <th scope="col" data-i18n="lists.table_stays"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="lists.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="play" data-path-under="/play" data-nav-as="lists" id="play-panel" hidden>
+          <h2 class="view-title" data-i18n="player.heading"></h2>
+        </section>
+
+        <section class="view view-wide" data-view="playlists" data-path="/youtube-playlists" id="playlists-panel" hidden>
           <h2 class="view-title" data-i18n="playlists.heading"></h2>
           <p class="view-description" data-i18n="playlists.description"></p>
           <section class="card">
@@ -478,11 +593,11 @@
           </section>
         </section>
 
-        <section class="view view-wide" data-view="playlist" data-path-under="/playlists" data-nav-as="playlists" id="playlist-panel" hidden>
+        <section class="view view-wide" data-view="playlist" data-path-under="/youtube-playlists" data-nav-as="playlists" id="playlist-panel" hidden>
           <h2 id="playlist-title" class="view-title text-break" data-i18n="playlists.one_heading"></h2>
           <p id="playlist-facts" class="view-description"></p>
           <p id="playlist-about" class="view-description playlist-about"></p>
-          <p><a href="/playlists" data-i18n="playlists.all_link"></a></p>
+          <p><a href="/youtube-playlists" data-i18n="playlists.all_link"></a></p>
           <div id="playlist-tools" class="d-flex flex-wrap gap-2 mb-3" data-write hidden>
             <button id="playlist-add" type="button" class="btn btn-primary" data-i18n="tools.add"></button>
             <button id="playlist-edit" type="button" class="btn btn-outline-secondary" data-i18n="tools.edit"></button>
@@ -2375,6 +2490,13 @@
         <button id="player-offer-back" type="button" class="btn btn-warning"></button>
         <button id="player-offer-next" type="button" class="btn btn-outline-light" data-i18n="player.offer_next"></button>
       </div>
+      <div id="player-why" class="player-offer" role="group" data-i18n-attr="aria-label:skips.why_label" hidden></div>
+      <div id="player-lockbar" class="player-lockbar" hidden>
+        <i class="bi bi-lock-fill" aria-hidden="true"></i>
+        <input id="player-unlock" type="range" class="form-range" min="0" max="100" step="5" value="0" data-i18n-attr="aria-label:player.unlock" />
+        <span data-i18n="player.unlock"></span>
+      </div>
+      <button id="player-strip" type="button" class="btn player-strip" data-i18n-attr="aria-label:player.show_buttons"><i class="bi bi-chevron-up" aria-hidden="true"></i> <span id="player-strip-title" class="player-title"></span></button>
       <div class="player-buttons">
         <button id="player-previous" type="button" class="btn player-in-full" data-i18n-attr="aria-label:player.previous,title:player.previous"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
         <button type="button" class="btn player-in-full" data-player-jump="-60" data-i18n-attr="aria-label:player.back_60,title:player.back_60"><i class="bi bi-chevron-double-left" aria-hidden="true"></i><span>60</span></button>
@@ -2386,12 +2508,15 @@
       </div>
       <div class="player-tools player-in-full">
         <span id="player-time" class="player-time"></span>
+        <button id="player-skip" type="button" class="btn btn-outline-light" data-i18n-attr="title:skips.button_title"><i class="bi bi-hand-thumbs-down" aria-hidden="true"></i> <span data-i18n="skips.button"></span></button>
         <button id="player-takeback" type="button" class="btn btn-outline-light"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i> <span data-i18n="player.take_back"></span></button>
         <button id="player-places-button" type="button" class="btn btn-outline-light" aria-expanded="false" aria-controls="player-places"><i class="bi bi-signpost-split" aria-hidden="true"></i> <span data-i18n="player.places"></span></button>
         <button id="player-fullscreen" type="button" class="btn btn-outline-light" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+        <button id="player-lock" type="button" class="btn btn-outline-light" aria-pressed="false" data-i18n-attr="title:player.lock_title"><i class="bi bi-unlock" aria-hidden="true"></i> <span data-i18n="player.lock"></span></button>
         <label class="player-choice"><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>
         <label class="player-choice"><span data-i18n="player.sleep"></span> <select id="player-sleep" class="form-select form-select-sm"></select></label>
         <label id="player-screen-box" class="player-choice"><span data-i18n="player.screen"></span> <select id="player-screen" class="form-select form-select-sm"></select></label>
+        <label class="player-choice"><span data-i18n="player.show"></span> <select id="player-show" class="form-select form-select-sm"></select></label>
         <a id="player-youtube-link" class="btn btn-link" target="_blank" rel="noopener noreferrer" data-i18n="player.open_youtube"></a>
       </div>
       <div id="player-places" class="player-places" hidden>
@@ -2448,6 +2573,7 @@
   <script src="/js/managed.js"></script>
   <script src="/js/edits.js"></script>
   <script src="/js/playlist_tools.js"></script>
+  <script src="/js/lists.js"></script>
   <script src="/js/discover.js"></script>
   <script src="/js/channel.js"></script>
   <script src="/js/today.js"></script>

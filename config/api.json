@@ -2224,6 +2224,130 @@
         ],
         "type": "object"
       },
+      "OwnPlaylist": {
+        "properties": {
+          "clear_watched": {
+            "description": "In a daily playlist: today's videos also leave once watched.",
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "current": {
+            "description": "The item playing, or played last. Empty: the first.",
+            "type": "string"
+          },
+          "follow": {
+            "description": "The id of the YouTube playlist whose new videos go in here too.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself.",
+            "enum": [
+              "daily",
+              "watch",
+              "keep"
+            ],
+            "type": "string"
+          },
+          "lock": {
+            "description": "The player locks once this playlist plays.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "description": "How much has to be played to count as watched.",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "How long it is, counting videos whose length is known.",
+            "type": "integer"
+          },
+          "slug": {
+            "description": "Its address: it plays at /play/{slug}.",
+            "type": "string"
+          },
+          "today": {
+            "description": "How many leave when the next day's videos go in.",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "clear_watched",
+          "count",
+          "current",
+          "follow",
+          "id",
+          "kind",
+          "lock",
+          "name",
+          "percent",
+          "seconds",
+          "slug",
+          "today",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "OwnPlaylistItem": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "item": {
+            "description": "Its own id in the playlist.",
+            "type": "string"
+          },
+          "leaves": {
+            "description": "What stays comes to, with the playlist's kind.",
+            "enum": [
+              "keep",
+              "watched",
+              "today"
+            ],
+            "type": "string"
+          },
+          "stays": {
+            "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
+            "enum": [
+              "",
+              "keep",
+              "watched",
+              "today"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "For a direct link to a sound or video file. Empty for YouTube.",
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          }
+        },
+        "required": [
+          "added_at",
+          "item",
+          "leaves",
+          "stays",
+          "url",
+          "video"
+        ],
+        "type": "object"
+      },
       "PlannedVideo": {
         "properties": {
           "channel_title": {
@@ -2341,7 +2465,7 @@
             ]
           },
           "slug": {
-            "description": "Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it.",
+            "description": "Its name in a web address: its page is /youtube-playlists/{slug}. Made from the title, so renaming the playlist changes it.",
             "type": "string"
           },
           "synced_at": {
@@ -2879,6 +3003,63 @@
           }
         ]
       },
+      "Skipped": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "left": {
+            "description": "Whether it went out of that playlist.",
+            "type": "boolean"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "list_name": {
+            "type": "string"
+          },
+          "place": {
+            "description": "How far in you were, in seconds.",
+            "type": "number"
+          },
+          "times": {
+            "description": "How often you skipped it.",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          },
+          "why": {
+            "description": "not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again.",
+            "enum": [
+              "",
+              "not_now",
+              "mood",
+              "seen",
+              "long",
+              "dull",
+              "never"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "left",
+          "list_id",
+          "list_name",
+          "place",
+          "times",
+          "url",
+          "video",
+          "why"
+        ],
+        "type": "object"
+      },
       "Streak": {
         "properties": {
           "days": {
@@ -3312,6 +3493,31 @@
           "lean",
           "not_added",
           "value"
+        ],
+        "type": "object"
+      },
+      "Unfinished": {
+        "properties": {
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "spot": {
+            "description": "Where it goes on, in seconds.",
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          }
+        },
+        "required": [
+          "last_at",
+          "spot",
+          "url",
+          "video"
         ],
         "type": "object"
       },
@@ -16094,6 +16300,1573 @@
         ]
       }
     },
+    "/api/lists": {
+      "get": {
+        "description": "The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).",
+        "operationId": "get_api_lists",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lists": {
+                      "items": {
+                        "$ref": "#/components/schemas/OwnPlaylist"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "lists",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your own playlists",
+        "tags": [
+          "Own playlists"
+        ]
+      },
+      "post": {
+        "description": "Makes a playlist in this app, empty or with the videos of one on YouTube. YouTube is not changed.",
+        "operationId": "post_api_lists",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "copy_of": {
+                    "description": "The id or slug of a YouTube playlist whose videos to put in it. In a daily playlist, what was added there in the last 2 days is today's, and the rest are keepers.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "default": "keep",
+                    "description": "daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself.",
+                    "enum": [
+                      "daily",
+                      "watch",
+                      "keep"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}": {
+      "get": {
+        "description": "A playlist and its videos in order, a page at a time.",
+        "operationId": "get_api_lists_name",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/OwnPlaylistItem"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next",
+                    "playlist",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show one of your own playlists",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/delete": {
+      "post": {
+        "description": "It can be brought back for 30 days. Its videos keep their history and places.",
+        "operationId": "post_api_lists_name_delete",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/edit": {
+      "post": {
+        "description": "Changes its name, address, kind or settings. What is not sent stays.",
+        "operationId": "post_api_lists_name_edit",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clear_watched": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "follow": {
+                    "description": "A YouTube playlist whose new videos go in here too, by id or slug. Empty stops it.",
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "description": "daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself.",
+                    "enum": [
+                      "daily",
+                      "watch",
+                      "keep"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lock": {
+                    "description": "Whether the player locks once this playlist plays.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "percent": {
+                    "description": "How much has to be played to count as watched.",
+                    "maximum": 100,
+                    "minimum": 10,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "slug": {
+                    "description": "Its new address, like sleep-mix. An icon or bookmark of the old one stops working.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Its new name. The address stays.",
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/add": {
+      "post": {
+        "description": "Adds YouTube videos and direct links, in the order given. In a daily playlist the first ones of a new day send the day before's away. The server never opens a direct link; the browser plays it.",
+        "operationId": "post_api_lists_name_items_add",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "stays": {
+                    "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
+                    "enum": [
+                      "",
+                      "keep",
+                      "watched",
+                      "today"
+                    ],
+                    "type": "string"
+                  },
+                  "videos": {
+                    "items": {
+                      "properties": {
+                        "channel": {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        "link": {
+                          "description": "A YouTube video's id or link, or a direct https link to a sound or video file.",
+                          "maxLength": 2000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "For what is not in the library. Worked out when left out.",
+                          "maxLength": 300,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "link"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "where": {
+                    "description": "next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end.",
+                    "enum": [
+                      "",
+                      "top",
+                      "next",
+                      "end"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "videos"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "added": {
+                      "description": "The new items' ids.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "left": {
+                      "description": "The items of an earlier day that made room for these. POST /api/lists/{name}/items/restore (restore_to_own_playlist over MCP) puts them back.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "left",
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Add videos to a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/move": {
+      "post": {
+        "description": "Moves items together, in the order they have.",
+        "operationId": "post_api_lists_name_items_move",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "description": "The item they go after. Empty is the top.",
+                    "pattern": "^([0-9a-f]{12})?$",
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+                    "items": {
+                      "pattern": "^[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Reorder a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/remove": {
+      "post": {
+        "description": "They keep their history and places, and can be put back with restore.",
+        "operationId": "post_api_lists_name_items_remove",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+                    "items": {
+                      "pattern": "^[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Remove videos from a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/rename": {
+      "post": {
+        "description": "Changes the title of a direct link in a playlist. A YouTube video keeps the title YouTube gives it.",
+        "operationId": "post_api_lists_name_items_rename",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "item": {
+                    "pattern": "^[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "item",
+                  "title"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Name a direct link",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/restore": {
+      "post": {
+        "description": "Puts back what left the playlist, whether by hand or by itself, where it was. The last 300 are kept.",
+        "operationId": "post_api_lists_name_items_restore",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+                    "items": {
+                      "pattern": "^[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put videos back in a playlist of your own",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/items/stays": {
+      "post": {
+        "description": "For single videos, whatever the playlist's kind.",
+        "operationId": "post_api_lists_name_items_stays",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+                    "items": {
+                      "pattern": "^[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "stays": {
+                    "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
+                    "enum": [
+                      "",
+                      "keep",
+                      "watched",
+                      "today"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "items",
+                  "stays"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say how long videos stay",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/open": {
+      "post": {
+        "description": "Takes out what is due to leave, and says which item to go on with: the one played last, or the one after it when that is over.",
+        "operationId": "post_api_lists_name_open",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "description": "Your time zone, such as America/New_York, so a day ends when yours does.",
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get a playlist ready to play",
+        "tags": [
+          "Own playlists"
+        ],
+        "x-mcp-http": "The player calls this when a playlist is opened."
+      }
+    },
+    "/api/lists/{name}/playing": {
+      "post": {
+        "description": "So the playlist goes on from it on every device.",
+        "operationId": "post_api_lists_name_playing",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "item": {
+                    "pattern": "^[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "item"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say which video is playing",
+        "tags": [
+          "Own playlists"
+        ],
+        "x-mcp-http": "The player calls this as it goes from one video to the next."
+      }
+    },
+    "/api/lists/{name}/skip": {
+      "post": {
+        "description": "Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). It leaves a daily or watch playlist, and stays in one that keeps its videos.",
+        "operationId": "post_api_lists_name_skip",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "description": "How far in it was, in seconds.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "item": {
+                    "pattern": "^[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "why": {
+                    "description": "not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again.",
+                    "enum": [
+                      "",
+                      "not_now",
+                      "mood",
+                      "seen",
+                      "long",
+                      "dull",
+                      "never"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "item"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Skip a video",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/undelete": {
+      "post": {
+        "description": "By its id, within 30 days.",
+        "operationId": "post_api_lists_name_undelete",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Bring back a deleted playlist",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/login": {
       "post": {
         "operationId": "post_api_login",
@@ -23852,6 +25625,282 @@
         ]
       }
     },
+    "/api/skipped": {
+      "get": {
+        "description": "Every video you skipped, newest first.",
+        "operationId": "get_api_skipped",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "skipped": {
+                      "items": {
+                        "$ref": "#/components/schemas/Skipped"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "skipped",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List skipped videos",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/skipped/{video_id}/undo": {
+      "post": {
+        "description": "The video is no longer counted as skipped, and goes back where it was.",
+        "operationId": "post_api_skipped_video_id_undo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "put_back": {
+                    "default": true,
+                    "description": "Also put it back in the playlist it left.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Take back a skip",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/skipped/{video_id}/why": {
+      "post": {
+        "description": "The mixes learn from it.",
+        "operationId": "post_api_skipped_video_id_why",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "why": {
+                    "description": "not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again.",
+                    "enum": [
+                      "",
+                      "not_now",
+                      "mood",
+                      "seen",
+                      "long",
+                      "dull",
+                      "never"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "why"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say why you skipped a video",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/subscriptions": {
       "get": {
         "description": "Every channel you subscribe to, a page at a time, with its newest upload and how many of its videos are in the library.",
@@ -24721,6 +26770,93 @@
         "summary": "List team",
         "tags": [
           "Account"
+        ]
+      }
+    },
+    "/api/unfinished": {
+      "get": {
+        "description": "Videos you began in this app's player and did not finish, the last played first, also those that left their playlist. Skipped ones are left out.",
+        "operationId": "get_api_unfinished",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "unfinished": {
+                      "items": {
+                        "$ref": "#/components/schemas/Unfinished"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "total",
+                    "unfinished"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List videos to go on with",
+        "tags": [
+          "Own playlists"
         ]
       }
     },
@@ -26320,6 +28456,9 @@
     },
     {
       "name": "Managed playlists"
+    },
+    {
+      "name": "Own playlists"
     },
     {
       "name": "Playlist editing"

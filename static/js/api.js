@@ -387,6 +387,27 @@ const Api = {
     } );
   },
   sendTakeout( playings , completeTo ) { return this.post( "/api/watched/takeout" , { playings: playings , complete_to: completeTo } ); },
+  // The app's own playlists, and what was skipped or not finished.
+  listPath( name , rest )      { return "/api/lists/" + encodeURIComponent( name ) + ( rest || "" ); },
+  lists( offset )              { return this.request( "/api/lists" + this.query( { offset: offset } ) ); },
+  list( name , offset , limit ) { return this.request( this.listPath( name ) + this.query( { offset: offset , limit: limit } ) ); },
+  createList( values )         { return this.post( "/api/lists" , values ); },
+  editList( name , values )    { return this.post( this.listPath( name , "/edit" ) , values ); },
+  deleteList( name )           { return this.post( this.listPath( name , "/delete" ) ); },
+  undeleteList( id )           { return this.post( this.listPath( id , "/undelete" ) ); },
+  openList( name , timezone )  { return this.post( this.listPath( name , "/open" ) , { timezone: timezone || "" } ); },
+  playingItem( name , item )   { return this.post( this.listPath( name , "/playing" ) , { item: item } ); },
+  addItems( name , values )    { return this.post( this.listPath( name , "/items/add" ) , values ); },
+  removeItems( name , items )  { return this.post( this.listPath( name , "/items/remove" ) , { items: items } ); },
+  restoreItems( name , items ) { return this.post( this.listPath( name , "/items/restore" ) , { items: items } ); },
+  moveItems( name , items , after ) { return this.post( this.listPath( name , "/items/move" ) , { items: items , after: after } ); },
+  setStays( name , items , stays ) { return this.post( this.listPath( name , "/items/stays" ) , { items: items , stays: stays } ); },
+  renameItem( name , item , title ) { return this.post( this.listPath( name , "/items/rename" ) , { item: item , title: title } ); },
+  skipItem( name , item , at ) { return this.post( this.listPath( name , "/skip" ) , { item: item , at: Math.max( 0 , at || 0 ) } ); },
+  skipped( offset )            { return this.request( "/api/skipped" + this.query( { offset: offset } ) ); },
+  explainSkip( video , why )   { return this.post( "/api/skipped/" + encodeURIComponent( video ) + "/why" , { why: why } ); },
+  undoSkip( video )            { return this.post( "/api/skipped/" + encodeURIComponent( video ) + "/undo" ); },
+  unfinished( offset )         { return this.request( "/api/unfinished" + this.query( { offset: offset } ) ); },
   // Where each video was left, and what the player played (player.js).
   place( video )               { return this.request( "/api/places/" + encodeURIComponent( video ) ); },
   sendPlaces( reports , leaving ) {

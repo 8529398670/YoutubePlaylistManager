@@ -72,6 +72,14 @@
       "route": "POST /api/keys/self/rotate"
     },
     {
+      "reason": "The player calls this when a playlist is opened.",
+      "route": "POST /api/lists/{name}/open"
+    },
+    {
+      "reason": "The player calls this as it goes from one video to the next.",
+      "route": "POST /api/lists/{name}/playing"
+    },
+    {
       "reason": "Ends a browser session; a key has none to end.",
       "route": "POST /api/logout"
     },
@@ -130,6 +138,82 @@
     "2025-03-26"
   ],
   "tools": [
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add videos to a playlist of your own"
+      },
+      "description": "Adds YouTube videos and direct links, in the order given. In a daily playlist the first ones of a new day send the day before's away. The server never opens a direct link; the browser plays it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "stays": {
+            "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
+            "enum": [
+              "",
+              "keep",
+              "watched",
+              "today"
+            ],
+            "type": "string"
+          },
+          "videos": {
+            "items": {
+              "properties": {
+                "channel": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "link": {
+                  "description": "A YouTube video's id or link, or a direct https link to a sound or video file.",
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "For what is not in the library. Worked out when left out.",
+                  "maxLength": 300,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "link"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "where": {
+            "description": "next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end.",
+            "enum": [
+              "",
+              "top",
+              "next",
+              "end"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "videos"
+        ],
+        "type": "object"
+      },
+      "name": "add_to_own_playlist",
+      "route": "POST /api/lists/{name}/items/add",
+      "title": "Add videos to a playlist of your own"
+    },
     {
       "adminOnly": false,
       "annotations": {
@@ -2438,6 +2522,49 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Create a playlist of your own"
+      },
+      "description": "Makes a playlist in this app, empty or with the videos of one on YouTube. YouTube is not changed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "copy_of": {
+            "description": "The id or slug of a YouTube playlist whose videos to put in it. In a daily playlist, what was added there in the last 2 days is today's, and the rest are keepers.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "kind": {
+            "default": "keep",
+            "description": "daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself.",
+            "enum": [
+              "daily",
+              "watch",
+              "keep"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_own_playlist",
+      "route": "POST /api/lists",
+      "title": "Create a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Create a playlist"
       },
       "description": "Makes a playlist on YouTube, with videos in it if you name some. Like every edit it is made in the background: GET /api/edits/{edit_id} (get_edit over MCP) says how far it is.",
@@ -2482,6 +2609,117 @@
       "name": "create_playlist",
       "route": "POST /api/playlists",
       "title": "Create a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a playlist of your own"
+      },
+      "description": "It can be brought back for 30 days. Its videos keep their history and places.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "delete_own_playlist",
+      "route": "POST /api/lists/{name}/delete",
+      "title": "Delete a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a playlist of your own"
+      },
+      "description": "Changes its name, address, kind or settings. What is not sent stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_watched": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "follow": {
+            "description": "A YouTube playlist whose new videos go in here too, by id or slug. Empty stops it.",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself.",
+            "enum": [
+              "daily",
+              "watch",
+              "keep"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "description": "Whether the player locks once this playlist plays.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "percent": {
+            "description": "How much has to be played to count as watched.",
+            "maximum": 100,
+            "minimum": 10,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "Its new address, like sleep-mix. An icon or bookmark of the old one stops working.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "title": {
+            "description": "Its new name. The address stays.",
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "edit_own_playlist",
+      "route": "POST /api/lists/{name}/edit",
+      "title": "Change a playlist of your own"
     },
     {
       "adminOnly": false,
@@ -2536,6 +2774,46 @@
       "name": "edit_playlist",
       "route": "POST /api/playlists/{playlist_id}/edit",
       "title": "Edit a playlist's details"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say why you skipped a video"
+      },
+      "description": "The mixes learn from it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          },
+          "why": {
+            "description": "not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again.",
+            "enum": [
+              "",
+              "not_now",
+              "mood",
+              "seen",
+              "long",
+              "dull",
+              "never"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "why"
+        ],
+        "type": "object"
+      },
+      "name": "explain_skip",
+      "route": "POST /api/skipped/{video_id}/why",
+      "title": "Say why you skipped a video"
     },
     {
       "adminOnly": false,
@@ -2996,6 +3274,45 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show one of your own playlists"
+      },
+      "description": "A playlist and its videos in order, a page at a time.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "get_own_playlist",
+      "route": "GET /api/lists/{name}",
+      "title": "Show one of your own playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Where you are in a video"
       },
       "description": "Where to open a video, and the places it was left at. An accidental jump does not move the spot: it stays until the new place has played for 20 seconds.",
@@ -3415,6 +3732,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List your own playlists"
+      },
+      "description": "The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_own_playlists",
+      "route": "GET /api/lists",
+      "title": "List your own playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List playlists"
       },
       "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).",
@@ -3439,6 +3787,37 @@
       "name": "list_playlists",
       "route": "GET /api/playlists",
       "title": "List playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List skipped videos"
+      },
+      "description": "Every video you skipped, newest first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_skipped",
+      "route": "GET /api/skipped",
+      "title": "List skipped videos"
     },
     {
       "adminOnly": false,
@@ -3562,6 +3941,37 @@
       "name": "list_trends",
       "route": "GET /api/suggestions/trends",
       "title": "What you tend to add"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List videos to go on with"
+      },
+      "description": "Videos you began in this app's player and did not finish, the last played first, also those that left their playlist. Skipped ones are left out.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_unfinished",
+      "route": "GET /api/unfinished",
+      "title": "List videos to go on with"
     },
     {
       "adminOnly": false,
@@ -3830,6 +4240,49 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Reorder a playlist of your own"
+      },
+      "description": "Moves items together, in the order they have.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The item they go after. Empty is the top.",
+            "pattern": "^([0-9a-f]{12})?$",
+            "type": "string"
+          },
+          "items": {
+            "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "move_in_own_playlist",
+      "route": "POST /api/lists/{name}/items/move",
+      "title": "Reorder a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Reorder a playlist's videos"
       },
       "description": "Moves entries, kept together in their order, to another place in the playlist. YouTube allows it only in a playlist whose order is set to manual there.",
@@ -4024,6 +4477,44 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Remove videos from a playlist of your own"
+      },
+      "description": "They keep their history and places, and can be put back with restore.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "remove_from_own_playlist",
+      "route": "POST /api/lists/{name}/items/remove",
+      "title": "Remove videos from a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Remove videos from a playlist"
       },
       "description": "Takes entries out of a playlist on YouTube.",
@@ -4087,6 +4578,83 @@
       "name": "rename_account",
       "route": "POST /api/account/rename",
       "title": "Rename your account"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Name a direct link"
+      },
+      "description": "Changes the title of a direct link in a playlist. A YouTube video keeps the title YouTube gives it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "pattern": "^[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "name",
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "rename_own_playlist_item",
+      "route": "POST /api/lists/{name}/items/rename",
+      "title": "Name a direct link"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Put videos back in a playlist of your own"
+      },
+      "description": "Puts back what left the playlist, whether by hand or by itself, where it was. The last 300 are kept.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "restore_to_own_playlist",
+      "route": "POST /api/lists/{name}/items/restore",
+      "title": "Put videos back in a playlist of your own"
     },
     {
       "adminOnly": false,
@@ -4425,6 +4993,55 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Say how long videos stay"
+      },
+      "description": "For single videos, whatever the playlist's kind.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "stays": {
+            "description": "How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does.",
+            "enum": [
+              "",
+              "keep",
+              "watched",
+              "today"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name",
+          "stays"
+        ],
+        "type": "object"
+      },
+      "name": "set_own_playlist_stays",
+      "route": "POST /api/lists/{name}/items/stays",
+      "title": "Say how long videos stay"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change your keyboard shortcuts"
       },
       "description": "Replace your changed keyboard shortcuts: action name to binding, such as \"search\": \"Mod+K\" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.",
@@ -4694,6 +5311,57 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Skip a video"
+      },
+      "description": "Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). It leaves a daily or watch playlist, and stays in one that keeps its videos.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "How far in it was, in seconds.",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "item": {
+            "pattern": "^[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "why": {
+            "description": "not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again.",
+            "enum": [
+              "",
+              "not_now",
+              "mood",
+              "seen",
+              "long",
+              "dull",
+              "never"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "skip_video",
+      "route": "POST /api/lists/{name}/skip",
+      "title": "Skip a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Sort a playlist"
       },
       "description": "Puts a playlist's videos in order on YouTube, with as few moves as it takes. Pinned ones at the top stay there. YouTube allows it only in a playlist whose order is set to manual there. Send it with preview first, then again with the plan's name.",
@@ -4937,6 +5605,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Bring back a deleted playlist"
+      },
+      "description": "By its id, within 30 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "undelete_own_playlist",
+      "route": "POST /api/lists/{name}/undelete",
+      "title": "Bring back a deleted playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Undo an edit"
       },
       "description": "Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.",
@@ -4988,6 +5683,37 @@
       "name": "undo_refresh",
       "route": "POST /api/playlists/{playlist_id}/managed/undo",
       "title": "Undo a refresh"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take back a skip"
+      },
+      "description": "The video is no longer counted as skipped, and goes back where it was.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "put_back": {
+            "default": true,
+            "description": "Also put it back in the playlist it left.",
+            "type": "boolean"
+          },
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "undo_skip",
+      "route": "POST /api/skipped/{video_id}/undo",
+      "title": "Take back a skip"
     },
     {
       "adminOnly": false,

@@ -105,7 +105,40 @@ const App = {
     await this.renderSignedIn( me );
   },
 
+  // A sign-in ends on the page that was asked for. An icon on the Home Screen
+  // of /play/now-playing would otherwise end on the front page.
+  wantedKey: "wanted-page",
+
+  wantPage() {
+    const path = window.location.pathname;
+    if ( path === "/" || /^\/(signed-out|login|join|view)\//.test( path ) ) return;
+    try {
+      window.sessionStorage.setItem( this.wantedKey , path );
+    } catch ( error ) { /* storage blocked: it ends on the front page */ }
+  },
+
+  goWanted() {
+    let path = "";
+    try {
+      path = window.sessionStorage.getItem( this.wantedKey ) || "";
+      window.sessionStorage.removeItem( this.wantedKey );
+    } catch ( error ) { /* the same */ }
+    // A path of this site, and never another site's address.
+    window.location.replace( /^\/[a-z0-9]/i.test( path ) ? path : "/" );
+  },
+
+  // An app on the Home Screen keeps its own sign-in, and a link from a chat
+  // opens in the browser instead. So the link can be pasted here.
+  onPasteLink( event ) {
+    event.preventDefault();
+    const found = /\/(login|join)\/([A-Za-z0-9._~%-]+)\/?\s*$/.exec( Dom.get( "paste-link" ).value );
+    if ( found ) window.location.assign( "/" + found[ 1 ] + "/" + found[ 2 ] );
+    else Dom.fieldError( Dom.get( "paste-link" ) , I18n.get( "signed_out.paste_wrong" ) );
+  },
+
   renderSignedOut() {
+    this.wantPage();
+    Dom.get( "paste-link-form" ).addEventListener( "submit" , ( event ) => this.onPasteLink( event ) );
     Dom.show( Dom.get( "signed-out" ) , true );
     // A failed login lands here on /signed-out/invalid rather than explaining
     // what was wrong with the link -- see routes/auth.go. A sign-in that took
@@ -180,7 +213,7 @@ const App = {
           return;
         }
         // replace, not assign: the link should not stay in the back button.
-        window.location.replace( "/" );
+        this.goWanted();
       } catch ( error ) {
         if ( error.status === 400 ) {
           window.location.replace( "/signed-out/invalid" );
@@ -328,6 +361,7 @@ const App = {
       Today.init();
       Managed.init();
       PlaylistTools.init();
+      Lists.init();
       Library.init();
       Edits.init();
       Discover.init();

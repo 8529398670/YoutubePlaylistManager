@@ -20,6 +20,7 @@ from datetime import UTC , datetime
 from typing import Any , Iterable , Sequence
 
 from app.core.db import BUCKET_PLACES , BUCKET_USERS , Record , Store , Transaction
+from app.library import watched
 from app.models import to_iso , utc_now
 
 # A jump has to play this long before the spot moves to it.
@@ -59,6 +60,15 @@ class Place:
     last_at: datetime
     # The places it was left at, newest first, one entry for each.
     trail: list[ Stretch ]
+
+
+@dataclass( frozen=True )
+class Share:
+    """How much of a video was played since some moment."""
+
+    percent: float
+    # Whether the person is at its end now.
+    finished: bool
 
 
 def _key( user_id: int , video_id: str ) -> str:
@@ -152,6 +162,18 @@ def of_videos( store: Store , user_id: int , video_ids: Iterable[ str ] ) -> dic
     with store.reading() as tx:
         found = { video: tx.get( BUCKET_PLACES , _key( user_id , video ) ) for video in video_ids }
     return { video: _place( record ) for video , record in found.items() if record is not None }
+
+
+def share_since( store: Store , user_id: int , video_id: str , since: float ) -> Share | None:
+    """What was played after since (Unix seconds). None when nothing was."""
+    record = store.get( BUCKET_PLACES , _key( user_id , video_id ) )
+    if record is None:
+        return None
+    later = [ each for each in record[ "stretches" ] if each[ "until" ] >= since and each[ "end" ] > each[ "start" ] ]
+    if not later or record[ "duration" ] <= 0:
+        return None
+    covered = sum( end - start for start , end in watched.join( ( each[ "start" ] , each[ "end" ] ) for each in later ) )
+    return Share( percent=100 * covered / record[ "duration" ] , finished=_place( record ).finished )
 
 
 def everything( store: Store , user_id: int ) -> list[ Place ]:

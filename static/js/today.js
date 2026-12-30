@@ -41,9 +41,9 @@ const Today = {
 
   paintNotes( today ) {
     const notes = [];
-    if ( today.playlists.length === 0 ) notes.push( this.note( "today.no_playlist" , {} , "/playlists" , "today.no_playlist_link" , "info" ) );
+    if ( today.playlists.length === 0 ) notes.push( this.note( "today.no_playlist" , {} , "/youtube-playlists" , "today.no_playlist_link" , "info" ) );
     today.playlists.filter( ( each ) => each.waiting ).forEach( ( each ) => notes.push(
-      this.note( "today.waiting" , { playlist: each.title } , "/playlists/" + encodeURIComponent( each.playlist_id ) , "today.waiting_link" , "warning" ) ) );
+      this.note( "today.waiting" , { playlist: each.title } , "/youtube-playlists/" + encodeURIComponent( each.playlist_id ) , "today.waiting_link" , "warning" ) ) );
     if ( today.playlists.length > 0 && !today.history_fresh ) notes.push( this.note( "today.history_old" , {} , "/connections" , "today.history_old_link" , "warning" ) );
     Dom.swap( Dom.get( "today-notes" ) , ...notes );
   },

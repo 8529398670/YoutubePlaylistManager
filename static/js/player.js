@@ -55,6 +55,20 @@ const Player = {
   sleepAtEnd: false,
   sending: false,
   saidAt: 0,
+  // The app's own playlist that plays, or null: { id , slug , name , lock }.
+  list: null,
+  // The item of it the server was told is playing.
+  told: "",
+  // Whether this playing locks, whether it is locked now, and when someone
+  // last touched the player.
+  lockOn: false,
+  locked: false,
+  touchedAt: 0,
+  LOCK_AFTER_MS: 10000,
+  HIDE_AFTER_MS: 5000,
+  // The pauses undone lately, and the place an accidental scrub goes back to.
+  undone: [],
+  puttingBack: null,
 
   init() {
     PlayerMedia.init();
@@ -75,6 +89,11 @@ const Player = {
     press( "player-close" , () => this.close() );
     press( "player-fullscreen" , () => this.toggleFullscreen() );
     press( "player-places-button" , () => this.togglePlaces() );
+    press( "player-skip" , () => this.skip() );
+    press( "player-lock" , () => this.toggleLock() );
+    press( "player-strip" , () => this.touched() );
+    this.initTouch();
+    Changes.watch( "lists" , { refresh: () => this.refreshQueue() } );
     this.fillMenus();
     window.addEventListener( "nav" , ( event ) => this.onNav( event.detail.screen ) );
     window.addEventListener( "pagehide" , () => this.report( true ) );
@@ -143,26 +162,47 @@ const Player = {
     const table = link.closest( "[data-plays-on]" );
     const rows = table ? Dom.all( ".video-title" , table ).map( ( each ) => each.playerItem ).filter( Boolean ) : [];
     const item = link.playerItem;
-    this.chosen = { item: item , queue: rows.length > 0 ? rows : [ item ] };
+    this.chosen = { item: item , queue: rows.length > 0 ? rows : [ item ] , list: ( table && table.playerList ) || null };
     window.setTimeout( () => { this.chosen = null; } );
   },
 
+  // Plays one of the app's own playlists from where it was left. Called in a
+  // tap, so it may start with sound.
+  playList( slug ) {
+    this.chosen = { slug: slug };
+    Nav.go( "/play/" + encodeURIComponent( slug ) );
+    this.chosen = null;
+  },
+
+  onScreen() { return [ "watch" , "play" ].includes( Nav.current() ); },
+
   onNav( screen ) {
-    if ( screen !== "watch" ) {
+    if ( screen !== "watch" && screen !== "play" ) {
       this.before = window.location.pathname;
-      if ( this.item ) this.setMode( "mini" );
+      this.setMode( this.item ? "mini" : "" );
       return;
     }
     const id = Nav.under();
-    const chosen = this.chosen && this.chosen.item.id === id ? this.chosen : null;
-    if ( this.item && this.item.id === id && ( !chosen || this.driver && this.driver.playing() ) ) {
+    if ( screen === "play" && !( this.chosen && this.chosen.list && this.chosen.list.slug === id ) ) {
+      if ( this.item && this.list && this.list.slug === id && !( this.chosen && !( this.driver && this.driver.playing() ) ) ) this.setMode( "full" );
+      else this.openList( id , Boolean( this.chosen ) );
+      return;
+    }
+    const chosen = this.chosen && ( screen === "play" || this.chosen.item && this.chosen.item.id === id ) ? this.chosen : null;
+    const same = this.item && ( screen === "play" ? this.item.entry === chosen.item.entry : this.item.id === id );
+    if ( same && ( !chosen || this.driver && this.driver.playing() ) ) {
       this.setMode( "full" );
       if ( chosen && this.screen() === "real" ) this.enterFullscreen();
       return;
     }
     const item = chosen ? chosen.item : this.queue.find( ( each ) => each.id === id ) || { id: id , title: "" , channel: "" , url: "" };
-    if ( chosen ) this.queue = chosen.queue;
-    else if ( !this.queue.includes( item ) ) this.queue = [ item ];
+    if ( chosen ) {
+      this.queue = chosen.queue;
+      this.useList( chosen.list );
+    } else if ( !this.queue.includes( item ) ) {
+      this.queue = [ item ];
+      this.useList( null );
+    }
     this.setMode( "full" );
     if ( chosen ) {
       if ( this.queue.some( ( each ) => each.url ) ) PlayerMedia.unlock();
@@ -171,6 +211,263 @@ const Player = {
     // A page just loaded waits for its one tap: no browser starts a sound
     // without it.
     this.open( item , { play: Boolean( chosen ) } );
+    // The table may show only the first of a long playlist.
+    if ( chosen && chosen.list ) this.refreshQueue();
+  },
+
+  // ---- The app's own playlists ----
+
+  useList( list ) {
+    if ( ( list ? list.id : "" ) === ( this.list ? this.list.id : "" ) ) {
+      this.list = list;
+      return;
+    }
+    this.list = list;
+    this.told = "";
+    this.setLocked( false );
+    this.lockOn = Boolean( list && list.lock );
+    this.askWhy( null );
+  },
+
+  // Everything in the playlist that can play, as the queue has it.
+  async listItems( id ) {
+    const rows = await Picks.all( "items" , ( offset ) => Api.list( id , offset , 1000 ) );
+    return rows.filter( ( row ) => !row.video.gone && row.video.kind !== "upcoming" ).map( ( row ) => this.listItem( row ) );
+  },
+
+  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item }; },
+
+  async openList( slug , play ) {
+    this.report( true );
+    const opening = this.opening += 1;
+    if ( this.driver ) this.driver.pause();
+    this.setMode( "full" );
+    if ( play ) {
+      PlayerMedia.unlock();
+      if ( this.screen() === "real" ) this.enterFullscreen();
+    }
+    Dom.text( Dom.get( "player-title" ) , I18n.get( "ui.loading" ) );
+    Dom.text( Dom.get( "player-under" ) , "" );
+    this.say( "" );
+    let list;
+    let items;
+    try {
+      list = ( await Api.openList( slug , Intl.DateTimeFormat().resolvedOptions().timeZone ) ).playlist;
+      items = await this.listItems( list.id );
+    } catch ( error ) {
+      if ( opening === this.opening ) this.nothing( error.status === 404 ? I18n.get( "lists.unknown" ) : error.message );
+      return;
+    }
+    if ( opening !== this.opening ) return;
+    if ( items.length === 0 ) {
+      this.nothing( I18n.get( "lists.nothing_to_play" ) , list.name );
+      return;
+    }
+    this.queue = items;
+    this.useList( list );
+    this.open( items.find( ( each ) => each.entry === list.current ) || items[ 0 ] , { play: play } );
+  },
+
+  // An address with nothing behind it to play.
+  nothing( words , title ) {
+    if ( this.driver ) this.driver.stop();
+    this.item = null;
+    this.queue = [];
+    this.useList( null );
+    Dom.text( Dom.get( "player-title" ) , title || I18n.get( "lists.one_heading" ) );
+    this.say( words );
+  },
+
+  // The playlist changed, here or on another device. What plays goes on, and
+  // keeps its spot in the queue also when it has left the playlist.
+  async refreshQueue() {
+    const list = this.list;
+    if ( !list ) return;
+    let items;
+    let now;
+    try {
+      now = ( await Api.list( list.id , 0 , 1 ) ).playlist;
+      items = await this.listItems( list.id );
+    } catch ( error ) {
+      return;
+    }
+    if ( !this.item || !this.list || this.list.id !== list.id ) return;
+    const here = items.findIndex( ( each ) => each.entry === this.item.entry );
+    if ( here >= 0 ) items[ here ] = this.item;
+    else {
+      const after = this.queue.slice( this.at() + 1 ).map( ( each ) => items.findIndex( ( other ) => other.entry === each.entry ) ).find( ( at ) => at >= 0 );
+      items.splice( after === undefined ? items.length : after , 0 , this.item );
+    }
+    this.queue = items;
+    if ( now.lock !== this.list.lock ) this.lockOn = now.lock;
+    this.list = now;
+    if ( !this.lockOn ) this.setLocked( false );
+    this.paint();
+  },
+
+  // Every device goes on from the video that plays.
+  tellPlaying() {
+    const entry = this.list && this.item.entry;
+    if ( !entry || this.told === entry ) return;
+    this.told = entry;
+    Api.playingItem( this.list.id , entry ).catch( () => { this.told = ""; } );
+  },
+
+  // Not wanted: it is collected with the skipped ones, and the next one plays.
+  async skip() {
+    const item = this.item;
+    const list = this.list;
+    if ( !item || !item.entry || !list ) return;
+    const at = this.driver ? this.driver.time() : 0;
+    this.report( true );
+    const last = !this.queue[ this.at() + 1 ];
+    this.next();
+    try {
+      await Api.skipItem( list.id , item.entry , at );
+    } catch ( error ) {
+      this.say( error.message );
+      return;
+    }
+    this.askWhy( item );
+    if ( last ) this.say( I18n.get( "lists.over" ) );
+  },
+
+  // One tap says why, or nothing at all: it goes by itself.
+  askWhy( item ) {
+    const box = Dom.get( "player-why" );
+    window.clearTimeout( this.whyTimer );
+    Dom.show( box , Boolean( item ) );
+    if ( !item ) return;
+    const button = ( words , look , press ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: words , attrs: { type: "button" } , on: { click: async () => {
+      this.askWhy( null );
+      try {
+        await press();
+      } catch ( error ) {
+        this.say( error.message );
+      }
+    } } } );
+    box.replaceChildren(
+      Dom.el( "span" , { class: "player-why-title" , text: Managed.words( "skips.skipped" , { title: item.title || item.id } ) } ),
+      ...Lists.REASONS.map( ( why ) => button( I18n.get( "skips.why_" + why ) , "btn-outline-light" , () => Api.explainSkip( item.id , why ) ) ),
+      button( I18n.get( "skips.undo" ) , "btn-warning" , async () => {
+        await Api.undoSkip( item.id );
+        await this.refreshQueue();
+        const back = this.queue.find( ( each ) => each.entry === item.entry );
+        if ( back ) this.go( back );
+      } ),
+    );
+    this.whyTimer = window.setTimeout( () => this.askWhy( null ) , 15000 );
+  },
+
+  // ---- Lock, and buttons that come and go ----
+  //
+  // YouTube's rules allow nothing over its player and no blocking of it. So a
+  // lock turns off every button and key of ours, and what happens to
+  // YouTube's own player is undone: a pause plays on, a scrub goes back. For
+  // the same reason our buttons lie over a direct link's picture, but fold
+  // into a strip under a YouTube video.
+
+  initTouch() {
+    const box = Dom.get( "player" );
+    // Capture: also what a button does with the press for itself.
+    [ "pointerdown" , "keydown" , "input" ].forEach( ( name ) => Dom.get( "player" ).querySelector( ".player-panel" ).addEventListener( name , () => this.touched() , true ) );
+    box.addEventListener( "pointermove" , ( event ) => { if ( event.pointerType === "mouse" ) this.touched(); } );
+    box.querySelector( ".player-stage" ).addEventListener( "click" , () => {
+      if ( this.setting( "buttons" , "always" ) === "auto" && !box.classList.contains( "player-idle" ) && this.driver && this.driver.playing() ) this.setIdle( true );
+      else this.touched();
+    } );
+    const slider = Dom.get( "player-unlock" );
+    // A slide, not a tap: it has to begin at the lock's end of the bar.
+    let bad = false;
+    slider.addEventListener( "pointerdown" , ( event ) => {
+      const bar = slider.getBoundingClientRect();
+      bad = event.clientX - bar.left > bar.width / 4;
+    } );
+    slider.addEventListener( "input" , () => {
+      if ( bad ) slider.value = "0";
+      else if ( Number( slider.value ) >= 95 ) this.unlock();
+    } );
+    slider.addEventListener( "change" , () => {
+      slider.value = "0";
+      bad = false;
+    } );
+  },
+
+  touched() {
+    this.touchedAt = Date.now();
+    this.setIdle( false );
+  },
+
+  setIdle( idle ) { Dom.get( "player" ).classList.toggle( "player-idle" , idle ); },
+
+  // Apple's own fullscreen is Apple's: nothing here can lock it.
+  canLock() { return this.screen() !== "apple"; },
+
+  toggleLock() {
+    this.lockOn = !this.lockOn;
+    this.setLocked( this.lockOn && this.canLock() );
+    this.paint();
+  },
+
+  unlock() {
+    this.touchedAt = Date.now();
+    this.setLocked( false );
+    this.say( I18n.get( "player.unlocked" ) );
+  },
+
+  setLocked( locked ) {
+    this.locked = locked;
+    this.puttingBack = null;
+    this.undone = [];
+    Dom.get( "player" ).classList.toggle( "player-locked" , locked );
+    Dom.show( Dom.get( "player-lockbar" ) , locked );
+    Dom.get( "player-unlock" ).value = "0";
+    if ( locked ) this.showPlaces( false );
+  },
+
+  // Looked at while it plays: is it time to lock, or to put the buttons away?
+  settle() {
+    const still = Date.now() - this.touchedAt;
+    const asking = this.offered || !Dom.get( "player-why" ).hidden || !Dom.get( "player-places" ).hidden;
+    if ( asking ) return;
+    if ( this.lockOn && !this.locked && this.canLock() && still > this.LOCK_AFTER_MS ) this.setLocked( true );
+    if ( this.setting( "buttons" , "always" ) === "auto" && still > this.HIDE_AFTER_MS ) this.setIdle( true );
+  },
+
+  // Paused while locked: it plays on. Three times in ten seconds is someone
+  // who means it, so then the lock opens.
+  playOn() {
+    const opening = this.opening;
+    window.setTimeout( () => {
+      if ( !this.locked || opening !== this.opening || document.hidden || !this.driver || this.driver.playing() ) return;
+      const length = this.driver.length();
+      if ( length > 0 && length - this.driver.time() < 1 ) return;
+      const now = Date.now();
+      this.undone = [ ...this.undone.filter( ( each ) => now - each < 10000 ) , now ];
+      if ( this.undone.length >= 3 ) this.unlock();
+      else this.driver.play();
+    } , 300 );
+  },
+
+  // Scrubbed while locked: back to where it was. True while that is under way.
+  goBack( place ) {
+    const now = Date.now();
+    if ( !this.puttingBack ) {
+      this.puttingBack = { place: this.stretch.end , until: now + 4000 };
+      this.driver.seek( this.stretch.end );
+      return true;
+    }
+    if ( Math.abs( place - this.puttingBack.place ) <= 1.5 ) {
+      this.puttingBack = null;
+      this.last = null;
+      return false;
+    }
+    // It will not go: better open than stuck.
+    if ( now > this.puttingBack.until ) {
+      this.unlock();
+      return false;
+    }
+    return true;
   },
 
   async open( item , options ) {
@@ -184,6 +481,7 @@ const Player = {
     this.meant = null;
     this.left = [];
     this.spot = 0;
+    this.puttingBack = null;
     this.offer( false );
     this.say( "" );
     this.showPlaces( false );
@@ -238,6 +536,9 @@ const Player = {
 
   close() {
     this.report( true );
+    this.useList( null );
+    this.setLocked( false );
+    this.lockOn = false;
     this.opening += 1;
     if ( this.driver ) this.driver.stop();
     this.leaveFullscreen();
@@ -256,12 +557,12 @@ const Player = {
   // Back to the screen the video was opened from, or the first one when the
   // page began here.
   leaveScreen() {
-    if ( Nav.current() !== "watch" ) return;
+    if ( !this.onScreen() ) return;
     if ( this.cameFrom ) Nav.go( this.cameFrom );
     else Nav.show( Nav.landing() );
   },
 
-  expand() { if ( this.item ) Nav.go( this.path( this.item.id ) ); },
+  expand() { if ( this.item ) Nav.go( this.list ? "/play/" + encodeURIComponent( this.list.slug ) : this.path( this.item.id ) ); },
 
   // ---- Buttons ----
 
@@ -305,8 +606,11 @@ const Player = {
       const rate = Number( this.setting( "rate" , "1" ) );
       // YouTube starts every video at its usual speed.
       if ( this.driver.rate() !== rate ) this.driver.setRate( rate );
+      this.tellPlaying();
     }
+    if ( what !== "playing" && !this.locked ) this.touched();
     if ( what === "blocked" ) {
+      this.setLocked( false );
       Dom.get( "player" ).classList.add( "player-blocked" );
       this.say( I18n.get( this.driver === PlayerYouTube ? "player.tap_video" : "player.tap_play" ) );
     }
@@ -315,6 +619,7 @@ const Player = {
     if ( what === "paused" ) {
       this.last = null;
       this.report( true );
+      if ( this.locked ) this.playOn();
     }
     if ( what === "ended" ) this.ended();
     this.paint();
@@ -324,7 +629,10 @@ const Player = {
     const key = { 100: "player.error_gone" , 101: "player.error_blocked" , 150: "player.error_blocked" , media: "player.error_media" }[ code ] || "player.error_other";
     const more = Boolean( this.queue[ this.at() + 1 ] );
     this.say( I18n.get( key ) + ( more ? " " + I18n.get( "player.error_next" ) : "" ) );
-    if ( !more ) return;
+    if ( !more ) {
+      this.setLocked( false );
+      return;
+    }
     const opening = this.opening;
     window.setTimeout( () => { if ( opening === this.opening ) this.next(); } , 4000 );
   },
@@ -339,6 +647,8 @@ const Player = {
       return;
     }
     const now = { place: this.driver.time() , at: performance.now() };
+    if ( this.locked && this.stretch && ( this.puttingBack || ( !this.meant && !this.goesOn( now ) ) ) && this.goBack( now.place ) ) return;
+    this.settle();
     if ( this.goesOn( now ) ) {
       const gained = now.place - this.stretch.end;
       if ( gained > 0 ) {
@@ -449,6 +759,10 @@ const Player = {
       return;
     }
     if ( this.queue[ this.at() + 1 ] ) this.next();
+    else {
+      this.setLocked( false );
+      if ( this.list ) this.say( I18n.get( "lists.over" ) );
+    }
   },
 
   newId() {
@@ -565,6 +879,7 @@ const Player = {
 
   chooseScreen( screen ) {
     this.remember( "screen" , screen );
+    if ( screen === "apple" ) this.setLocked( false );
     if ( screen !== "real" ) this.leaveFullscreen();
     else this.enterFullscreen();
     // Apple's player needs a frame of its own, opened at the same place.
@@ -583,6 +898,7 @@ const Player = {
   fallAsleep() {
     this.sleepAt = 0;
     this.sleepAtEnd = false;
+    this.setLocked( false );
     Dom.get( "player-sleep" ).value = "";
     this.driver.pause();
     this.say( I18n.get( "player.slept" ) );
@@ -605,6 +921,14 @@ const Player = {
     screen.replaceChildren( ...this.screens().map( ( each ) => option( each , I18n.get( "player.screen_" + each ) ) ) );
     screen.value = this.screen();
     screen.addEventListener( "change" , () => this.chooseScreen( screen.value ) );
+    const buttons = Dom.get( "player-show" );
+    buttons.replaceChildren( ...[ "always" , "auto" ].map( ( each ) => option( each , I18n.get( "player.show_" + each ) ) ) );
+    buttons.value = this.setting( "buttons" , "always" );
+    buttons.addEventListener( "change" , () => {
+      this.remember( "buttons" , buttons.value );
+      this.touched();
+      this.paint();
+    } );
     Dom.show( Dom.get( "player-screen-box" ) , this.screens().length > 1 );
     Dom.show( Dom.get( "player-fullscreen" ) , this.canFullscreen() );
   },
@@ -667,15 +991,24 @@ const Player = {
   },
 
   paint() {
+    const box = Dom.get( "player" );
+    box.dataset.buttons = this.setting( "buttons" , "always" );
+    box.dataset.over = String( this.driver === PlayerMedia );
     if ( !this.item ) return;
     const title = this.item.title || ( this.driver ? this.driver.title() : "" ) || I18n.get( "player.untitled" );
     Dom.text( Dom.get( "player-title" ) , title );
     const count = this.queue.length > 1 ? Managed.words( "player.position" , { at: this.at() + 1 , count: this.queue.length } ) : "";
-    Dom.text( Dom.get( "player-under" ) , [ this.item.channel || ( this.driver ? this.driver.channel() : "" ) , count ].filter( Boolean ).join( " · " ) );
+    Dom.text( Dom.get( "player-strip-title" ) , title );
+    Dom.text( Dom.get( "player-under" ) , [ this.item.channel || ( this.driver ? this.driver.channel() : "" ) , this.list ? this.list.name : "" , count ].filter( Boolean ).join( " · " ) );
     const outside = Dom.get( "player-youtube-link" );
     Dom.show( outside , !this.item.url );
     outside.href = Videos.url( this.item.id );
     Dom.get( "player-next" ).disabled = !this.queue[ this.at() + 1 ];
+    Dom.show( Dom.get( "player-skip" ) , Boolean( this.list && this.item.entry ) );
+    const lock = Dom.get( "player-lock" );
+    Dom.show( lock , this.canLock() );
+    lock.setAttribute( "aria-pressed" , String( this.lockOn ) );
+    lock.querySelector( "i" ).className = this.lockOn ? "bi bi-lock-fill" : "bi bi-unlock";
     Dom.get( "player-takeback" ).disabled = this.left.length === 0;
     this.paintFullscreen();
     this.paintTime();
@@ -712,5 +1045,6 @@ const Player = {
   [ "player_take_back" , [ "B" ] , () => Player.takeBack() ],
   [ "player_next" , [ "Shift+N" ] , () => Player.next() ],
   [ "player_previous" , [ "Shift+P" ] , () => Player.previous() ],
+  [ "player_skip" , [ "Shift+S" ] , () => Player.skip() ],
   [ "player_fullscreen" , [ "F" ] , () => Player.toggleFullscreen() ],
-].forEach( ( [ id , keys , run ] ) => Shortcuts.register( { id: id , label: "shortcuts." + id , keys: keys , run: () => ( Player.item ? run() : false ) } ) );
+].forEach( ( [ id , keys , run ] ) => Shortcuts.register( { id: id , label: "shortcuts." + id , keys: keys , run: () => ( Player.item && !Player.locked ? run() : false ) } ) );

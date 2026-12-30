@@ -12,6 +12,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from app.core import brand
+from app.lists.store import MAX_SLUG , SLUG
 from app.core.static_files import etag , etag_matches
 
 # The file an app puts in static/ to use its own logo: a square PNG, 512px or
@@ -57,6 +58,11 @@ class Icons:
         cfg = request.app.state.settings.get()
         files = await run_in_threadpool( self.current , cfg.project_name , cfg.accent , cfg.initials , cfg.look )
         body , kind = files[ request.url.path ]
+        play = request.query_params.get( "play" , "" )
+        # The name comes from the address alone: a browser asks for this
+        # without its cookies, so nothing of an account may be in it.
+        if request.url.path == "/site.webmanifest" and len( play ) <= MAX_SLUG and SLUG.match( play ):
+            body = brand.manifest( brand.from_settings( cfg.project_name , cfg.accent , cfg.initials , cfg.look ) , play )
         tag = etag( body )
         headers = { "cache-control": "private, no-cache" , "etag": tag }
         if etag_matches( request.headers.get( "if-none-match" , "" ) , tag ):

@@ -16,6 +16,7 @@ from app.apidocs import Request as RequestType
 from app.core.security import actor_from , scope_from
 from app.library import history , places , watched
 from app.library.sync import TOPIC
+from app.lists import keeping
 from app.models import to_iso
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , get_store
@@ -80,6 +81,8 @@ def send_places( request: Request , body: SendPlaces ) -> OkReply:
     # Not on every report: they come every few seconds, and open screens read
     # their lists again each time.
     if any( each.stopped for each in body.reports ):
+        if keeping.settle( store , user_id , { each.video_id for each in body.reports } ):
+            request.app.state.changes.tell( scope_from( request ) or "" , keeping.TOPIC )
         request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return OkReply( ok=True )
 

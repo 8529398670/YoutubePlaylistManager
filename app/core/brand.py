@@ -487,11 +487,16 @@ def picture( brand: Brand , size: int , rounded: bool = True ) -> bytes:
     return png( _render( layers , size ) , size )
 
 
-def manifest( brand: Brand ) -> bytes:
+def manifest( brand: Brand , play: str = "" ) -> bytes:
+    """play: the address of a playlist, for an icon that opens that one."""
+    name = play.replace( "-" , " " ).title() if play else brand.name
+    start = f"/play/{play}" if play else "/"
     return ( json.dumps( {
-        "name": brand.name ,
-        "short_name": brand.name ,
-        "start_url": "/" ,
+        "id": start ,
+        "name": name ,
+        "short_name": name ,
+        "start_url": start ,
+        "scope": "/" ,
         "display": "standalone" ,
         "theme_color": brand.accent ,
         "background_color": "#ffffff" ,

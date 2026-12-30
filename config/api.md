@@ -22,6 +22,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Find on YouTube](#find-on-youtube)
 - [Instances](#instances)
 - [Managed playlists](#managed-playlists)
+- [Own playlists](#own-playlists)
 - [Playlist editing](#playlist-editing)
 - [Today](#today)
 - [Watch progress](#watch-progress)
@@ -5774,6 +5775,617 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+## Own playlists
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/lists`](#get-apilists) | List your own playlists | browser session or API key, anyone signed in |
+| POST | [`/api/lists`](#post-apilists) | Create a playlist of your own | browser session or API key, anyone signed in |
+| GET | [`/api/lists/{name}`](#get-apilistsname) | Show one of your own playlists | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/delete`](#post-apilistsnamedelete) | Delete a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/edit`](#post-apilistsnameedit) | Change a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/add`](#post-apilistsnameitemsadd) | Add videos to a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/move`](#post-apilistsnameitemsmove) | Reorder a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/remove`](#post-apilistsnameitemsremove) | Remove videos from a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/rename`](#post-apilistsnameitemsrename) | Name a direct link | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/restore`](#post-apilistsnameitemsrestore) | Put videos back in a playlist of your own | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/items/stays`](#post-apilistsnameitemsstays) | Say how long videos stay | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist ready to play | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/playing`](#post-apilistsnameplaying) | Say which video is playing | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/skip`](#post-apilistsnameskip) | Skip a video | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/undelete`](#post-apilistsnameundelete) | Bring back a deleted playlist | browser session or API key, anyone signed in |
+| GET | [`/api/skipped`](#get-apiskipped) | List skipped videos | browser session or API key, anyone signed in |
+| POST | [`/api/skipped/{video_id}/undo`](#post-apiskippedvideo_idundo) | Take back a skip | browser session or API key, anyone signed in |
+| POST | [`/api/skipped/{video_id}/why`](#post-apiskippedvideo_idwhy) | Say why you skipped a video | browser session or API key, anyone signed in |
+| GET | [`/api/unfinished`](#get-apiunfinished) | List videos to go on with | browser session or API key, anyone signed in |
+
+### GET /api/lists
+
+List your own playlists
+
+The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_own_playlists`](mcp.md#list_own_playlists) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `lists` | array of [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+
+### POST /api/lists
+
+Create a playlist of your own
+
+Makes a playlist in this app, empty or with the videos of one on YouTube. YouTube is not changed.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`create_own_playlist`](mcp.md#create_own_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `copy_of` | string | no | at most 200 characters | The id or slug of a YouTube playlist whose videos to put in it. In a daily playlist, what was added there in the last 2 days is today's, and the rest are keepers. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `kind` | string | no | one of `daily`, `watch`, `keep`; default `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
+| `name` | string | yes | 1 to 150 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### GET /api/lists/{name}
+
+Show one of your own playlists
+
+A playlist and its videos in order, a page at a time.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_own_playlist`](mcp.md#get_own_playlist) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `items` | array of [`OwnPlaylistItem`](#ownplaylistitem) | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/lists/{name}/delete
+
+Delete a playlist of your own
+
+It can be brought back for 30 days. Its videos keep their history and places.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`delete_own_playlist`](mcp.md#delete_own_playlist) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/lists/{name}/edit
+
+Change a playlist of your own
+
+Changes its name, address, kind or settings. What is not sent stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edit_own_playlist`](mcp.md#edit_own_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clear_watched` | boolean or null | no |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `follow` | string or null | no | at most 200 characters | A YouTube playlist whose new videos go in here too, by id or slug. Empty stops it. |
+| `kind` | string or null | no | one of `daily`, `watch`, `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
+| `lock` | boolean or null | no |  | Whether the player locks once this playlist plays. |
+| `percent` | integer or null | no | 10 to 100 | How much has to be played to count as watched. |
+| `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
+| `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/add
+
+Add videos to a playlist of your own
+
+Adds YouTube videos and direct links, in the order given. In a daily playlist the first ones of a new day send the day before's away. The server never opens a direct link; the browser plays it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`add_to_own_playlist`](mcp.md#add_to_own_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `stays` | string | no | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
+| `videos` | array of object | yes |  |  |
+| `videos[].channel` | string | no | at most 300 characters |  |
+| `videos[].link` | string | yes | 1 to 2000 characters | A YouTube video's id or link, or a direct https link to a sound or video file. |
+| `videos[].title` | string | no | at most 300 characters | For what is not in the library. Worked out when left out. |
+| `where` | string | no | one of ``, `top`, `next`, `end` | next: right after the one playing. Empty: today's videos before the keepers in a daily playlist, or else the end. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | array of string | yes |  | The new items' ids. |
+| `left` | array of string | yes |  | The items of an earlier day that made room for these. POST /api/lists/{name}/items/restore (restore_to_own_playlist over MCP) puts them back. |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/move
+
+Reorder a playlist of your own
+
+Moves items together, in the order they have.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`move_in_own_playlist`](mcp.md#move_in_own_playlist) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `after` | string | no |  | The item they go after. Empty is the top. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/remove
+
+Remove videos from a playlist of your own
+
+They keep their history and places, and can be put back with restore.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`remove_from_own_playlist`](mcp.md#remove_from_own_playlist) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/rename
+
+Name a direct link
+
+Changes the title of a direct link in a playlist. A YouTube video keeps the title YouTube gives it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`rename_own_playlist_item`](mcp.md#rename_own_playlist_item) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `item` | string | yes |  |  |
+| `title` | string | yes | 1 to 300 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/restore
+
+Put videos back in a playlist of your own
+
+Puts back what left the playlist, whether by hand or by itself, where it was. The last 300 are kept.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`restore_to_own_playlist`](mcp.md#restore_to_own_playlist) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/items/stays
+
+Say how long videos stay
+
+For single videos, whatever the playlist's kind.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_own_playlist_stays`](mcp.md#set_own_playlist_stays) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
+| `stays` | string | yes | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/open
+
+Get a playlist ready to play
+
+Takes out what is due to leave, and says which item to go on with: the one played last, or the one after it when that is over.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The player calls this when a playlist is opened. |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `timezone` | string | no | at most 64 characters | Your time zone, such as America/New_York, so a day ends when yours does. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/playing
+
+Say which video is playing
+
+So the playlist goes on from it on every device.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The player calls this as it goes from one video to the next. |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `item` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/lists/{name}/skip
+
+Skip a video
+
+Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). It leaves a daily or watch playlist, and stays in one that keeps its videos.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`skip_video`](mcp.md#skip_video) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | number | no | 0 to 1000000 | How far in it was, in seconds. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `item` | string | yes |  |  |
+| `why` | string | no | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/undelete
+
+Bring back a deleted playlist
+
+By its id, within 30 days.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undelete_own_playlist`](mcp.md#undelete_own_playlist) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### GET /api/skipped
+
+List skipped videos
+
+Every video you skipped, newest first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_skipped`](mcp.md#list_skipped) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `skipped` | array of [`Skipped`](#skipped) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/skipped/{video_id}/undo
+
+Take back a skip
+
+The video is no longer counted as skipped, and goes back where it was.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undo_skip`](mcp.md#undo_skip) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `put_back` | boolean | no | default `true` | Also put it back in the playlist it left. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/skipped/{video_id}/why
+
+Say why you skipped a video
+
+The mixes learn from it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`explain_skip`](mcp.md#explain_skip) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `why` | string | yes | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/unfinished
+
+List videos to go on with
+
+Videos you began in this app's player and did not finish, the last played first, also those that left their playlist. Skipped ones are left out.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_unfinished`](mcp.md#list_unfinished) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+| `unfinished` | array of [`Unfinished`](#unfinished) | yes |  |  |
+
 ## Playlist editing
 
 | Method | Path | Summary | Who may call |
@@ -7481,6 +8093,35 @@ One of these:
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### OwnPlaylist
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clear_watched` | boolean | yes |  | In a daily playlist: today's videos also leave once watched. |
+| `count` | integer | yes |  |  |
+| `current` | string | yes |  | The item playing, or played last. Empty: the first. |
+| `follow` | string | yes |  | The id of the YouTube playlist whose new videos go in here too. |
+| `id` | string | yes |  |  |
+| `kind` | string | yes | one of `daily`, `watch`, `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
+| `lock` | boolean | yes |  | The player locks once this playlist plays. |
+| `name` | string | yes |  |  |
+| `percent` | integer | yes |  | How much has to be played to count as watched. |
+| `seconds` | integer | yes |  | How long it is, counting videos whose length is known. |
+| `slug` | string | yes |  | Its address: it plays at /play/{slug}. |
+| `today` | integer | yes |  | How many leave when the next day's videos go in. |
+| `updated_at` | string (date-time) or null | yes |  |  |
+
+### OwnPlaylistItem
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added_at` | string (date-time) | yes |  |  |
+| `item` | string | yes |  | Its own id in the playlist. |
+| `leaves` | string | yes | one of `keep`, `watched`, `today` | What stays comes to, with the playlist's kind. |
+| `stays` | string | yes | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
+| `url` | string | yes |  | For a direct link to a sound or video file. Empty for YouTube. |
+| `video` | [`Video`](#video) | yes |  |  |
+
 ### PlannedVideo
 
 | Field | Type | Required | Limits | Description |
@@ -7515,7 +8156,7 @@ One of these:
 | `managed` | boolean | yes |  | Whether the app refreshes it every day: see GET /api/managed (list_managed over MCP). |
 | `privacy` | string | yes |  |  |
 | `refresh_at` | string (date-time) or null | yes |  | When it is next refreshed. Null when it is not managed, or waits for you to approve something. |
-| `slug` | string | yes |  | Its name in a web address: its page is /playlists/{slug}. Made from the title, so renaming the playlist changes it. |
+| `slug` | string | yes |  | Its name in a web address: its page is /youtube-playlists/{slug}. Made from the title, so renaming the playlist changes it. |
 | `synced_at` | string (date-time) or null | yes |  |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
@@ -7653,6 +8294,20 @@ One of these:
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
 
+### Skipped
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `left` | boolean | yes |  | Whether it went out of that playlist. |
+| `list_id` | string | yes |  |  |
+| `list_name` | string | yes |  |  |
+| `place` | number | yes |  | How far in you were, in seconds. |
+| `times` | integer | yes |  | How often you skipped it. |
+| `url` | string | yes |  |  |
+| `video` | [`Video`](#video) | yes |  |  |
+| `why` | string | yes | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
 ### Streak
 
 | Field | Type | Required | Limits | Description |
@@ -7755,6 +8410,15 @@ One of these:
 | `lean` | number | yes |  | -1 to 1: above 0 is added more often than your usual, below 0 less often. |
 | `not_added` | integer | yes |  | Videos like this you said no to, took out unwatched or passed over. |
 | `value` | string | yes |  | The channel's id, the word, or under_5, 5_to_20, 20_to_60 or over_60 (minutes). |
+
+### Unfinished
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `last_at` | string (date-time) | yes |  |  |
+| `spot` | number | yes |  | Where it goes on, in seconds. |
+| `url` | string | yes |  |  |
+| `video` | [`Video`](#video) | yes |  |  |
 
 ### Upload
 
