@@ -84,6 +84,8 @@ BUCKET_PLACES = "places"
 # app/lists/store.py.
 BUCKET_LISTS = "lists"
 BUCKET_LISTS_STATE = "lists_state"
+# Which playlists play one after the other. See app/lists/schedules.py.
+BUCKET_SCHEDULES = "schedules"
 # Videos someone skipped. See app/lists/skips.py.
 BUCKET_SKIPS = "skips"
 # What a person said about the kind of videos and channels. See
@@ -134,6 +136,7 @@ BUCKETS = (
     BUCKET_PLACES ,
     BUCKET_LISTS ,
     BUCKET_LISTS_STATE ,
+    BUCKET_SCHEDULES ,
     BUCKET_SKIPS ,
     BUCKET_KINDS ,
     BUCKET_VOLUMES ,

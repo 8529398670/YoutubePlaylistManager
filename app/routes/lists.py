@@ -14,7 +14,7 @@ from app.core.db import Transaction
 from app.core.security import actor_from , manager_from , scope_from
 from app.library import history , owned , places , watched
 from app.library.catalog import Catalog
-from app.lists import keeping , skips
+from app.lists import keeping , schedules , skips
 from app.lists import store as lists
 from app.lists import together
 from app.models import to_iso , youtube_accounts
@@ -120,6 +120,7 @@ class ListItem( Reply ):
     start_at: StartAt
     from_time: Annotated[ ClockTime , Meta( description="The playlist passes over it before this time of day. Later than to_time: overnight." ) ]
     to_time: Annotated[ ClockTime , Meta( description="The playlist passes over it from this time of day on." ) ]
+    queued: Annotated[ bool , Meta( description="Put in by hand to play soon." ) ]
     why: Annotated[ MixReason | None , Meta( description="Null when no mix put it in." ) ]
 
 
@@ -183,7 +184,7 @@ def get_list( request: Request , body: ShowList ) -> ListReply:
     items = page.pop( "rows" )
     videos = videos_of( request , items )
     return ListReply( playlist=list_row( found , lengths( request , [ found ] ) ) , items=[
-        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , why=reason_of( each ) , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
+        ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , queued=each[ "queued" ] , why=reason_of( each ) , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
     ] , **page )
 
 
@@ -463,37 +464,6 @@ def rename_item( request: Request , body: RenameItem ) -> OneList:
 # -- playing ------------------------------------------------------------------
 
 
-class OpenList( RequestType , kw_only=True ):
-    name: ListName
-    timezone: Annotated[ str , Meta( max_length=64 , description="Your time zone, such as America/New_York, so a day ends when yours does." ) ] = ""
-
-
-@route(
-    "POST /api/lists/{name}/open" , summary="Get a playlist ready to play" ,
-    tag=TAG , errors=( 404 , 409 ) , description="Takes out what is due to leave, and says which item to go on with: the one played last, or the one after it when that is over." ,
-    mcp_http="The player calls this when a playlist is opened." ,
-)
-def open_list( request: Request , body: OpenList ) -> OneList:
-    store , user_id = get_store( request ) , me( request )
-    if body.timezone:
-        try:
-            lists.set_timezone( store , user_id , body.timezone )
-        except lists.ListError as error:
-            raise Refused( 409 , str( error ) ) from None
-    keeping.settle( store , user_id )
-    found = lists.called( store , user_id , body.name )
-    if found is None:
-        raise Refused( 404 , "no such playlist" )
-    at = found.index( found.current )
-    if at >= 0:
-        place = places.of_video( store , user_id , found.items[ at ][ "video" ] )
-        if place is not None and place.finished:
-            found.current = found.items[ at + 1 ][ "id" ] if at + 1 < len( found.items ) else ""
-    elif found.current:
-        found.current = ""
-    return one( request , found )
-
-
 class PlayingItem( RequestType ):
     name: ListName
     item: Annotated[ str , Meta( pattern=r"^([0-9a-f]{12})?$" , description="Empty: the playlist is over, and begins at its top the next time." ) ]
@@ -545,7 +515,7 @@ def together_reply( room: together.Room , device: str ) -> TogetherReply:
 
 
 async def room_key( request: Request , name: str ) -> together.Key:
-    found = await run( lists.called , get_store( request ) , me( request ) , name )
+    found = await run( schedules.base_called , get_store( request ) , me( request ) , name )
     if found is None:
         raise Refused( 404 , "no such playlist" )
     return scope_from( request ) or "" , me( request ) , found.id
@@ -560,7 +530,7 @@ class WaitTogether( RequestType , kw_only=True ):
 
 @route(
     "GET /api/lists/{name}/together" , summary="Hear what your other devices play" ,
-    tag=TAG , errors=( 400 , 404 ) , description="Held until another of your devices with this playlist open does something, for 25 seconds at most." ,
+    tag=TAG , errors=( 400 , 404 ) , description="Held until another of your devices with this playlist or schedule open does something, for 25 seconds at most." ,
     mcp_http="The player holds this open to stay in step with your other devices." ,
 )
 async def wait_together( request: Request , body: WaitTogether ) -> TogetherReply:

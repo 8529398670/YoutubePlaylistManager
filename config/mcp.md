@@ -65,9 +65,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
 | [`create_own_playlist`](#create_own_playlist) | [`POST /api/lists`](api.md#post-apilists) | any key | Create a playlist of your own |
 | [`create_playlist`](#create_playlist) | [`POST /api/playlists`](api.md#post-apiplaylists) | any key | Create a playlist |
+| [`create_schedule`](#create_schedule) | [`POST /api/schedules`](api.md#post-apischedules) | any key | Create a schedule |
 | [`delete_own_playlist`](#delete_own_playlist) | [`POST /api/lists/{name}/delete`](api.md#post-apilistsnamedelete) | any key | Delete a playlist of your own |
+| [`delete_schedule`](#delete_schedule) | [`POST /api/schedules/{name}/delete`](api.md#post-apischedulesnamedelete) | any key | Delete a schedule |
 | [`edit_own_playlist`](#edit_own_playlist) | [`POST /api/lists/{name}/edit`](api.md#post-apilistsnameedit) | any key | Change a playlist of your own |
 | [`edit_playlist`](#edit_playlist) | [`POST /api/playlists/{playlist_id}/edit`](api.md#post-apiplaylistsplaylist_idedit) | any key | Edit a playlist's details |
+| [`edit_schedule`](#edit_schedule) | [`POST /api/schedules/{name}/edit`](api.md#post-apischedulesnameedit) | any key | Change a schedule |
 | [`explain_skip`](#explain_skip) | [`POST /api/skipped/{video_id}/why`](api.md#post-apiskippedvideo_idwhy) | any key | Say why you skipped a video |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
@@ -86,6 +89,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_own_playlist`](#get_own_playlist) | [`GET /api/lists/{name}`](api.md#get-apilistsname) | any key | Show one of your own playlists |
 | [`get_own_playlist_mix`](#get_own_playlist_mix) | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) | any key | Show how a playlist fills itself |
 | [`get_place`](#get_place) | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) | any key | Where you are in a video |
+| [`get_playing`](#get_playing) | [`GET /api/play/{name}`](api.md#get-apiplayname) | any key | Show what an address plays |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
@@ -99,6 +103,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_own_playlists`](#list_own_playlists) | [`GET /api/lists`](api.md#get-apilists) | any key | List your own playlists |
 | [`list_playlists`](#list_playlists) | [`GET /api/playlists`](api.md#get-apiplaylists) | any key | List playlists |
+| [`list_schedules`](#list_schedules) | [`GET /api/schedules`](api.md#get-apischedules) | any key | List your schedules |
 | [`list_skipped`](#list_skipped) | [`GET /api/skipped`](api.md#get-apiskipped) | any key | List skipped videos |
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
 | [`list_suggestions`](#list_suggestions) | [`GET /api/suggestions`](api.md#get-apisuggestions) | any key | Today's suggestions |
@@ -116,6 +121,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`pin_video`](#pin_video) | [`POST /api/playlists/{playlist_id}/managed/pin`](api.md#post-apiplaylistsplaylist_idmanagedpin) | any key | Pin a video |
 | [`preview_refresh`](#preview_refresh) | [`GET /api/playlists/{playlist_id}/managed/preview`](api.md#get-apiplaylistsplaylist_idmanagedpreview) | any key | Preview a refresh |
+| [`queue_playlists`](#queue_playlists) | [`POST /api/play/{name}/queue`](api.md#post-apiplaynamequeue) | any key | Queue whole playlists |
 | [`rate_videos`](#rate_videos) | [`POST /api/youtube/rate`](api.md#post-apiyoutuberate) | any key | Like or dislike videos |
 | [`refresh_managed`](#refresh_managed) | [`POST /api/playlists/{playlist_id}/managed/refresh`](api.md#post-apiplaylistsplaylist_idmanagedrefresh) | any key | Refresh a playlist now |
 | [`remove_from_own_playlist`](#remove_from_own_playlist) | [`POST /api/lists/{name}/items/remove`](api.md#post-apilistsnameitemsremove) | any key | Remove videos from a playlist of your own |
@@ -145,9 +151,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`subscribe`](#subscribe) | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) | any key | Subscribe to channels |
 | [`tidy_playlist`](#tidy_playlist) | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) | any key | Clean up a playlist |
 | [`undelete_own_playlist`](#undelete_own_playlist) | [`POST /api/lists/{name}/undelete`](api.md#post-apilistsnameundelete) | any key | Bring back a deleted playlist |
+| [`undelete_schedule`](#undelete_schedule) | [`POST /api/schedules/{name}/undelete`](api.md#post-apischedulesnameundelete) | any key | Bring back a deleted schedule |
 | [`undo_edit`](#undo_edit) | [`POST /api/edits/{edit_id}/undo`](api.md#post-apieditsedit_idundo) | any key | Undo an edit |
 | [`undo_refresh`](#undo_refresh) | [`POST /api/playlists/{playlist_id}/managed/undo`](api.md#post-apiplaylistsplaylist_idmanagedundo) | any key | Undo a refresh |
 | [`undo_skip`](#undo_skip) | [`POST /api/skipped/{video_id}/undo`](api.md#post-apiskippedvideo_idundo) | any key | Take back a skip |
+| [`unqueue_playlists`](#unqueue_playlists) | [`POST /api/play/{name}/queue/remove`](api.md#post-apiplaynamequeueremove) | any key | Take playlists out of the queue |
 | [`unsubscribe`](#unsubscribe) | [`POST /api/subscriptions/remove`](api.md#post-apisubscriptionsremove) | any key | Unsubscribe from channels |
 | [`watch_time`](#watch_time) | [`GET /api/watched`](api.md#get-apiwatched) | any key | Watch time in all |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
@@ -1146,6 +1154,29 @@ Makes a playlist on YouTube, with videos in it if you name some. Like every edit
 | `title` | string | yes | 1 to 150 characters |  |
 | `videos` | array of string | no |  | Video ids to put in it, in order. |
 
+## create_schedule
+
+For example an hour of one playlist, an hour of another, and then a third until it runs out.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/schedules`](api.md#post-apischedules) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cut` | boolean | no |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `name` | string | yes | 1 to 150 characters |  |
+| `parts` | array of object | yes |  | In the order they play. |
+| `parts[].at` | string | no |  | The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over. |
+| `parts[].list` | string | yes | 1 to 100 characters | The playlist, by id or address. |
+| `parts[].seconds` | integer | no | 0 to 86400 | How long it plays, counting only what was really played. 0: until its videos run out. |
+| `repeat` | boolean | no |  | Whether it begins again after its last part. |
+| `slug` | string | no | at most 60 characters | Its address, like default-mix: it plays at /play/{slug}. Empty: from its name. |
+
 ## delete_own_playlist
 
 It can be brought back for 30 days. Its videos keep their history and places.
@@ -1153,6 +1184,22 @@ It can be brought back for 30 days. Its videos keep their history and places.
 |  |  |
 |---|---|
 | Route | [`POST /api/lists/{name}/delete`](api.md#post-apilistsnamedelete) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+## delete_schedule
+
+Its playlists stay. It can be brought back for 30 days.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/schedules/{name}/delete`](api.md#post-apischedulesnamedelete) |
 | Read only | no |
 | Destructive | no |
 
@@ -1203,6 +1250,30 @@ Changes a playlist's title, description or privacy on YouTube. What is not sent 
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `privacy` | string or null | no | one of `public`, `unlisted`, `private` |  |
 | `title` | string or null | no | 1 to 150 characters |  |
+
+## edit_schedule
+
+Changes its name, address, parts or settings. What is not sent stays.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/schedules/{name}/edit`](api.md#post-apischedulesnameedit) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cut` | boolean or null | no |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `parts` | array of object or null | no |  | All of its parts, in place of the ones it has. |
+| `parts[].at` | string | no |  | The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over. |
+| `parts[].list` | string | yes | 1 to 100 characters | The playlist, by id or address. |
+| `parts[].seconds` | integer | no | 0 to 86400 | How long it plays, counting only what was really played. 0: until its videos run out. |
+| `repeat` | boolean or null | no |  | Whether it begins again after its last part. |
+| `slug` | string | no | at most 60 characters | Its new address. An icon or bookmark of the old one stops working. |
+| `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
 
 ## explain_skip
 
@@ -1507,6 +1578,22 @@ Where to open a video, and the places it was left at. An accidental jump does no
 |---|---|---|---|---|
 | `video_id` | string | yes |  | The video's id. |
 
+## get_playing
+
+Which playlist is on at a playlist's or schedule's address, how far that part is, and what waits behind it. Changes nothing.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/play/{name}`](api.md#get-apiplayname) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
 ## get_playlist
 
 A playlist and its videos in order, a page at a time.
@@ -1729,6 +1816,23 @@ Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Wat
 |  |  |
 |---|---|
 | Route | [`GET /api/playlists`](api.md#get-apiplaylists) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## list_schedules
+
+Schedules play several playlists one after the other, each for a time or from a time of day.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/schedules`](api.md#get-apischedules) |
 | Read only | yes |
 | Destructive | no |
 
@@ -2040,6 +2144,24 @@ What a refresh would remove and add now, each with its reason, going by the last
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## queue_playlists
+
+Each plays to its end once the video that is on is over, and then the playlist or schedule goes on where it was.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/play/{name}/queue`](api.md#post-apiplaynamequeue) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `first` | boolean | no |  | Before the others that wait. |
+| `lists` | array of string | yes |  | The playlists to queue, by id or address. |
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 
 ## rate_videos
 
@@ -2606,6 +2728,22 @@ By its id, within 30 days.
 |---|---|---|---|---|
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 
+## undelete_schedule
+
+By its id, within 30 days.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/schedules/{name}/undelete`](api.md#post-apischedulesnameundelete) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
 ## undo_edit
 
 Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.
@@ -2655,6 +2793,23 @@ The video is no longer counted as skipped, and goes back where it was.
 |---|---|---|---|---|
 | `put_back` | boolean | no | default `true` | Also put it back in the playlist it left. |
 | `video_id` | string | yes |  |  |
+
+## unqueue_playlists
+
+They stay as they are; they only no longer wait.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/play/{name}/queue/remove`](api.md#post-apiplaynamequeueremove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `waiting` | array of string | yes |  | The ids they have in the queue. |
 
 ## unsubscribe
 
@@ -2771,7 +2926,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
-| [`POST /api/lists/{name}/open`](api.md#post-apilistsnameopen) | The player calls this when a playlist is opened. |
+| [`POST /api/lists/{name}/open`](api.md#post-apilistsnameopen) | The player calls this when an address is opened. |
 | [`POST /api/lists/{name}/playing`](api.md#post-apilistsnameplaying) | The player calls this as it goes from one video to the next. |
 | [`POST /api/lists/{name}/together`](api.md#post-apilistsnametogether) | Sent by the player when you play, pause, jump or change the video. |
 | [`POST /api/lists/{name}/together/leave`](api.md#post-apilistsnametogetherleave) | Sent by the player when it is closed. |
@@ -2782,6 +2937,8 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/users/{user_id}/move`](api.md#post-apiownerinstancesiidusersuser_idmove) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/places`](api.md#post-apiplaces) | Sent by the app's player while it plays. |
+| [`POST /api/play/{name}/on`](api.md#post-apiplaynameon) | The player calls this when a part is over. |
+| [`POST /api/play/{name}/played`](api.md#post-apiplaynameplayed) | The player calls this while it plays. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/suggestions/homepage`](api.md#post-apisuggestionshomepage) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/timezone`](api.md#post-apitimezone) | The web app sends the browser's own time zone. |

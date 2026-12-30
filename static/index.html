@@ -485,6 +485,25 @@
           </section>
           <section class="card">
             <div class="card-body">
+              <h3 class="card-title" data-i18n="schedules.heading"></h3>
+              <p data-i18n="schedules.description"></p>
+              <button id="schedules-new" type="button" class="btn btn-primary" data-write data-i18n="schedules.new"></button>
+              <div class="table-responsive mt-3">
+                <table id="schedules-table" class="table table-hover align-middle mb-0" data-empty="schedules.empty">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="schedules.table_name"></th>
+                      <th scope="col" data-i18n="schedules.table_parts"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="lists.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
               <h3 class="card-title" data-i18n="lists.unfinished_heading"></h3>
               <p data-i18n="lists.unfinished_description"></p>
               <div class="table-responsive">
@@ -529,6 +548,8 @@
           <p><a href="/playlists" data-i18n="lists.all_link"></a></p>
           <div id="list-tools" class="d-flex flex-wrap gap-2 mb-3" hidden>
             <button id="list-play" type="button" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> <span data-i18n="lists.play"></span></button>
+            <button id="list-play-next" type="button" class="btn btn-outline-secondary" data-write data-i18n="menu.play_next"></button>
+            <button id="list-queue" type="button" class="btn btn-outline-secondary" data-write data-i18n="menu.queue"></button>
             <button id="list-add" type="button" class="btn btn-outline-secondary" data-write data-i18n="lists.add"></button>
             <button id="list-edit" type="button" class="btn btn-outline-secondary" data-write data-i18n="lists.edit"></button>
             <button id="list-mix" type="button" class="btn btn-outline-secondary" data-write data-i18n="mixes.settings"></button>
@@ -2496,6 +2517,11 @@
         <button id="player-offer-next" type="button" class="btn btn-outline-light" data-i18n="player.offer_next"></button>
       </div>
       <div id="player-why" class="player-offer" role="group" data-i18n-attr="aria-label:skips.why_label" hidden></div>
+      <div id="player-part" class="player-part player-in-full" hidden>
+        <span id="player-part-on"></span>
+        <button id="player-part-next" type="button" class="btn btn-sm btn-outline-light"></button>
+        <span id="player-part-waits" class="player-part-waits"><span data-i18n="schedules.waiting"></span> <span id="player-part-waiting" class="player-part-waits"></span></span>
+      </div>
       <div id="player-lockbar" class="player-lockbar" hidden>
         <i class="bi bi-lock-fill" aria-hidden="true"></i>
         <input id="player-unlock" type="range" class="form-range" min="0" max="100" step="5" value="0" data-i18n-attr="aria-label:player.unlock" />
@@ -2579,6 +2605,7 @@
   <script src="/js/menu.js"></script>
   <script src="/js/mixes.js"></script>
   <script src="/js/volume.js"></script>
+  <script src="/js/schedules.js"></script>
   <script src="/js/player_youtube.js"></script>
   <script src="/js/player_media.js"></script>
   <script src="/js/player_together.js"></script>

@@ -115,7 +115,9 @@ class RoomsTest( unittest.IsolatedAsyncioTestCase ):
         await asyncio.wait_for( held , 0.5 )
 
 
-class ListsRouteTest( RoutesTestCase ):
+class ListsTestCase( RoutesTestCase ):
+    """What the tests of playlists and schedules share."""
+
     def setUp( self ) -> None:
         super().setUp()
         self.key , _ = api_keys.issue_api_key( self.store , self.user.id , "Player" , users.ROLE_USER , 3600 )
@@ -145,6 +147,8 @@ class ListsRouteTest( RoutesTestCase ):
     def tomorrow( self ) -> Any:
         return mock.patch.object( lists , "utc_now" , return_value=datetime.now( UTC ) + timedelta( days=1 ) )
 
+
+class ListsRouteTest( ListsTestCase ):
     def test_a_new_day_replaces_the_batch_and_leaves_the_keepers( self ) -> None:
         self.make( "daily" )
         self.add( D , stays="keep" )

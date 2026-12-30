@@ -19,7 +19,10 @@ const Lists = {
   init() {
     [ "lists-panel" , "list-panel" , "play-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , true ) );
     Dom.onPress( Dom.get( "lists-new" ) , () => this.create() );
+    Schedules.init();
     Dom.onPress( Dom.get( "list-play" ) , () => Player.playList( this.now.slug ) );
+    Dom.onPress( Dom.get( "list-play-next" ) , () => this.act( () => Player.enqueueList( this.now , true ) ) );
+    Dom.onPress( Dom.get( "list-queue" ) , () => this.act( () => Player.enqueueList( this.now , false ) ) );
     Dom.onPress( Dom.get( "list-add" ) , () => this.addLinks() );
     Dom.onPress( Dom.get( "list-edit" ) , () => this.edit( this.now ) );
     Dom.onPress( Dom.get( "list-mix" ) , () => Mixes.edit( this.now ) );
@@ -36,8 +39,8 @@ const Lists = {
       const rows = ( await this.items() ).filter( ( row ) => wanted.has( row.item ) );
       if ( await this.addTo( rows.map( ( row ) => ( { ...row.video , url: row.url } ) ) ) ) this.picks.clear();
     } );
-    Changes.watch( this.TOPIC , { screen: "lists" , refresh: () => this.refresh() } );
-    Changes.watch( this.TOPIC , { screen: "list" , refresh: () => this.refreshList() , hold: () => this.picks.any() } );
+    Changes.watch( this.TOPIC , { screen: "lists" , refresh: () => this.refresh() , hold: () => this.menuOpen() } );
+    Changes.watch( this.TOPIC , { screen: "list" , refresh: () => this.refreshList() , hold: () => this.picks.any() || this.menuOpen() } );
     // Another playlist's address is the same screen, which no watcher hears.
     // And what was played since is not told as a change of the lists.
     window.addEventListener( "nav" , ( event ) => {
@@ -61,10 +64,13 @@ const Lists = {
     }
   },
 
+  // A table drawn again would put another row under the pointer.
+  menuOpen() { return Boolean( document.querySelector( ".view .dropdown-menu.show" ) ); },
+
   // ---- The Playlists screen ----
 
   refresh() {
-    return Promise.all( [ this.refreshLists() , this.refreshUnfinished() , this.refreshSkipped() ] );
+    return Promise.all( [ this.refreshLists() , Schedules.refresh() , this.refreshUnfinished() , this.refreshSkipped() ] );
   },
 
   add( table , ...cells ) {
@@ -89,6 +95,7 @@ const Lists = {
         this.cell( Videos.total( list.seconds ) ),
         Dom.el( "td" , { class: "text-end" , children: [ Dom.rowActions( list.name , [
           play,
+          ...( list.count > 0 ? [ this.button( "menu.play_next" , () => this.act( () => Player.enqueueList( list , true ) ) ) , this.button( "menu.queue" , () => this.act( () => Player.enqueueList( list , false ) ) ) ] : [] ),
           this.button( "lists.edit" , () => this.edit( list ) ),
           this.button( "lists.address" , () => this.showAddress( list ) ),
           this.button( "lists.delete" , () => this.remove( list ) , "btn-outline-danger" ),

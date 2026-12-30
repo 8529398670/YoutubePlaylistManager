@@ -1,7 +1,8 @@
-// Devices of one person that have the same playlist open play in step
+// Devices of one person that have the same address open play in step
 // (app/lists/together.py): play, pause, a jump or another video on one is done
-// on all of them. Devices on different playlists have nothing to do with each
-// other.
+// on all of them. Devices on different ones have nothing to do with each other.
+// An address is a playlist's or a schedule's, and what it plays may change from
+// one playlist to the next (Player.part): the others go there too.
 //
 // The server holds one state per playlist: the item, the place, whether it
 // plays. What a person does here is said to it (say); what is heard from it is
@@ -270,7 +271,14 @@ const Together = {
         await Player.refreshQueue();
         item = Player.queue.find( ( each ) => each.entry === state.item );
       }
-      if ( !item || state !== this.state ) return;
+      if ( state !== this.state ) return;
+      if ( !item ) {
+        // It went on to another playlist. Once for each word heard, should it
+        // not be there either.
+        if ( this.sought !== state ) Player.openList( Player.part.id , state.playing );
+        this.sought = state;
+        return;
+      }
       this.quiet( 1500 );
       if ( state.playing ) this.starts();
       Player.spent = state.played;

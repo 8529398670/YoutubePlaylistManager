@@ -5796,13 +5796,23 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 | GET | [`/api/lists/{name}/mix`](#get-apilistsnamemix) | Show how a playlist fills itself | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/mix`](#post-apilistsnamemix) | Change how a playlist fills itself | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/mix/make`](#post-apilistsnamemixmake) | Make a playlist's mix anew | browser session or API key, anyone signed in |
-| POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist ready to play | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist or schedule ready to play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/playing`](#post-apilistsnameplaying) | Say which video is playing | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/skip`](#post-apilistsnameskip) | Skip a video | browser session or API key, anyone signed in |
 | GET | [`/api/lists/{name}/together`](#get-apilistsnametogether) | Hear what your other devices play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/together`](#post-apilistsnametogether) | Tell your other devices what this one plays | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/together/leave`](#post-apilistsnametogetherleave) | Stop following your other devices | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/undelete`](#post-apilistsnameundelete) | Bring back a deleted playlist | browser session or API key, anyone signed in |
+| GET | [`/api/play/{name}`](#get-apiplayname) | Show what an address plays | browser session or API key, anyone signed in |
+| POST | [`/api/play/{name}/on`](#post-apiplaynameon) | Go on to the next part | browser session or API key, anyone signed in |
+| POST | [`/api/play/{name}/played`](#post-apiplaynameplayed) | Say how much of a part was played | browser session or API key, anyone signed in |
+| POST | [`/api/play/{name}/queue`](#post-apiplaynamequeue) | Queue whole playlists | browser session or API key, anyone signed in |
+| POST | [`/api/play/{name}/queue/remove`](#post-apiplaynamequeueremove) | Take playlists out of the queue | browser session or API key, anyone signed in |
+| GET | [`/api/schedules`](#get-apischedules) | List your schedules | browser session or API key, anyone signed in |
+| POST | [`/api/schedules`](#post-apischedules) | Create a schedule | browser session or API key, anyone signed in |
+| POST | [`/api/schedules/{name}/delete`](#post-apischedulesnamedelete) | Delete a schedule | browser session or API key, anyone signed in |
+| POST | [`/api/schedules/{name}/edit`](#post-apischedulesnameedit) | Change a schedule | browser session or API key, anyone signed in |
+| POST | [`/api/schedules/{name}/undelete`](#post-apischedulesnameundelete) | Bring back a deleted schedule | browser session or API key, anyone signed in |
 | GET | [`/api/skipped`](#get-apiskipped) | List skipped videos | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/undo`](#post-apiskippedvideo_idundo) | Take back a skip | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/why`](#post-apiskippedvideo_idwhy) | Say why you skipped a video | browser session or API key, anyone signed in |
@@ -6351,14 +6361,14 @@ Takes out what the mix put in and chooses again, now. Videos you added, and thos
 
 ### POST /api/lists/{name}/open
 
-Get a playlist ready to play
+Get a playlist or schedule ready to play
 
-Takes out what is due to leave, and says which item to go on with: the one played last, or the one after it when that is over.
+Takes out what is due to leave, and says which playlist is on and which of its items to go on with: the one played last, or the one after it when that is over. A schedule goes on in the part it was in, or in the one whose time of day it is.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
-| MCP tool | None, HTTP only: The player calls this when a playlist is opened. |
+| MCP tool | None, HTTP only: The player calls this when an address is opened. |
 | Errors | 400, 401, 403, 404, 409, 429, 503 |
 
 **Parameters**
@@ -6372,13 +6382,28 @@ Takes out what is due to leave, and says which item to go on with: the one playe
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `timezone` | string | no | at most 64 characters | Your time zone, such as America/New_York, so a day ends when yours does. |
+| `timezone` | string | no | at most 60 characters | Yours, such as America/New_York, so a day begins when yours does. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+| `part` | object | yes |  |  |
+| `part.cut` | boolean | yes |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `part.ends_at` | string (date-time) or null | yes |  | When a part with a time of day of its own is next. |
+| `part.id` | string | yes |  |  |
+| `part.length` | integer | yes |  | How long the part plays, in seconds. 0: no limit. |
+| `part.name` | string | yes |  |  |
+| `part.next` | string | yes |  | The name of what plays after it. Empty: nothing. |
+| `part.played` | number | yes |  | How much of that was played. |
+| `part.queued` | boolean | yes |  | Whether a queued playlist is on, in place of what the address opens. |
+| `part.run` | string | yes |  | Names this start of the part. Empty: the playlist plays as itself. |
+| `part.schedule` | boolean | yes |  | Whether the address is a schedule's. If not, it is a playlist's. |
+| `part.slug` | string | yes |  |  |
+| `part.waiting` | array of object | yes |  | The queued playlists, the next one first. |
+| `part.waiting[].id` | string | yes |  |  |
+| `part.waiting[].name` | string | yes |  |  |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) or null | yes |  | The playlist that is on. None: everything was played. |
 
 ### POST /api/lists/{name}/playing
 
@@ -6448,7 +6473,7 @@ Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). I
 
 Hear what your other devices play
 
-Held until another of your devices with this playlist open does something, for 25 seconds at most.
+Held until another of your devices with this playlist or schedule open does something, for 25 seconds at most.
 
 |  |  |
 |---|---|
@@ -6565,6 +6590,360 @@ By its id, within 30 days.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### GET /api/play/{name}
+
+Show what an address plays
+
+Which playlist is on at a playlist's or schedule's address, how far that part is, and what waits behind it. Changes nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_playing`](mcp.md#get_playing) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `part` | object | yes |  |  |
+| `part.cut` | boolean | yes |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `part.ends_at` | string (date-time) or null | yes |  | When a part with a time of day of its own is next. |
+| `part.id` | string | yes |  |  |
+| `part.length` | integer | yes |  | How long the part plays, in seconds. 0: no limit. |
+| `part.name` | string | yes |  |  |
+| `part.next` | string | yes |  | The name of what plays after it. Empty: nothing. |
+| `part.played` | number | yes |  | How much of that was played. |
+| `part.queued` | boolean | yes |  | Whether a queued playlist is on, in place of what the address opens. |
+| `part.run` | string | yes |  | Names this start of the part. Empty: the playlist plays as itself. |
+| `part.schedule` | boolean | yes |  | Whether the address is a schedule's. If not, it is a playlist's. |
+| `part.slug` | string | yes |  |  |
+| `part.waiting` | array of object | yes |  | The queued playlists, the next one first. |
+| `part.waiting[].id` | string | yes |  |  |
+| `part.waiting[].name` | string | yes |  |  |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) or null | yes |  | The playlist that is on. None: everything was played. |
+
+### POST /api/play/{name}/on
+
+Go on to the next part
+
+Leaves the part that is on for what comes after it: a queued playlist, the next part of a schedule, or back to what was on before. When another device did so already, run is no longer the present one, and the answer only says what is on.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The player calls this when a part is over. |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `how` | string | no | one of `next`, `over`, `back`, `start`; default `next` | next: there was more in it. over: its videos ran out. back: to what the address itself plays, leaving a queued playlist. start: a schedule from its first part. |
+| `played` | number | no | 0 to 1000000 | How much of it was played so far, in seconds. |
+| `run` | string | no |  | The run of what is on, from the answer that opened it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `part` | object | yes |  |  |
+| `part.cut` | boolean | yes |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `part.ends_at` | string (date-time) or null | yes |  | When a part with a time of day of its own is next. |
+| `part.id` | string | yes |  |  |
+| `part.length` | integer | yes |  | How long the part plays, in seconds. 0: no limit. |
+| `part.name` | string | yes |  |  |
+| `part.next` | string | yes |  | The name of what plays after it. Empty: nothing. |
+| `part.played` | number | yes |  | How much of that was played. |
+| `part.queued` | boolean | yes |  | Whether a queued playlist is on, in place of what the address opens. |
+| `part.run` | string | yes |  | Names this start of the part. Empty: the playlist plays as itself. |
+| `part.schedule` | boolean | yes |  | Whether the address is a schedule's. If not, it is a playlist's. |
+| `part.slug` | string | yes |  |  |
+| `part.waiting` | array of object | yes |  | The queued playlists, the next one first. |
+| `part.waiting[].id` | string | yes |  |  |
+| `part.waiting[].name` | string | yes |  |  |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) or null | yes |  | The playlist that is on. None: everything was played. |
+
+### POST /api/play/{name}/played
+
+Say how much of a part was played
+
+So a schedule goes on where it was on every device.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The player calls this while it plays. |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `played` | number | yes | 0 to 1000000 | How much of it was played so far, in seconds. |
+| `run` | string | yes |  | The run of what is on, from the answer that opened it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/play/{name}/queue
+
+Queue whole playlists
+
+Each plays to its end once the video that is on is over, and then the playlist or schedule goes on where it was.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`queue_playlists`](mcp.md#queue_playlists) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `first` | boolean | no |  | Before the others that wait. |
+| `lists` | array of string | yes |  | The playlists to queue, by id or address. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | array of string | yes |  | What each is called in the queue, for taking it out. |
+| `part` | object | yes |  |  |
+| `part.cut` | boolean | yes |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `part.ends_at` | string (date-time) or null | yes |  | When a part with a time of day of its own is next. |
+| `part.id` | string | yes |  |  |
+| `part.length` | integer | yes |  | How long the part plays, in seconds. 0: no limit. |
+| `part.name` | string | yes |  |  |
+| `part.next` | string | yes |  | The name of what plays after it. Empty: nothing. |
+| `part.played` | number | yes |  | How much of that was played. |
+| `part.queued` | boolean | yes |  | Whether a queued playlist is on, in place of what the address opens. |
+| `part.run` | string | yes |  | Names this start of the part. Empty: the playlist plays as itself. |
+| `part.schedule` | boolean | yes |  | Whether the address is a schedule's. If not, it is a playlist's. |
+| `part.slug` | string | yes |  |  |
+| `part.waiting` | array of object | yes |  | The queued playlists, the next one first. |
+| `part.waiting[].id` | string | yes |  |  |
+| `part.waiting[].name` | string | yes |  |  |
+
+### POST /api/play/{name}/queue/remove
+
+Take playlists out of the queue
+
+They stay as they are; they only no longer wait.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`unqueue_playlists`](mcp.md#unqueue_playlists) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `waiting` | array of string | yes |  | The ids they have in the queue. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/schedules
+
+List your schedules
+
+Schedules play several playlists one after the other, each for a time or from a time of day.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_schedules`](mcp.md#list_schedules) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `schedules` | array of [`Schedule`](#schedule) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/schedules
+
+Create a schedule
+
+For example an hour of one playlist, an hour of another, and then a third until it runs out.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`create_schedule`](mcp.md#create_schedule) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `cut` | boolean | no |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `name` | string | yes | 1 to 150 characters |  |
+| `parts` | array of object | yes |  | In the order they play. |
+| `parts[].at` | string | no |  | The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over. |
+| `parts[].list` | string | yes | 1 to 100 characters | The playlist, by id or address. |
+| `parts[].seconds` | integer | no | 0 to 86400 | How long it plays, counting only what was really played. 0: until its videos run out. |
+| `repeat` | boolean | no |  | Whether it begins again after its last part. |
+| `slug` | string | no | at most 60 characters | Its address, like default-mix: it plays at /play/{slug}. Empty: from its name. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `schedule` | [`Schedule`](#schedule) | yes |  |  |
+
+### POST /api/schedules/{name}/delete
+
+Delete a schedule
+
+Its playlists stay. It can be brought back for 30 days.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`delete_schedule`](mcp.md#delete_schedule) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/schedules/{name}/edit
+
+Change a schedule
+
+Changes its name, address, parts or settings. What is not sent stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edit_schedule`](mcp.md#edit_schedule) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `cut` | boolean or null | no |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `parts` | array of object or null | no |  | All of its parts, in place of the ones it has. |
+| `parts[].at` | string | no |  | The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over. |
+| `parts[].list` | string | yes | 1 to 100 characters | The playlist, by id or address. |
+| `parts[].seconds` | integer | no | 0 to 86400 | How long it plays, counting only what was really played. 0: until its videos run out. |
+| `repeat` | boolean or null | no |  | Whether it begins again after its last part. |
+| `slug` | string | no | at most 60 characters | Its new address. An icon or bookmark of the old one stops working. |
+| `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `schedule` | [`Schedule`](#schedule) | yes |  |  |
+
+### POST /api/schedules/{name}/undelete
+
+Bring back a deleted schedule
+
+By its id, within 30 days.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undelete_schedule`](mcp.md#undelete_schedule) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `schedule` | [`Schedule`](#schedule) | yes |  |  |
 
 ### GET /api/skipped
 
@@ -8553,6 +8932,7 @@ One of these:
 | `item` | string | yes |  | Its own id in the playlist. |
 | `leaves` | string | yes | one of `keep`, `watched`, `today` | What stays comes to, with the playlist's kind. |
 | `limit` | integer | yes | 0 to 86400 | How many seconds it plays before the next video is on. It keeps its place, and goes on from there the next time. 0: to its end. |
+| `queued` | boolean | yes |  | Put in by hand to play soon. |
 | `start_at` | integer | yes | 0 to 1000000 | Where it begins the first time it plays, in seconds. After that it goes on from where it was left. |
 | `stays` | string | yes | one of ``, `keep`, `watched`, `today` | How long this video stays: for good, until it is watched, or for today. Empty: as its playlist does. |
 | `to_time` | string | yes |  | The playlist passes over it from this time of day on. |
@@ -8658,6 +9038,22 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `credential` | string | yes |  | The key's new credential, shown in this response only. The old one stopped working. |
+
+### Schedule
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cut` | boolean | yes |  | Whether the next part cuts off the video that plays. If not, it finishes first. |
+| `id` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `parts` | array of object | yes |  |  |
+| `parts[].at` | string | yes |  | The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over. |
+| `parts[].list` | string | yes |  |  |
+| `parts[].name` | string | yes |  | The playlist's name. Empty: it was deleted, and is passed over. |
+| `parts[].seconds` | integer | yes | 0 to 86400 | How long it plays, counting only what was really played. 0: until its videos run out. |
+| `repeat` | boolean | yes |  | Whether it begins again after its last part. |
+| `slug` | string | yes |  |  |
+| `updated_at` | string (date-time) or null | yes |  |  |
 
 ### Session
 

@@ -24,7 +24,7 @@ from typing import Any , Callable , Iterable , Iterator , Sequence
 from urllib.parse import unquote , urlsplit
 from zoneinfo import ZoneInfo , available_timezones
 
-from app.core.db import BUCKET_LISTS , BUCKET_LISTS_STATE , BUCKET_USERS , Record , Store , Transaction
+from app.core.db import BUCKET_LISTS , BUCKET_LISTS_STATE , BUCKET_SCHEDULES , BUCKET_USERS , Record , Store , Transaction
 from app.models import from_iso , to_iso , utc_now
 
 KIND_DAILY = "daily"
@@ -45,6 +45,7 @@ GONE_HAND = "hand"
 GONE_SKIPPED = "skipped"
 
 MAX_LISTS = 200
+MAX_SCHEDULES = 50
 MAX_ITEMS = 5000
 MAX_GONE = 300
 KEEP_DELETED = timedelta( days=30 )
@@ -102,6 +103,11 @@ class OwnList:
     mix: dict[ str , Any ] = field( default_factory=dict )
     # Newest last: { item , why , at , before }.
     gone: list[ dict[ str , Any ] ] = field( default_factory=list )
+    # Playlists queued behind this one, { id , list }, and the one of them that
+    # plays now in its place, { id , list , touched , last }, or {}. See
+    # app/lists/schedules.py.
+    waiting: list[ dict[ str , str ] ] = field( default_factory=list )
+    away: dict[ str , Any ] = field( default_factory=dict )
     created_at: datetime | None = None
     updated_at: datetime | None = None
     deleted_at: datetime | None = None
@@ -280,6 +286,16 @@ def _mine( rows: Iterable[ tuple[ Any , Record ] ] , user_id: int ) -> list[ Own
     return [ OwnList.from_record( record ) for _ , record in rows if record[ "user_id" ] == user_id and not record.get( "deleted_at" ) ]
 
 
+def mine_tx( tx: Transaction , user_id: int ) -> list[ OwnList ]:
+    return _mine( tx.all( BUCKET_LISTS ) , user_id )
+
+
+def slugs_tx( tx: Transaction , user_id: int , but: str = "" ) -> list[ str ]:
+    """The addresses a person's playlists and schedules have. but: the id of
+    one to leave out."""
+    return [ record[ "slug" ] for bucket in ( BUCKET_LISTS , BUCKET_SCHEDULES ) for _ , record in tx.all( bucket ) if record[ "user_id" ] == user_id and not record.get( "deleted_at" ) and record[ "id" ] != but ]
+
+
 def of_person( store: Store , user_id: int ) -> list[ OwnList ]:
     return sorted( _mine( store.all( BUCKET_LISTS ) , user_id ) , key=lambda each: each.name.lower() )
 
@@ -327,14 +343,18 @@ def free_slug( taken: Iterable[ str ] , name: str ) -> str:
     slug , used = slug_of( name ) , set( taken )
     if slug not in used:
         return slug
-    return next( each for each in ( f"{slug}-{n}" for n in range( 2 , MAX_LISTS + 3 ) ) if each not in used )
+    return next( each for each in ( f"{slug}-{n}" for n in range( 2 , MAX_LISTS + MAX_SCHEDULES + 3 ) ) if each not in used )
+
+
+def check_slug( slug: str , taken: Iterable[ str ] ) -> None:
+    if len( slug ) > MAX_SLUG or not SLUG.match( slug ):
+        raise ListError( "an address has only small letters, numbers and single dashes, like sleep-mix" )
+    if slug in taken:
+        raise ListError( "another playlist or schedule has that address" )
 
 
 def set_slug_tx( tx: Transaction , found: OwnList , slug: str ) -> None:
-    if len( slug ) > MAX_SLUG or not SLUG.match( slug ):
-        raise ListError( "an address has only small letters, numbers and single dashes, like sleep-mix" )
-    if any( each.slug == slug and each.id != found.id for each in _mine( tx.all( BUCKET_LISTS ) , found.user_id ) ):
-        raise ListError( "another playlist has that address" )
+    check_slug( slug , slugs_tx( tx , found.user_id , but=found.id ) )
     found.slug = slug
 
 
@@ -342,7 +362,7 @@ def create_tx( tx: Transaction , user_id: int , name: str , kind: str , items: S
     mine = _mine( tx.all( BUCKET_LISTS ) , user_id )
     if len( mine ) >= MAX_LISTS:
         raise ListError( f"at most {MAX_LISTS} playlists" )
-    made = OwnList( id=secrets.token_hex( 6 ) , user_id=user_id , name=name , slug=free_slug( ( each.slug for each in mine ) , name ) , kind=kind , created_at=utc_now() , **more )
+    made = OwnList( id=secrets.token_hex( 6 ) , user_id=user_id , name=name , slug=free_slug( slugs_tx( tx , user_id ) , name ) , kind=kind , created_at=utc_now() , **more )
     if slug:
         set_slug_tx( tx , made , slug )
     made.put_in( items )
@@ -367,7 +387,7 @@ def undelete( store: Store , user_id: int , list_id: str ) -> OwnList | None:
         found = OwnList.from_record( record )
         found.deleted_at = None
         # Its address may have been given to another one meanwhile.
-        others = [ each.slug for each in _mine( tx.all( BUCKET_LISTS ) , user_id ) if each.id != list_id ]
+        others = slugs_tx( tx , user_id , but=list_id )
         if found.slug in others:
             found.slug = free_slug( others , found.slug )
         save_tx( tx , found )

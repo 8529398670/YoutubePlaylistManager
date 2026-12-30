@@ -76,7 +76,7 @@
       "route": "POST /api/keys/self/rotate"
     },
     {
-      "reason": "The player calls this when a playlist is opened.",
+      "reason": "The player calls this when an address is opened.",
       "route": "POST /api/lists/{name}/open"
     },
     {
@@ -118,6 +118,14 @@
     {
       "reason": "Sent by the app's player while it plays.",
       "route": "POST /api/places"
+    },
+    {
+      "reason": "The player calls this when a part is over.",
+      "route": "POST /api/play/{name}/on"
+    },
+    {
+      "reason": "The player calls this while it plays.",
+      "route": "POST /api/play/{name}/played"
     },
     {
       "reason": "ProjectPortal's own call: a way in as the owner is never an agent's tool.",
@@ -2637,6 +2645,79 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Create a schedule"
+      },
+      "description": "For example an hour of one playlist, an hour of another, and then a third until it runs out.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "parts": {
+            "description": "In the order they play.",
+            "items": {
+              "properties": {
+                "at": {
+                  "description": "The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over.",
+                  "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+                  "type": "string"
+                },
+                "list": {
+                  "description": "The playlist, by id or address.",
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "seconds": {
+                  "description": "How long it plays, counting only what was really played. 0: until its videos run out.",
+                  "maximum": 86400,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "list"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "type": "array"
+          },
+          "repeat": {
+            "description": "Whether it begins again after its last part.",
+            "type": "boolean"
+          },
+          "slug": {
+            "description": "Its address, like default-mix: it plays at /play/{slug}. Empty: from its name.",
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "parts"
+        ],
+        "type": "object"
+      },
+      "name": "create_schedule",
+      "route": "POST /api/schedules",
+      "title": "Create a schedule"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Delete a playlist of your own"
       },
       "description": "It can be brought back for 30 days. Its videos keep their history and places.",
@@ -2657,6 +2738,33 @@
       "name": "delete_own_playlist",
       "route": "POST /api/lists/{name}/delete",
       "title": "Delete a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a schedule"
+      },
+      "description": "Its playlists stay. It can be brought back for 30 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "delete_schedule",
+      "route": "POST /api/schedules/{name}/delete",
+      "title": "Delete a schedule"
     },
     {
       "adminOnly": false,
@@ -2795,6 +2903,100 @@
       "name": "edit_playlist",
       "route": "POST /api/playlists/{playlist_id}/edit",
       "title": "Edit a playlist's details"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a schedule"
+      },
+      "description": "Changes its name, address, parts or settings. What is not sent stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "parts": {
+            "description": "All of its parts, in place of the ones it has.",
+            "oneOf": [
+              {
+                "items": {
+                  "properties": {
+                    "at": {
+                      "description": "The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over.",
+                      "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+                      "type": "string"
+                    },
+                    "list": {
+                      "description": "The playlist, by id or address.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "description": "How long it plays, counting only what was really played. 0: until its videos run out.",
+                      "maximum": 86400,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "list"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 24,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "description": "Whether it begins again after its last part.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "Its new address. An icon or bookmark of the old one stops working.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "title": {
+            "description": "Its new name. The address stays.",
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "edit_schedule",
+      "route": "POST /api/schedules/{name}/edit",
+      "title": "Change a schedule"
     },
     {
       "adminOnly": false,
@@ -3388,6 +3590,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show what an address plays"
+      },
+      "description": "Which playlist is on at a playlist's or schedule's address, how far that part is, and what waits behind it. Changes nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "get_playing",
+      "route": "GET /api/play/{name}",
+      "title": "Show what an address plays"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Show a playlist"
       },
       "description": "A playlist and its videos in order, a page at a time.",
@@ -3859,6 +4088,37 @@
       "name": "list_playlists",
       "route": "GET /api/playlists",
       "title": "List playlists"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List your schedules"
+      },
+      "description": "Schedules play several playlists one after the other, each for a time or from a time of day.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_schedules",
+      "route": "GET /api/schedules",
+      "title": "List your schedules"
     },
     {
       "adminOnly": false,
@@ -4497,6 +4757,49 @@
       "name": "preview_refresh",
       "route": "GET /api/playlists/{playlist_id}/managed/preview",
       "title": "Preview a refresh"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Queue whole playlists"
+      },
+      "description": "Each plays to its end once the video that is on is over, and then the playlist or schedule goes on where it was.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "description": "Before the others that wait.",
+            "type": "boolean"
+          },
+          "lists": {
+            "description": "The playlists to queue, by id or address.",
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lists",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "queue_playlists",
+      "route": "POST /api/play/{name}/queue",
+      "title": "Queue whole playlists"
     },
     {
       "adminOnly": false,
@@ -6064,6 +6367,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Bring back a deleted schedule"
+      },
+      "description": "By its id, within 30 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "undelete_schedule",
+      "route": "POST /api/schedules/{name}/undelete",
+      "title": "Bring back a deleted schedule"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Undo an edit"
       },
       "description": "Puts back what an edit changed, as an edit of its own. A deleted playlist comes back as a new one with the same videos and another address. Undoing the making of a playlist deletes it, which needs a browser session.",
@@ -6146,6 +6476,44 @@
       "name": "undo_skip",
       "route": "POST /api/skipped/{video_id}/undo",
       "title": "Take back a skip"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take playlists out of the queue"
+      },
+      "description": "They stay as they are; they only no longer wait.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The ids they have in the queue.",
+            "items": {
+              "pattern": "^[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "name": "unqueue_playlists",
+      "route": "POST /api/play/{name}/queue/remove",
+      "title": "Take playlists out of the queue"
     },
     {
       "adminOnly": false,

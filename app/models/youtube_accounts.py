@@ -186,7 +186,7 @@ def sweep( store: Store ) -> int:
     """Drop expired sign-ins under way, and the YouTube data, watch
     history and progress of accounts that no longer exist."""
     from app.library import history , places , suggestions , volumes , watched  # here: they import this module's neighbours
-    from app.lists import skips
+    from app.lists import schedules , skips
     from app.lists import store as lists
     from app.mixes import kinds
 
@@ -196,5 +196,5 @@ def sweep( store: Store ) -> int:
         if store.get( BUCKET_USERS , account.user_id ) is None:
             disconnect( store , account.user_id )
             removed += 1
-    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + skips.sweep( store ) + kinds.sweep( store ) + volumes.sweep( store )
+    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + schedules.sweep( store ) + skips.sweep( store ) + kinds.sweep( store ) + volumes.sweep( store )
     return removed

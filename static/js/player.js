@@ -57,6 +57,16 @@ const Player = {
   saidAt: 0,
   // The app's own playlist that plays, or null: { id , slug , name , lock }.
   list: null,
+  // What was opened, the playlist itself or a schedule, and how far it is: as
+  // PlayPart in app/routes/schedules.py. Null without a playlist.
+  part: null,
+  // The address that was opened last, also while it still loads.
+  address: "",
+  // Playlists queued while a video plays that is in none: their addresses.
+  then: [],
+  // Whether the next part is being asked for.
+  going: false,
+  toldPartAt: 0,
   // The item of it the server was told is playing.
   told: "",
   // Whether this playing locks, whether it is locked now, and when someone
@@ -95,6 +105,7 @@ const Player = {
     press( "player-fullscreen" , () => this.toggleFullscreen() );
     press( "player-places-button" , () => this.togglePlaces() );
     press( "player-skip" , () => this.skip() );
+    press( "player-part-next" , () => this.goOn( "next" , false ) );
     press( "player-lock" , () => this.toggleLock() );
     press( "player-strip" , () => this.touched() );
     this.initTouch();
@@ -216,6 +227,20 @@ const Player = {
     this.chosen = null;
   },
 
+  // A whole playlist, once this video is over; then what plays now goes on.
+  async enqueueList( list , next ) {
+    const words = Managed.words( next ? "schedules.plays_next" : "schedules.queued" , { name: list.name } );
+    if ( this.part ) {
+      const base = this.part.id;
+      let added = ( await Api.queueLists( base , [ list.id ] , next ) ).added;
+      Undo.record( { label: words , toast: true , undo: () => Api.unqueueLists( base , added ) , redo: async () => { added = ( await Api.queueLists( base , [ list.id ] , next ) ).added; } } );
+    } else if ( this.item ) {
+      this.then = next ? [ list.slug , ...this.then ] : [ ...this.then , list.slug ];
+      Dom.toast( words , "ok" );
+      this.paint();
+    } else Dom.toast( I18n.get( "schedules.nothing_on" ) , "ok" , { text: Managed.words( "lists.play_one" , { name: list.name } ) , run: () => this.playList( list.slug ) } );
+  },
+
   onScreen() { return [ "watch" , "play" ].includes( Nav.current() ); },
 
   onNav( screen ) {
@@ -226,12 +251,15 @@ const Player = {
     }
     const id = Nav.under();
     if ( screen === "play" && !( this.chosen && this.chosen.list && this.chosen.list.slug === id ) ) {
-      if ( this.item && this.list && this.list.slug === id && !( this.chosen && !( this.driver && this.driver.playing() ) ) ) this.setMode( "full" );
-      else this.openList( id , Boolean( this.chosen ) );
+      if ( this.item && this.address === id && !( this.chosen && !( this.driver && this.driver.playing() ) ) ) this.setMode( "full" );
+      else {
+        this.then = [];
+        this.openList( id , Boolean( this.chosen ) );
+      }
       return;
     }
     const chosen = this.chosen && ( screen === "play" || this.chosen.item && this.chosen.item.id === id ) ? this.chosen : null;
-    const same = this.item && ( screen === "play" ? this.item.entry === chosen.item.entry : this.item.id === id );
+    const same = this.item && ( screen === "play" ? this.item.entry === chosen.item.entry && this.part && this.part.slug === id : this.item.id === id );
     if ( same && ( !chosen || this.driver && this.driver.playing() ) ) {
       this.setMode( "full" );
       if ( chosen && this.screen() === "real" ) this.enterFullscreen();
@@ -241,8 +269,13 @@ const Player = {
     const item = chosen ? chosen.item : this.queue.find( ( each ) => each.id === id ) || { id: id , title: "" , channel: "" , url: "" };
     if ( chosen ) {
       this.queue = chosen.queue;
+      this.then = [];
       this.useList( chosen.list );
-      if ( chosen.list ) Together.join( chosen.list , false );
+      if ( chosen.list ) {
+        Together.join( this.part , false );
+        // Not in a queued one any more.
+        Api.goOn( this.part.id , "" , "back" , 0 ).then( () => this.refreshQueue() ).catch( () => {} );
+      }
     } else if ( !this.queue.includes( item ) ) {
       this.queue = [ item ];
       this.useList( null );
@@ -255,19 +288,19 @@ const Player = {
     // A page just loaded waits for its one tap: no browser starts a sound
     // without it.
     this.open( item , { play: Boolean( chosen ) , at: chosen ? chosen.at : undefined } );
-    // The table may show only the first of a long playlist.
-    if ( chosen && chosen.list ) this.refreshQueue();
   },
 
   // ---- The app's own playlists ----
 
-  useList( list ) {
-    if ( ( list ? list.id : "" ) === ( this.list ? this.list.id : "" ) ) {
-      this.list = list;
-      return;
-    }
-    Together.leave();
+  // part: what the server said of it. Without, the playlist was opened itself.
+  useList( list , part ) {
+    const now = list ? part || { id: list.id , slug: list.slug , name: list.name , schedule: false , run: "" , queued: false , length: 0 , played: 0 , ends_at: null , cut: false , next: "" , waiting: [] } : null;
+    if ( !now || !this.part || now.id !== this.part.id ) Together.leave();
+    const same = ( list ? list.id : "" ) === ( this.list ? this.list.id : "" );
+    this.part = now;
+    this.address = now ? now.slug : "";
     this.list = list;
+    if ( same ) return;
     this.told = "";
     this.setLocked( false );
     this.lockOn = Boolean( list && list.lock );
@@ -280,7 +313,7 @@ const Player = {
     return rows.filter( ( row ) => !row.video.gone && row.video.kind !== "upcoming" ).map( ( row ) => this.listItem( row ) );
   },
 
-  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item , limit: row.limit , startAt: row.start_at , from: row.from_time , to: row.to_time }; },
+  listItem( row ) { return { ...this.itemOf( row.video ) , url: row.url , entry: row.item , queued: row.queued , limit: row.limit , startAt: row.start_at , from: row.from_time , to: row.to_time }; },
 
   // Whether the playlist plays it at this time of day.
   inTime( item ) {
@@ -295,6 +328,7 @@ const Player = {
   following() { return this.queue.slice( this.at() + 1 ).find( ( each ) => this.inTime( each ) ); },
 
   async openList( slug , play ) {
+    this.address = slug;
     this.report( true );
     const opening = this.opening += 1;
     if ( this.driver ) this.driver.pause();
@@ -306,27 +340,25 @@ const Player = {
     Dom.text( Dom.get( "player-title" ) , I18n.get( "ui.loading" ) );
     Dom.text( Dom.get( "player-under" ) , "" );
     this.say( "" );
-    let list;
-    let items;
+    let found;
     try {
-      list = ( await Api.openList( slug , Intl.DateTimeFormat().resolvedOptions().timeZone ) ).playlist;
-      items = await this.listItems( list.id );
+      found = await this.ask( async () => this.findItem( await Api.openList( slug , Intl.DateTimeFormat().resolvedOptions().timeZone ) ) , opening );
     } catch ( error ) {
       if ( opening === this.opening ) this.nothing( error.status === 404 ? I18n.get( "lists.unknown" ) : error.message );
       return;
     }
     if ( opening !== this.opening ) return;
+    const { playlist: list , part , items , item } = found;
     if ( items.length === 0 ) {
-      this.nothing( I18n.get( "lists.nothing_to_play" ) , list.name );
+      this.nothing( I18n.get( "lists.nothing_to_play" ) , part.name );
       return;
     }
-    // From where it was left, and round to the top.
-    const from = Math.max( 0 , items.findIndex( ( each ) => each.entry === list.current ) );
-    const item = [ ...items.slice( from ) , ...items.slice( 0 , from ) ].find( ( each ) => this.inTime( each ) );
     this.queue = items;
-    this.useList( list );
-    const others = await Together.join( list , true );
+    this.useList( list , part );
+    // In step already, when the others went on to another playlist.
+    await Together.join( part , true );
     if ( opening !== this.opening ) return;
+    const others = Together.state;
     const theirs = others && Together.others.length > 0 && items.find( ( each ) => each.entry === others.item );
     if ( theirs ) {
       this.spent = others.played;
@@ -334,10 +366,126 @@ const Player = {
       return;
     }
     if ( !item ) {
-      this.nothing( I18n.get( "lists.not_now" ) , list.name );
+      this.nothing( I18n.get( "lists.not_now" ) , part.name );
       return;
     }
     this.open( item , { play: play } );
+  },
+
+  // The videos of the playlist that is on, and the one to go on with: from
+  // where it was left, and round to the top. Past parts with nothing that can
+  // play now.
+  async findItem( reply ) {
+    let found = reply;
+    for ( let n = 0; found.playlist; n += 1 ) {
+      const items = await this.listItems( found.playlist.id );
+      const from = Math.max( 0 , items.findIndex( ( each ) => each.entry === found.playlist.current ) );
+      const item = [ ...items.slice( from ) , ...items.slice( 0 , from ) ].find( ( each ) => this.inTime( each ) );
+      if ( item || !found.part.next || n >= 8 ) return { ...found , items: items , item: item };
+      found = await Api.goOn( found.part.id , found.part.run , "over" , 0 );
+    }
+    return { ...found , items: [] , item: undefined };
+  },
+
+  // ---- One part after another ----
+
+  // The time of this part of a schedule is up, by its length or the clock.
+  partIsUp() {
+    const part = this.part;
+    return Boolean( part ) && !part.queued && ( ( part.length > 0 && part.played >= part.length ) || ( Boolean( part.ends_at ) && Date.now() >= Date.parse( part.ends_at ) ) );
+  },
+
+  // Whether another playlist is on after this video, though this one has more.
+  // Single videos queued by hand go first.
+  partIsDue() {
+    const next = this.following();
+    return this.partIsUp() || Boolean( this.part && !this.part.queued && this.part.waiting.length > 0 && !( next && next.queued ) );
+  },
+
+  // Whether anything plays after this video.
+  hasNext() { return Boolean( this.following() || ( this.part && this.part.next ) || this.then.length > 0 ); },
+
+  // The video is over, or not wanted any more: what comes now. auto as in
+  // next. False when that was all.
+  onward( auto ) {
+    const next = this.following();
+    if ( this.part && ( this.partIsDue() || ( !next && ( this.part.next || this.part.run ) ) ) ) {
+      // Devices in step do not all ask: the one that leads does.
+      if ( auto && !Together.lead ) this.waitForLead( next ? "next" : "over" );
+      else this.goOn( next ? "next" : "over" , true );
+      return true;
+    }
+    if ( next ) this.go( next , auto );
+    else if ( this.then.length > 0 ) this.openList( this.then.shift() , true );
+    else return false;
+    return true;
+  },
+
+  waitForLead( how ) {
+    const opening = this.opening;
+    window.setTimeout( () => {
+      // It may have paused, or come to the end of everything.
+      if ( Together.state && !Together.state.playing ) return;
+      if ( opening === this.opening && this.part && !this.going ) this.goOn( how , true );
+    } , 5000 );
+  },
+
+  // Leaves this part for the one after it. how: see GoOn in
+  // app/routes/schedules.py. done: the video is over, and the playlist goes on
+  // after it another time.
+  async goOn( how , done ) {
+    if ( this.going || !this.part ) return;
+    this.report( true );
+    this.going = true;
+    const opening = this.opening += 1;
+    const part = this.part;
+    const next = this.following();
+    let found = null;
+    try {
+      if ( done ) await Api.playingItem( this.list.id , next ? next.entry : "" );
+      found = await this.findItem( await Api.goOn( part.id , part.run , how , part.queued ? 0 : part.played ) );
+    } catch ( error ) {
+      // Without the server it stays with this playlist.
+      part.length = 0;
+      part.ends_at = null;
+    } finally {
+      this.going = false;
+    }
+    if ( opening !== this.opening ) return;
+    if ( !found ) {
+      if ( !done ) return;
+      if ( next ) this.go( next , true );
+      else this.over();
+      return;
+    }
+    if ( !found.item ) {
+      this.part = found.part;
+      if ( this.then.length > 0 ) this.openList( this.then.shift() , true );
+      else this.over();
+      return;
+    }
+    this.queue = found.items;
+    this.useList( found.playlist , found.part );
+    this.open( found.item , { play: true } );
+  },
+
+  // Everything was played.
+  over() {
+    this.setLocked( false );
+    if ( this.driver ) this.driver.pause();
+    this.told = "";
+    this.say( I18n.get( "lists.over" ) );
+    Together.acted( false );
+    this.paint();
+  },
+
+  // Now and then, and as it stops: how much of this part was played.
+  tellPart( stopped ) {
+    const part = this.part;
+    if ( !part || !part.run || !part.fresh || ( !stopped && Date.now() - this.toldPartAt < 15000 ) ) return;
+    part.fresh = false;
+    this.toldPartAt = Date.now();
+    Api.partPlayed( part.id , part.run , part.played ).catch( () => { part.fresh = true; } );
   },
 
   // An address with nothing behind it to play.
@@ -355,18 +503,25 @@ const Player = {
   async refreshQueue() {
     const list = this.list;
     if ( !list ) return;
+    const base = this.part.id;
     let items;
     let now;
+    let part;
     try {
-      now = ( await Api.list( list.id , 0 , 1 ) ).playlist;
+      ( { playlist: now , part } = await Api.playing( base ) );
+      // Another device went on already, and says so itself.
+      if ( !now || now.id !== list.id ) return;
       items = await this.listItems( list.id );
     } catch ( error ) {
       return;
     }
-    if ( !this.item || !this.list || this.list.id !== list.id ) return;
+    if ( !this.item || !this.list || this.list.id !== list.id || this.part.id !== base || this.going ) return;
+    if ( part.run === this.part.run ) part.played = Math.max( part.played , this.part.played );
+    this.part = part;
+    this.address = part.slug;
     const here = items.findIndex( ( each ) => each.entry === this.item.entry );
     // The same object: at() looks for it.
-    if ( here >= 0 ) items[ here ] = Object.assign( this.item , { limit: items[ here ].limit , from: items[ here ].from , to: items[ here ].to } );
+    if ( here >= 0 ) items[ here ] = Object.assign( this.item , { queued: items[ here ].queued , limit: items[ here ].limit , from: items[ here ].from , to: items[ here ].to } );
     else {
       const after = this.queue.slice( this.at() + 1 ).map( ( each ) => items.findIndex( ( other ) => other.entry === each.entry ) ).find( ( at ) => at >= 0 );
       items.splice( after === undefined ? items.length : after , 0 , this.item );
@@ -393,7 +548,7 @@ const Player = {
     if ( !item || !item.entry || !list ) return;
     const at = this.driver ? this.driver.time() : 0;
     this.report( true );
-    const last = !this.following();
+    const last = !this.hasNext();
     this.next();
     try {
       await Api.skipItem( list.id , item.entry , at );
@@ -543,6 +698,21 @@ const Player = {
     return true;
   },
 
+  // Asks again for a few seconds when the server is briefly out of reach: one
+  // lost answer must not lose the place or the playlist.
+  async ask( question , opening ) {
+    for ( const wait of [ 500 , 1500 , 3000 , 0 ] ) {
+      try {
+        return await question();
+      } catch ( error ) {
+        const passing = !error.status || error.status === 429 || error.status >= 500;
+        if ( !passing || wait === 0 || opening !== this.opening ) throw error;
+        await Together.pause( wait );
+      }
+    }
+    return null;
+  },
+
   async open( item , options ) {
     this.report( true );
     const opening = this.opening += 1;
@@ -563,7 +733,7 @@ const Player = {
     this.paint();
     let place = null;
     try {
-      place = this.ahead && this.ahead.id === item.id && this.ahead.place ? this.ahead.place : await Api.place( item.id );
+      place = this.ahead && this.ahead.id === item.id && this.ahead.place ? this.ahead.place : await this.ask( () => Api.place( item.id ) , opening );
     } catch ( error ) {
       // Without the server it still plays, from the start or from what is
       // waiting here to be sent.
@@ -577,6 +747,7 @@ const Player = {
     this.spot = at;
     this.left = place ? place.trail.map( ( each ) => each.at ).reverse().filter( ( each ) => Math.abs( each - at ) > this.JOIN_SECONDS ) : [];
     if ( at > this.JOIN_SECONDS && !options.followed && !fresh ) this.say( Managed.words( place && place.guessed ? "player.resumed_guess" : "player.resumed" , { time: Videos.length( Math.floor( at ) ) } ) );
+    if ( !place && waiting === null && options.at === undefined ) this.say( I18n.get( "player.no_place" ) );
     const driver = item.url ? PlayerMedia : PlayerYouTube;
     if ( this.driver && this.driver !== driver ) this.driver.stop();
     this.driver = driver;
@@ -602,11 +773,7 @@ const Player = {
   at() { return this.queue.indexOf( this.item ); },
 
   // auto: nobody pressed anything, the one before is over.
-  next( auto ) {
-    const item = this.following();
-    if ( item ) this.go( item , auto );
-    else if ( this.driver ) this.driver.pause();
-  },
+  next( auto ) { if ( !this.onward( Boolean( auto ) ) && this.driver ) this.driver.pause(); },
 
   // Its time is up: the next one plays, and this one goes on from here
   // another time.
@@ -614,16 +781,12 @@ const Player = {
     this.spent = 0;
     this.keepSpent();
     this.report( true );
-    if ( this.following() ) {
-      this.next( true );
+    if ( this.onward( true ) ) {
       this.say( I18n.get( "player.time_up" ) );
       return;
     }
-    this.setLocked( false );
-    this.driver.pause();
-    this.say( I18n.get( "lists.over" ) );
     if ( this.list ) Api.playingItem( this.list.id , "" ).catch( () => {} );
-    this.told = "";
+    this.over();
   },
 
   // A reload does not begin the time limit again.
@@ -655,6 +818,7 @@ const Player = {
     this.leaveFullscreen();
     this.item = null;
     this.queue = [];
+    this.then = [];
     const full = Dom.get( "player" ).dataset.mode === "full";
     this.setMode( "" );
     if ( full ) this.leaveScreen();
@@ -673,14 +837,18 @@ const Player = {
     else Nav.show( Nav.landing() );
   },
 
-  expand() { if ( this.item ) Nav.go( this.list ? "/play/" + encodeURIComponent( this.list.slug ) : this.path( this.item.id ) ); },
+  expand() { if ( this.item ) Nav.go( this.part ? "/play/" + encodeURIComponent( this.part.slug ) : this.path( this.item.id ) ); },
 
   // ---- Buttons ----
 
   toggle() {
     if ( !this.driver ) return;
     if ( this.driver.playing() ) this.driver.pause();
-    else this.driver.play();
+    else {
+      // A link may come after a video: the tap counts for it too.
+      if ( this.driver !== PlayerMedia ) PlayerMedia.unlock();
+      this.driver.play();
+    }
   },
 
   seek( to ) {
@@ -759,7 +927,7 @@ const Player = {
 
   failed( code ) {
     const key = { 100: "player.error_gone" , 101: "player.error_blocked" , 150: "player.error_blocked" , media: "player.error_media" }[ code ] || "player.error_other";
-    const more = Boolean( this.following() );
+    const more = this.hasNext();
     this.say( I18n.get( key ) + ( more ? " " + I18n.get( "player.error_next" ) : "" ) );
     if ( !more ) {
       this.setLocked( false );
@@ -771,7 +939,7 @@ const Player = {
 
   // Four times a second: did it play on from the last look, or jump?
   look() {
-    if ( !this.item || !this.driver || this.loading ) return;
+    if ( !this.item || !this.driver || this.loading || this.going ) return;
     if ( this.sleepAt > 0 && Date.now() >= this.sleepAt ) this.fallAsleep();
     Together.tick();
     Volume.heed();
@@ -791,7 +959,7 @@ const Player = {
         this.stretch.end = now.place;
       }
       this.stretch.until = Date.now() / 1000;
-      if ( this.last ) this.spent += ( now.at - this.last.at ) / 1000;
+      if ( this.last ) this.countTime( ( now.at - this.last.at ) / 1000 );
       this.offerIfSettled();
     } else this.begin( now.place );
     this.last = now;
@@ -806,9 +974,21 @@ const Player = {
       this.timeUp();
       return;
     }
+    if ( this.part && this.part.cut && Together.lead && this.partIsUp() ) {
+      this.goOn( "next" , false );
+      return;
+    }
     if ( length > 0 && length - now.place < 20 ) this.lookAhead();
     // Apple's fullscreen has to be handed the next video before this one ends.
-    if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.following() && !this.sleepAtEnd ) this.ended();
+    if ( this.screen() === "apple" && length > 0 && length - now.place < this.EARLY_SECONDS && this.hasNext() && !this.sleepAtEnd ) this.ended();
+  },
+
+  // Seconds really played, for the limits of the video and of the part.
+  countTime( seconds ) {
+    this.spent += seconds;
+    if ( !this.part || !this.part.run ) return;
+    if ( !this.part.queued ) this.part.played += seconds;
+    this.part.fresh = true;
   },
 
   // The same link again, where it is.
@@ -894,6 +1074,7 @@ const Player = {
 
   // The end counts when it was played to. When a scrub landed there, it asks.
   ended() {
+    if ( this.going ) return;
     const length = this.driver.length();
     const there = this.stretch && length > 0 && length - this.stretch.end <= this.END_SECONDS;
     if ( length > 0 && !there ) this.begin( length );
@@ -907,11 +1088,9 @@ const Player = {
       this.fallAsleep();
       return;
     }
-    if ( this.following() ) this.next( true );
-    else {
-      this.setLocked( false );
-      if ( this.list ) this.say( I18n.get( "lists.over" ) );
-    }
+    if ( this.onward( true ) ) return;
+    this.setLocked( false );
+    if ( this.list ) this.say( I18n.get( "lists.over" ) );
   },
 
   newId() {
@@ -928,6 +1107,7 @@ const Player = {
     // Another device tells of this playing.
     if ( !run || !this.item || run.stretches.length === 0 || !Together.lead ) return;
     this.keepSpent();
+    this.tellPart( stopped );
     const moved = run.reported !== run.seconds + ":" + run.n;
     if ( !moved && !( stopped && !run.told ) ) return;
     run.reported = run.seconds + ":" + run.n;
@@ -1072,7 +1252,7 @@ const Player = {
       this.remember( "together" , together.value );
       if ( together.value === "off" ) Together.leave();
       // The others are asked first: this one goes to them.
-      else if ( this.list ) Together.join( this.list , true ).then( ( others ) => ( others ? Together.apply() : Together.acted( false ) ) );
+      else if ( this.part ) Together.join( this.part , true ).then( ( others ) => ( others ? Together.apply() : Together.acted( false ) ) );
       this.paint();
     } );
     const sleep = Dom.get( "player-sleep" );
@@ -1149,7 +1329,7 @@ const Player = {
     const known = place !== undefined && place > 0;
     Dom.show( Dom.get( "player-offer-back" ) , known );
     if ( known ) Dom.text( Dom.get( "player-offer-back" ) , Managed.words( "player.offer_back" , { time: Videos.length( Math.floor( place ) ) } ) );
-    Dom.show( Dom.get( "player-offer-next" ) , Boolean( this.following() ) );
+    Dom.show( Dom.get( "player-offer-next" ) , this.hasNext() );
   },
 
   paint() {
@@ -1165,7 +1345,7 @@ const Player = {
     const outside = Dom.get( "player-youtube-link" );
     Dom.show( outside , !this.item.url );
     outside.href = Videos.url( this.item.id );
-    Dom.get( "player-next" ).disabled = !this.following();
+    Dom.get( "player-next" ).disabled = !this.hasNext();
     Dom.show( Dom.get( "player-together-box" ) , Boolean( this.list ) );
     Dom.show( Dom.get( "player-skip" ) , Boolean( this.list && this.item.entry ) );
     const lock = Dom.get( "player-lock" );
@@ -1174,7 +1354,36 @@ const Player = {
     lock.querySelector( "i" ).className = this.lockOn ? "bi bi-lock-fill" : "bi bi-unlock";
     Dom.get( "player-takeback" ).disabled = this.left.length === 0;
     this.paintFullscreen();
+    this.paintPart();
     this.paintTime();
+  },
+
+  // Which part of a schedule is on, or which queued playlist, and what waits.
+  paintPart() {
+    const part = this.part;
+    const waiting = part ? part.waiting : [];
+    const shown = Boolean( part ) && ( part.schedule || part.queued || waiting.length > 0 );
+    Dom.show( Dom.get( "player-part" ) , shown );
+    if ( !shown ) return;
+    Dom.show( Dom.get( "player-part-next" ) , part.next !== "" );
+    Dom.text( Dom.get( "player-part-next" ) , Managed.words( "schedules.go_on" , { name: part.next } ) );
+    Dom.get( "player-part-waiting" ).replaceChildren( ...waiting.map( ( each ) => Dom.el( "button" , {
+      class: "btn btn-sm btn-outline-light", attrs: { type: "button" , "data-write": "" , "aria-label": Managed.words( "schedules.unqueue" , { name: each.name } ) , title: Managed.words( "schedules.unqueue" , { name: each.name } ) },
+      children: [ Dom.el( "span" , { text: each.name + " " } ) , Dom.el( "i" , { class: "bi bi-x-lg" , attrs: { "aria-hidden": "true" } } ) ],
+      on: { click: () => Api.unqueueLists( part.id , [ each.id ] ).catch( ( error ) => this.say( error.message ) ) },
+    } ) ) );
+    Dom.show( Dom.get( "player-part-waits" ) , waiting.length > 0 );
+  },
+
+  partWords() {
+    const part = this.part;
+    if ( part.queued ) return Managed.words( "schedules.from_queue" , { name: this.list.name } );
+    if ( !part.schedule ) return this.list.name;
+    const words = { schedule: part.name , name: this.list.name };
+    if ( this.partIsUp() ) return Managed.words( "schedules.on_last" , words );
+    if ( part.length > 0 ) return Managed.words( "schedules.on_left" , { ...words , minutes: Math.max( 1 , Math.ceil( ( part.length - part.played ) / 60 ) ) } );
+    if ( part.ends_at ) return Managed.words( "schedules.on_until" , { ...words , time: new Date( part.ends_at ).toLocaleTimeString( [] , { hour: "numeric" , minute: "2-digit" } ) } );
+    return Managed.words( "schedules.on" , words );
   },
 
   paintFullscreen() {
@@ -1197,6 +1406,9 @@ const Player = {
     const words = Videos.length( Math.floor( this.driver.time() ) ) + ( length > 0 ? " / " + Videos.length( Math.floor( length ) ) : "" ) + ( left ? " · " + left : "" );
     const time = Dom.get( "player-time" );
     if ( time.textContent !== words ) Dom.text( time , words );
+    if ( !this.part || Dom.get( "player-part" ).hidden ) return;
+    const part = this.partWords();
+    if ( Dom.get( "player-part-on" ).textContent !== part ) Dom.text( Dom.get( "player-part-on" ) , part );
   },
 };
 

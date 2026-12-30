@@ -2487,6 +2487,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "queued": {
+            "description": "Put in by hand to play soon.",
+            "type": "boolean"
+          },
           "start_at": {
             "description": "Where it begins the first time it plays, in seconds. After that it goes on from where it was left.",
             "maximum": 1000000,
@@ -2533,6 +2537,7 @@
           "item",
           "leaves",
           "limit",
+          "queued",
           "start_at",
           "stays",
           "to_time",
@@ -2905,6 +2910,76 @@
         },
         "required": [
           "credential"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "properties": {
+          "cut": {
+            "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "properties": {
+                "at": {
+                  "description": "The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over.",
+                  "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+                  "type": "string"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The playlist's name. Empty: it was deleted, and is passed over.",
+                  "type": "string"
+                },
+                "seconds": {
+                  "description": "How long it plays, counting only what was really played. 0: until its videos run out.",
+                  "maximum": 86400,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "at",
+                "list",
+                "name",
+                "seconds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "repeat": {
+            "description": "Whether it begins again after its last part.",
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cut",
+          "id",
+          "name",
+          "parts",
+          "repeat",
+          "slug",
+          "updated_at"
         ],
         "type": "object"
       },
@@ -18472,7 +18547,7 @@
     },
     "/api/lists/{name}/open": {
       "post": {
-        "description": "Takes out what is due to leave, and says which item to go on with: the one played last, or the one after it when that is over.",
+        "description": "Takes out what is due to leave, and says which playlist is on and which of its items to go on with: the one played last, or the one after it when that is over. A schedule goes on in the part it was in, or in the one whose time of day it is.",
         "operationId": "post_api_lists_name_open",
         "parameters": [
           {
@@ -18497,8 +18572,8 @@
                     "type": "string"
                   },
                   "timezone": {
-                    "description": "Your time zone, such as America/New_York, so a day ends when yours does.",
-                    "maxLength": 64,
+                    "description": "Yours, such as America/New_York, so a day begins when yours does.",
+                    "maxLength": 60,
                     "type": "string"
                   }
                 },
@@ -18514,11 +18589,103 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "part": {
+                      "properties": {
+                        "cut": {
+                          "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                          "type": "boolean"
+                        },
+                        "ends_at": {
+                          "description": "When a part with a time of day of its own is next.",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "length": {
+                          "description": "How long the part plays, in seconds. 0: no limit.",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "next": {
+                          "description": "The name of what plays after it. Empty: nothing.",
+                          "type": "string"
+                        },
+                        "played": {
+                          "description": "How much of that was played.",
+                          "type": "number"
+                        },
+                        "queued": {
+                          "description": "Whether a queued playlist is on, in place of what the address opens.",
+                          "type": "boolean"
+                        },
+                        "run": {
+                          "description": "Names this start of the part. Empty: the playlist plays as itself.",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "description": "Whether the address is a schedule's. If not, it is a playlist's.",
+                          "type": "boolean"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "waiting": {
+                          "description": "The queued playlists, the next one first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "cut",
+                        "ends_at",
+                        "id",
+                        "length",
+                        "name",
+                        "next",
+                        "played",
+                        "queued",
+                        "run",
+                        "schedule",
+                        "slug",
+                        "waiting"
+                      ],
+                      "type": "object"
+                    },
                     "playlist": {
-                      "$ref": "#/components/schemas/OwnPlaylist"
+                      "description": "The playlist that is on. None: everything was played.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
+                    "part",
                     "playlist"
                   ],
                   "type": "object"
@@ -18557,11 +18724,11 @@
             "apiKey": []
           }
         ],
-        "summary": "Get a playlist ready to play",
+        "summary": "Get a playlist or schedule ready to play",
         "tags": [
           "Own playlists"
         ],
-        "x-mcp-http": "The player calls this when a playlist is opened."
+        "x-mcp-http": "The player calls this when an address is opened."
       }
     },
     "/api/lists/{name}/playing": {
@@ -18771,7 +18938,7 @@
     },
     "/api/lists/{name}/together": {
       "get": {
-        "description": "Held until another of your devices with this playlist open does something, for 25 seconds at most.",
+        "description": "Held until another of your devices with this playlist or schedule open does something, for 25 seconds at most.",
         "operationId": "get_api_lists_name_together",
         "parameters": [
           {
@@ -24115,6 +24282,759 @@
         ]
       }
     },
+    "/api/play/{name}": {
+      "get": {
+        "description": "Which playlist is on at a playlist's or schedule's address, how far that part is, and what waits behind it. Changes nothing.",
+        "operationId": "get_api_play_name",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "part": {
+                      "properties": {
+                        "cut": {
+                          "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                          "type": "boolean"
+                        },
+                        "ends_at": {
+                          "description": "When a part with a time of day of its own is next.",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "length": {
+                          "description": "How long the part plays, in seconds. 0: no limit.",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "next": {
+                          "description": "The name of what plays after it. Empty: nothing.",
+                          "type": "string"
+                        },
+                        "played": {
+                          "description": "How much of that was played.",
+                          "type": "number"
+                        },
+                        "queued": {
+                          "description": "Whether a queued playlist is on, in place of what the address opens.",
+                          "type": "boolean"
+                        },
+                        "run": {
+                          "description": "Names this start of the part. Empty: the playlist plays as itself.",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "description": "Whether the address is a schedule's. If not, it is a playlist's.",
+                          "type": "boolean"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "waiting": {
+                          "description": "The queued playlists, the next one first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "cut",
+                        "ends_at",
+                        "id",
+                        "length",
+                        "name",
+                        "next",
+                        "played",
+                        "queued",
+                        "run",
+                        "schedule",
+                        "slug",
+                        "waiting"
+                      ],
+                      "type": "object"
+                    },
+                    "playlist": {
+                      "description": "The playlist that is on. None: everything was played.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "part",
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show what an address plays",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/play/{name}/on": {
+      "post": {
+        "description": "Leaves the part that is on for what comes after it: a queued playlist, the next part of a schedule, or back to what was on before. When another device did so already, run is no longer the present one, and the answer only says what is on.",
+        "operationId": "post_api_play_name_on",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "how": {
+                    "default": "next",
+                    "description": "next: there was more in it. over: its videos ran out. back: to what the address itself plays, leaving a queued playlist. start: a schedule from its first part.",
+                    "enum": [
+                      "next",
+                      "over",
+                      "back",
+                      "start"
+                    ],
+                    "type": "string"
+                  },
+                  "played": {
+                    "description": "How much of it was played so far, in seconds.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "run": {
+                    "description": "The run of what is on, from the answer that opened it.",
+                    "pattern": "^([0-9a-f]{12})?$",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "part": {
+                      "properties": {
+                        "cut": {
+                          "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                          "type": "boolean"
+                        },
+                        "ends_at": {
+                          "description": "When a part with a time of day of its own is next.",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "length": {
+                          "description": "How long the part plays, in seconds. 0: no limit.",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "next": {
+                          "description": "The name of what plays after it. Empty: nothing.",
+                          "type": "string"
+                        },
+                        "played": {
+                          "description": "How much of that was played.",
+                          "type": "number"
+                        },
+                        "queued": {
+                          "description": "Whether a queued playlist is on, in place of what the address opens.",
+                          "type": "boolean"
+                        },
+                        "run": {
+                          "description": "Names this start of the part. Empty: the playlist plays as itself.",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "description": "Whether the address is a schedule's. If not, it is a playlist's.",
+                          "type": "boolean"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "waiting": {
+                          "description": "The queued playlists, the next one first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "cut",
+                        "ends_at",
+                        "id",
+                        "length",
+                        "name",
+                        "next",
+                        "played",
+                        "queued",
+                        "run",
+                        "schedule",
+                        "slug",
+                        "waiting"
+                      ],
+                      "type": "object"
+                    },
+                    "playlist": {
+                      "description": "The playlist that is on. None: everything was played.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnPlaylist"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "part",
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Go on to the next part",
+        "tags": [
+          "Own playlists"
+        ],
+        "x-mcp-http": "The player calls this when a part is over."
+      }
+    },
+    "/api/play/{name}/played": {
+      "post": {
+        "description": "So a schedule goes on where it was on every device.",
+        "operationId": "post_api_play_name_played",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "played": {
+                    "description": "How much of it was played so far, in seconds.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "run": {
+                    "description": "The run of what is on, from the answer that opened it.",
+                    "pattern": "^([0-9a-f]{12})?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "played",
+                  "run"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say how much of a part was played",
+        "tags": [
+          "Own playlists"
+        ],
+        "x-mcp-http": "The player calls this while it plays."
+      }
+    },
+    "/api/play/{name}/queue": {
+      "post": {
+        "description": "Each plays to its end once the video that is on is over, and then the playlist or schedule goes on where it was.",
+        "operationId": "post_api_play_name_queue",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "first": {
+                    "description": "Before the others that wait.",
+                    "type": "boolean"
+                  },
+                  "lists": {
+                    "description": "The playlists to queue, by id or address.",
+                    "items": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "lists"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "added": {
+                      "description": "What each is called in the queue, for taking it out.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "part": {
+                      "properties": {
+                        "cut": {
+                          "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                          "type": "boolean"
+                        },
+                        "ends_at": {
+                          "description": "When a part with a time of day of its own is next.",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "length": {
+                          "description": "How long the part plays, in seconds. 0: no limit.",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "next": {
+                          "description": "The name of what plays after it. Empty: nothing.",
+                          "type": "string"
+                        },
+                        "played": {
+                          "description": "How much of that was played.",
+                          "type": "number"
+                        },
+                        "queued": {
+                          "description": "Whether a queued playlist is on, in place of what the address opens.",
+                          "type": "boolean"
+                        },
+                        "run": {
+                          "description": "Names this start of the part. Empty: the playlist plays as itself.",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "description": "Whether the address is a schedule's. If not, it is a playlist's.",
+                          "type": "boolean"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "waiting": {
+                          "description": "The queued playlists, the next one first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "cut",
+                        "ends_at",
+                        "id",
+                        "length",
+                        "name",
+                        "next",
+                        "played",
+                        "queued",
+                        "run",
+                        "schedule",
+                        "slug",
+                        "waiting"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "part"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Queue whole playlists",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/play/{name}/queue/remove": {
+      "post": {
+        "description": "They stay as they are; they only no longer wait.",
+        "operationId": "post_api_play_name_queue_remove",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "waiting": {
+                    "description": "The ids they have in the queue.",
+                    "items": {
+                      "pattern": "^[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "waiting"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Take playlists out of the queue",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/playlists": {
       "get": {
         "description": "Your YouTube playlists, a page at a time, as of the last sync. YouTube keeps Watch Later and History out of its API, so they are not here; your history, from Google Takeout and the browser extension, is in GET /api/history (list_history over MCP).",
@@ -26933,6 +27853,543 @@
         "summary": "Can the server do real work",
         "tags": [
           "Monitoring"
+        ]
+      }
+    },
+    "/api/schedules": {
+      "get": {
+        "description": "Schedules play several playlists one after the other, each for a time or from a time of day.",
+        "operationId": "get_api_schedules",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "schedules": {
+                      "items": {
+                        "$ref": "#/components/schemas/Schedule"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "schedules",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your schedules",
+        "tags": [
+          "Own playlists"
+        ]
+      },
+      "post": {
+        "description": "For example an hour of one playlist, an hour of another, and then a third until it runs out.",
+        "operationId": "post_api_schedules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "cut": {
+                    "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "parts": {
+                    "description": "In the order they play.",
+                    "items": {
+                      "properties": {
+                        "at": {
+                          "description": "The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over.",
+                          "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+                          "type": "string"
+                        },
+                        "list": {
+                          "description": "The playlist, by id or address.",
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "description": "How long it plays, counting only what was really played. 0: until its videos run out.",
+                          "maximum": 86400,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "list"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 24,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "repeat": {
+                    "description": "Whether it begins again after its last part.",
+                    "type": "boolean"
+                  },
+                  "slug": {
+                    "description": "Its address, like default-mix: it plays at /play/{slug}. Empty: from its name.",
+                    "maxLength": 60,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "parts"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "schedule": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a schedule",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/schedules/{name}/delete": {
+      "post": {
+        "description": "Its playlists stay. It can be brought back for 30 days.",
+        "operationId": "post_api_schedules_name_delete",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a schedule",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/schedules/{name}/edit": {
+      "post": {
+        "description": "Changes its name, address, parts or settings. What is not sent stays.",
+        "operationId": "post_api_schedules_name_edit",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "cut": {
+                    "description": "Whether the next part cuts off the video that plays. If not, it finishes first.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "parts": {
+                    "description": "All of its parts, in place of the ones it has.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "at": {
+                              "description": "The time of day it begins at, such as 21:00, whatever plays before it. Empty: once the part before is over.",
+                              "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9])?$",
+                              "type": "string"
+                            },
+                            "list": {
+                              "description": "The playlist, by id or address.",
+                              "maxLength": 100,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "seconds": {
+                              "description": "How long it plays, counting only what was really played. 0: until its videos run out.",
+                              "maximum": 86400,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "list"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 24,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "repeat": {
+                    "description": "Whether it begins again after its last part.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "slug": {
+                    "description": "Its new address. An icon or bookmark of the old one stops working.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Its new name. The address stays.",
+                    "maxLength": 150,
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "schedule": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a schedule",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/schedules/{name}/undelete": {
+      "post": {
+        "description": "By its id, within 30 days.",
+        "operationId": "post_api_schedules_name_undelete",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "schedule": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Bring back a deleted schedule",
+        "tags": [
+          "Own playlists"
         ]
       }
     },

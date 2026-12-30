@@ -9,6 +9,7 @@ You can also edit your playlists, subscriptions, likes and own channel on YouTub
 - **Player:** plays YouTube videos and direct links to audio or video in one queue, on computers, iPhone and iPad. It remembers every place you left a video at. Devices of one account that play the same playlist stay in step.
 - **Volume, captions and sound for each video:** a volume in percent of the device's own, captions on or off, and YouTube's Stable volume or Voice boost where the extension runs and YouTube offers them. An iPhone does not let a page change the volume of a YouTube video, so there the player tells you to turn it down.
 - **Playlists of its own:** kept in the app, not on YouTube. They can fill themselves every day from what you watch, and each has an address you can put on a Home Screen.
+- **Schedules and queues:** a schedule plays several playlists at one address, each for a time or from a time of day. Whole playlists can be queued behind the one that plays.
 - **Library:** search and filter the videos from every channel you subscribe to.
 - **Subscriptions and playlists:** synced from YouTube every hour, or on request. New uploads are found through YouTube's free channel feeds.
 - **Playlist editing:** create, rename, delete and re-cover playlists; add, remove, reorder, move and copy videos, one or many at a time.

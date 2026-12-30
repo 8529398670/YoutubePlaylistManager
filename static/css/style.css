@@ -957,6 +957,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
    Always dark, whatever the theme: it is a screen to watch, not a page. The
    video and the buttons share the space side by side, never one over the
    other. */
+/* A row's menu, over the small player. */
+.view .dropdown-menu { z-index: 1040; }
 .player { position: fixed; z-index: 1035; display: flex; flex-direction: column; background: #000; color: #f1f1f1; color-scheme: dark; }
 .player[hidden] { display: none; }
 .player-stage { position: relative; background: #000; }
@@ -971,6 +973,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-blocked .player-says { font-size: 1.125rem; font-weight: 600; }
 .player-offer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .player-offer[hidden] { display: none; }
+.schedule-minutes { width: 7rem; }
+.player-part, .player-part-waits { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: #b4b9bd; font-size: 0.875rem; }
+.player-part[hidden], .player-part-waits[hidden] { display: none; }
 .player-buttons { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
 .player .player-buttons .btn, .player .player-small { display: inline-flex; align-items: center; justify-content: center; gap: 0.125rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0.25rem; border: 0; border-radius: 999px; color: #f1f1f1; font-size: 1.125rem; }
 .player .player-buttons .btn:hover, .player .player-small:hover { background: #2b2f33; }
@@ -997,7 +1002,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-lockbar { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3rem; }
 .player-lockbar[hidden] { display: none; }
 .player-lockbar .form-range { flex: 1; max-width: 20rem; height: 2.75rem; }
-.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer { display: none; }
+.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer, .player-locked .player-part .btn { display: none; }
 .player .player-strip { display: none; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.25rem; border: 0; color: #b4b9bd; }
 .player-why-title { flex-basis: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .player[data-mode="full"].player-idle .player-panel > * { display: none; }

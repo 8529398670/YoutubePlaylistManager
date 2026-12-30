@@ -32,9 +32,9 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , places , volumes , watched
-from app.lists import skips
+from app.lists import schedules , skips
 from app.lists import store as lists
 from app.mixes import kinds , recipe
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
@@ -327,6 +327,44 @@ def left_lists( tx: Transaction , user: User ) -> None:
     tx.delete_where( BUCKET_LISTS , lambda _ , record: record[ "user_id" ] == user.id )
 
 
+def export_schedules( tx: Transaction , user: User , out: Any ) -> None:
+    """Its playlists by name: a copy of one has another id."""
+    names = { each.id: each.name for each in lists.mine_tx( tx , user.id ) }
+    found = sorted( ( record for _ , record in tx.all( BUCKET_SCHEDULES ) if record[ "user_id" ] == user.id and not record.get( "deleted_at" ) ) , key=lambda record: record[ "id" ] )
+    for record in found:
+        parts = [ { "list": names[ each[ "list" ] ] , "seconds": each[ "seconds" ] , "at": each[ "at" ] } for each in record[ "blocks" ] if each[ "list" ] in names ]
+        if parts:
+            out.write( { "name": record[ "name" ] , "cut": record[ "cut" ] , "repeat": record[ "repeat" ] , "parts": parts } )
+
+
+def import_schedules( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """After the lists: a part whose playlist is not there is left out."""
+    report = PartReport()
+    known = { each.name: each.id for each in reversed( lists.mine_tx( tx , user.id ) ) }
+    have = { record[ "name" ] for _ , record in tx.all( BUCKET_SCHEDULES ) if record[ "user_id" ] == user.id and not record.get( "deleted_at" ) }
+    for line in reader:
+        name , parts = _text( line.get( "name" ) , 150 ).strip() , line.get( "parts" )
+        if not name or not isinstance( parts , list ) or not all( isinstance( each , dict ) for each in parts ):
+            raise _bad( "schedules" , "a schedule needs a name and parts" )
+        blocks = [
+            { "list": known[ each[ "list" ] ] , "seconds": min( schedules.MAX_SECONDS , int( _number( each.get( "seconds" ) ) ) ) , "at": _clock_time( each.get( "at" ) ) }
+            for each in parts if isinstance( each.get( "list" ) , str ) and each[ "list" ] in known
+        ]
+        if name in have or not blocks:
+            report.skipped += 1
+            continue
+        try:
+            schedules.create_tx( tx , user.id , name , blocks , cut=bool( line.get( "cut" ) ) , repeat=bool( line.get( "repeat" ) ) )
+        except lists.ListError as error:
+            raise _bad( "schedules" , str( error ) ) from None
+        report.copied += 1
+    return report
+
+
+def left_schedules( tx: Transaction , user: User ) -> None:
+    tx.delete_where( BUCKET_SCHEDULES , lambda _ , record: record[ "user_id" ] == user.id )
+
+
 SKIP_FIELDS = ( "video" , "url" , "title" , "channel" , "duration" , "list_name" , "place" , "why" , "times" , "at" )
 
 
@@ -556,6 +594,7 @@ register_user_data( "history" , _copy_by_export( export_history , import_history
 register_user_data( "watched" , _copy_by_export( export_watched , import_watched ) , export=export_watched , import_=import_watched , left=left_watched , not_mirrored="measured for each account" )
 register_user_data( "places" , _copy_by_export( export_places , import_places ) , export=export_places , import_=import_places , left=left_places , not_mirrored="measured for each account" )
 register_user_data( "lists" , _copy_by_export( export_lists , import_lists ) , export=export_lists , import_=import_lists , left=left_lists , not_mirrored="each account's lists change as it watches" )
+register_user_data( "schedules" , _copy_by_export( export_schedules , import_schedules ) , export=export_schedules , import_=import_schedules , left=left_schedules , not_mirrored="each account's own" )
 register_user_data( "skips" , _copy_by_export( export_skips , import_skips ) , export=export_skips , import_=import_skips , left=left_skips , not_mirrored="each account's own" )
 register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , export=export_kinds , import_=import_kinds , left=left_kinds , not_mirrored="each account's own" )
 register_user_data( "volumes" , _copy_by_export( export_volumes , import_volumes ) , export=export_volumes , import_=import_volumes , left=left_volumes , not_mirrored="each account's own" )
