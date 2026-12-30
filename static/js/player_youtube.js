@@ -16,6 +16,10 @@ const PlayerYouTube = {
   inline: true,
   // Whether the frame has none of YouTube's own buttons: ours are over it.
   bare: false,
+  // Where the frame comes from. The second address is YouTube's player without
+  // the person's sign-in, so YouTube's watch history does not get the video.
+  HOSTS: { on: "https://www.youtube.com" , off: "https://www.youtube-nocookie.com" },
+  host: "",
   // Whether anything has played in this frame yet.
   started: false,
   id: "",
@@ -41,6 +45,17 @@ const PlayerYouTube = {
     return this.api;
   },
 
+  wantedHost() { return this.HOSTS[ PlayerPrefs.get( "history" ) ]; },
+  moves() { return this.host !== this.wantedHost(); },
+
+  // The history setting changed before the video first played: the new frame
+  // waits as the old one did.
+  move( item ) {
+    const next = this.waiting;
+    if ( next && next.id === item.id ) return this.load( item , next.at , next.play , this.inline );
+    return Promise.resolve();
+  },
+
   // inline is false for Apple's own fullscreen player, which only a new frame
   // can switch to.
   async load( item , at , play , inline ) {
@@ -49,6 +64,8 @@ const PlayerYouTube = {
     // played stays as it is.
     const bare = inline && PlayerPrefs.get( "buttons" ) === "over";
     if ( this.player && this.bare !== bare && !( this.started && Player.apple() ) ) this.drop();
+    // The history setting comes before that: the other address needs a new frame.
+    if ( this.player && this.moves() ) this.drop();
     this.waiting = { id: item.id , at: at , play: play };
     if ( this.player && this.inline !== inline ) this.drop();
     this.inline = inline;
@@ -59,9 +76,11 @@ const PlayerYouTube = {
     await this.loadApi();
     if ( this.player || !this.waiting ) return;
     this.bare = bare;
+    // Asked again: it can have changed while the script loaded.
+    const host = this.host = this.wantedHost();
     const query = new URLSearchParams( { enablejsapi: "1" , origin: window.location.origin , playsinline: inline ? "1" : "0" , rel: "0" , controls: bare ? "0" : "1" , start: String( Math.floor( this.waiting.at ) ) } );
     const frame = Dom.el( "iframe" , { attrs: {
-      src: "https://www.youtube.com/embed/" + encodeURIComponent( this.waiting.id ) + "?" + query,
+      src: host + "/embed/" + encodeURIComponent( this.waiting.id ) + "?" + query,
       allow: "autoplay; fullscreen; encrypted-media; picture-in-picture",
       allowfullscreen: "",
       referrerpolicy: "strict-origin-when-cross-origin",
@@ -69,7 +88,7 @@ const PlayerYouTube = {
     } } );
     Dom.get( "player-youtube" ).replaceChildren( frame );
     const first = this.waiting.id;
-    this.player = new YT.Player( frame , { events: {
+    this.player = new YT.Player( frame , { host: host , events: {
       onReady: () => {
         this.ready = true;
         this.heard( "other" );

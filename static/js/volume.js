@@ -11,7 +11,6 @@
 const Volume = {
   LEVELS: [ 100 , 80 , 60 , 40 , 20 ],
   EFFECTS: [ "" , "stable" , "voice" , "off" ],
-  YOUTUBE: "https://www.youtube.com",
   // What the video that plays is set to.
   level: 100,
   effect: "",
@@ -226,12 +225,12 @@ const Volume = {
 
   tellHelper() {
     const frame = Player.driver === PlayerYouTube && PlayerYouTube.frame();
-    if ( frame && frame.contentWindow ) frame.contentWindow.postMessage( { for: "ytpm-sound" , effect: this.wanted( "effect" ) } , this.YOUTUBE );
+    if ( frame && frame.contentWindow ) frame.contentWindow.postMessage( { for: "ytpm-sound" , effect: this.wanted( "effect" ) } , PlayerYouTube.host );
   },
 
   onHelper( event ) {
     const frame = PlayerYouTube.frame();
-    if ( event.origin !== this.YOUTUBE || !frame || event.source !== frame.contentWindow || !event.data || event.data.from !== "ytpm-sound" ) return;
+    if ( event.origin !== PlayerYouTube.host || !frame || event.source !== frame.contentWindow || !event.data || event.data.from !== "ytpm-sound" ) return;
     this.helper = { stable: event.data.stable === true , voice: event.data.voice === true };
     // For the Connections screen (connections.js).
     Player.remember( "helper" , String( Date.now() ) );

@@ -11,8 +11,11 @@ const PlayerPrefs = {
     effect: [ "" , "stable" , "voice" , "off" ],
     buttons: [ "over" , "fold" , "always" ],
     fullscreen: [ "on" , "off" ],
+    history: [ "on" , "off" ],
   },
   mine: {},
+  // Done once the server has answered the first time, or could not.
+  loaded: null,
 
   init() {
     // What it was the last time, until the server has answered.
@@ -25,7 +28,7 @@ const PlayerPrefs = {
     Dom.get( "player-prefs" ).replaceChildren( ...Object.keys( this.CHOICES ).map( ( name ) => this.row( name ) ) );
     this.paint();
     Changes.watch( "volumes" , { refresh: () => this.load() } );
-    this.load();
+    this.loaded = this.load();
   },
 
   async load() {

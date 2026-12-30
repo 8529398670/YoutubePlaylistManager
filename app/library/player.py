@@ -15,12 +15,14 @@ from app.library import volumes
 
 # captions: off is kept off, also where YouTube turns them on by itself.
 # buttons: over the video and gone after a moment, under it and folded away, or
-# always under it. fullscreen: whether playing goes there.
+# always under it. fullscreen: whether playing goes there. history: whether
+# YouTube may add what plays to its own watch history; this app keeps its own.
 CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "captions": volumes.CAPTIONS ,
     "effect": volumes.EFFECTS ,
     "buttons": ( "" , "over" , "fold" , "always" ) ,
     "fullscreen": ( "" , "on" , "off" ) ,
+    "history": ( "" , "on" , "off" ) ,
 }
 
 

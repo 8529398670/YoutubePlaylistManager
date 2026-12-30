@@ -7,7 +7,7 @@ You can also edit your playlists, subscriptions, likes and own channel on YouTub
 ## Features
 
 - **Player:** plays YouTube videos and direct links to audio or video in one queue, on computers, iPhone and iPad. It remembers every place you left a video at. Devices of one account that play the same playlist stay in step.
-- **Player settings:** captions kept off (or on), YouTube's sound setting, buttons that lie over the video and fade, and fullscreen as soon as it plays. Set them for everything on the **Player** screen, or for one playlist under **Edit playlist**. With the buttons over the video they cover YouTube's player, which YouTube's terms do not allow; the other two layouts leave it uncovered.
+- **Player settings:** captions kept off (or on), YouTube's sound setting, buttons that lie over the video and fade, fullscreen as soon as it plays, and YouTube's own watch history on or off. Set them for everything on the **Player** screen, or for one playlist under **Edit playlist**. With the buttons over the video they cover YouTube's player, which YouTube's terms do not allow; the other two layouts leave it uncovered.
 - **Volume, captions and sound for each video:** a volume in percent of the device's own, captions on or off, and YouTube's Stable volume or Voice boost where the extension runs and YouTube offers them. An iPhone does not let a page change the volume of a YouTube video, so there the player tells you to turn it down.
 - **Playlists of its own:** kept in the app, not on YouTube. They can fill themselves every day from what you watch, and each has an address you can put on a Home Screen.
 - **Schedules and queues:** a schedule plays several playlists at one address, each for a time or from a time of day. Whole playlists can be queued behind the one that plays.
@@ -77,7 +77,7 @@ The extension works in Chrome, Edge and other Chromium browsers, version 116 or 
 
 It records the videos played in that browser. Every half hour it also copies your YouTube history page, which covers your other devices. It also copies the list of videos on your YouTube homepage, for the **Today** screen. In the popup you can pause everything, or switch off either copy.
 
-From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set. Safari on iPad can do the same with a userscript: the **Connections** screen has the steps.
+From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set. With YouTube's watch history off, that needs version 1.6.0. Safari on iPad can do the same with a userscript: the **Connections** screen has the steps.
 
 Chrome does not update an unpacked extension by itself. For a new version, download it again, replace the folder's contents and press reload on `chrome://extensions`.
 

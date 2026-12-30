@@ -160,6 +160,7 @@ def set_volume( request: Request , body: SetVolume ) -> OkReply:
 
 Buttons = Annotated[ Literal[ "" , "over" , "fold" , "always" ] , Meta( description="over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over." ) ]
 Fullscreen = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on." ) ]
+YouTubeHistory = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on." ) ]
 
 
 class PlayerSettings( Reply ):
@@ -170,6 +171,7 @@ class PlayerSettings( Reply ):
     effect: Effect = ""
     buttons: Buttons = ""
     fullscreen: Fullscreen = ""
+    history: YouTubeHistory = ""
 
 
 class PlayerChanges( msgspec.Struct ):
@@ -179,6 +181,7 @@ class PlayerChanges( msgspec.Struct ):
     effect: Effect | None = None
     buttons: Buttons | None = None
     fullscreen: Fullscreen | None = None
+    history: YouTubeHistory | None = None
 
 
 class PlayerReply( Reply ):
@@ -203,6 +206,7 @@ class SetPlayer( RequestType , kw_only=True ):
     effect: Effect | None = None
     buttons: Buttons | None = None
     fullscreen: Fullscreen | None = None
+    history: YouTubeHistory | None = None
 
 
 @route(

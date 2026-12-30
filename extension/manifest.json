@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Watch Tracker",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Sends your YouTube watch history, how much of each video you watch, and your YouTube homepage to your own YouTube Playlist Manager.",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
@@ -14,7 +14,7 @@
       "run_at": "document_start"
     },
     {
-      "matches": [ "https://www.youtube.com/embed/*" ],
+      "matches": [ "https://www.youtube.com/embed/*", "https://www.youtube-nocookie.com/embed/*" ],
       "js": [ "sound.user.js" ],
       "all_frames": true,
       "world": "MAIN",

@@ -794,6 +794,8 @@ const Player = {
       // Without the server it still plays, from the start or from what is
       // waiting here to be sent.
     }
+    // On a new device: nothing may play before the history setting is known.
+    await PlayerPrefs.loaded;
     if ( opening !== this.opening ) return;
     const waiting = this.waitingSpot( item.id );
     const left = waiting !== null ? waiting : place ? place.spot : 0;
@@ -1392,9 +1394,16 @@ const Player = {
     if ( !this.item || !this.driver ) return;
     this.touched();
     this.paint();
-    // YouTube's own buttons come and go only with a new frame.
+    // YouTube's own buttons come and go only with a new frame, and so does its
+    // watch history. For the buttons alone, an iPhone or iPad keeps the frame.
+    if ( this.driver !== PlayerYouTube || !PlayerYouTube.player ) return;
     const bare = PlayerYouTube.inline && this.isOver();
-    if ( this.loading || this.driver !== PlayerYouTube || !PlayerYouTube.player || PlayerYouTube.bare === bare || ( PlayerYouTube.started && this.apple() ) ) return;
+    const moves = PlayerYouTube.moves();
+    if ( this.loading ) {
+      if ( moves ) PlayerYouTube.move( this.item ).then( () => this.paint() , ( error ) => this.say( error.message ) );
+      return;
+    }
+    if ( !moves && ( PlayerYouTube.bare === bare || ( PlayerYouTube.started && this.apple() ) ) ) return;
     this.open( this.item , { play: !this.driver.paused() , at: this.driver.time() , followed: true } );
   },
 

@@ -973,6 +973,10 @@ prefs:
   fullscreen_help: "On an iPad it works in Safari, but not in the app on the Home Screen. There, and on an iPhone, the video fills the window."
   fullscreen_on: "On"
   fullscreen_off: "Off"
+  history: "YouTube watch history"
+  history_help: "Off plays videos signed out of YouTube, so they stay out of its history and suggestions. Premium does not count there, so ads can show, and age-restricted videos do not play. This app still keeps your place and its own history."
+  history_on: "On"
+  history_off: "Off"
 
 library:
   heading: "Library"

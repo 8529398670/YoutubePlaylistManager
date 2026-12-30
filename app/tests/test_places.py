@@ -147,11 +147,13 @@ class PlacesRouteTest( RoutesTestCase ):
             self.assertEqual( status , expect , reply )
             return reply.get( "player" )
 
-        usual = { "captions": "" , "effect": "" , "buttons": "" , "fullscreen": "" }
+        usual = { "captions": "" , "effect": "" , "buttons": "" , "fullscreen": "" , "history": "" }
         self.assertEqual( ask( "GET" ) , usual )
         ask( "POST" , { "captions": "off" } )
         self.assertEqual( ask( "POST" , { "buttons": "fold" } ) , { **usual , "captions": "off" , "buttons": "fold" } )
         ask( "POST" , { "captions": "x" } , 400 )
+        self.assertEqual( ask( "POST" , { "history": "off" } )[ "history" ] , "off" )
+        ask( "POST" , { "history": "" } )
         # A video keeps its own, and the settings stay beside it.
         self.call( "POST" , "/api/volumes/v1" , key=self.key , body={ "captions": "on" } )
         self.assertEqual( ask( "POST" , { "buttons": "" } ) , { **usual , "captions": "off" } )

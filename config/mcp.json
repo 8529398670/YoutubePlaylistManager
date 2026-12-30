@@ -2879,6 +2879,18 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "history": {
+                    "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -5803,6 +5815,18 @@
           },
           "fullscreen": {
             "description": "Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "history": {
+            "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
             "enum": [
               "",
               "on",
