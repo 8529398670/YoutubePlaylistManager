@@ -557,8 +557,14 @@
             <button id="list-edit" type="button" class="btn btn-outline-secondary" data-write data-i18n="lists.edit"></button>
             <button id="list-mix" type="button" class="btn btn-outline-secondary" data-write data-i18n="mixes.settings"></button>
             <button id="list-make" type="button" class="btn btn-outline-secondary" data-write data-i18n="mixes.make" hidden></button>
+            <button id="list-link" type="button" class="btn btn-outline-secondary" data-write data-i18n="linking.button"></button>
             <button id="list-address" type="button" class="btn btn-outline-secondary" data-i18n="lists.address"></button>
             <button id="list-delete" type="button" class="btn btn-outline-danger" data-write data-i18n="lists.delete"></button>
+          </div>
+          <div id="list-link-box" class="alert d-flex flex-wrap align-items-center gap-2" hidden>
+            <span id="list-link-state" class="me-auto text-break" role="status"></span>
+            <button id="list-sync" type="button" class="btn btn-sm btn-outline-secondary" data-write data-i18n="linking.sync"></button>
+            <button id="list-sync-anyway" type="button" class="btn btn-sm btn-danger" data-write data-i18n="linking.anyway" hidden></button>
           </div>
           <section class="card">
             <div class="card-body">
@@ -2693,6 +2699,7 @@
   <script src="/js/cache.js"></script>
   <script src="/js/playlist_tools.js"></script>
   <script src="/js/lists.js"></script>
+  <script src="/js/list_link.js"></script>
   <script src="/js/discover.js"></script>
   <script src="/js/channel.js"></script>
   <script src="/js/today.js"></script>

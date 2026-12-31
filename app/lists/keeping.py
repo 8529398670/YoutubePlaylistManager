@@ -1,6 +1,7 @@
 """What changes the lists by itself: videos that were watched or whose day is
-over leave, new ones of a followed YouTube playlist come in, and Now Playing
-is brought in from YouTube the first time."""
+over leave, new ones of a followed YouTube playlist come in, those in sync with
+one are compared with it (linking.py), and Now Playing is brought in from
+YouTube the first time."""
 from __future__ import annotations
 
 from datetime import datetime , timedelta
@@ -170,6 +171,7 @@ def replace_items( playlist: owned.Playlist , items: list[ dict[ str , Any ] ] )
 
 def run_instance( store: Store ) -> tuple[ int , list[ str ] ]:
     """(how much changed, what went wrong)."""
+    from app.lists import linking
     from app.models import users
 
     count = 0
@@ -192,6 +194,13 @@ def run_instance( store: Store ) -> tuple[ int , list[ str ] ]:
                 errors.append( f"user {each.user_id}: {error}" )
     for user_id in sorted( having ):
         count += settle( store , user_id )
+    # Last, so that what has just left is known.
+    for each in list( lists.everyone( store ) ):
+        if each.link and each.user_id in people:
+            try:
+                count += linking.run( store , each.user_id , each.id ).changed
+            except Exception as error:  # noqa: BLE001 -- one that fails must not hold up the rest
+                errors.append( f"user {each.user_id}: sync: {error or type( error ).__name__}" )
     return count , errors
 
 

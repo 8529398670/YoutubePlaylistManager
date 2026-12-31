@@ -225,7 +225,7 @@ class PlansTest( unittest.TestCase ):
             playlist = owned.Playlist( "PL" , 1 , "t" , items=[ { "item": name , "video": name } for name in names ] )
             wanted = list( playlist.items )
             chance.shuffle( wanted )
-            steps = plans._arrange( playlist , wanted , 0 )
+            steps = plans.arrange( playlist , wanted , 0 )
             for step in steps:
                 names.remove( step[ "item" ] )
                 names.insert( names.index( step[ "after" ] ) + 1 if step[ "after" ] else 0 , step[ "item" ] )

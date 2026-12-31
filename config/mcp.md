@@ -96,6 +96,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
+| [`link_own_playlist`](#link_own_playlist) | [`POST /api/lists/{name}/link`](api.md#post-apilistsnamelink) | any key | Keep a playlist in sync with YouTube |
 | [`list_comments`](#list_comments) | [`GET /api/channel/comments`](api.md#get-apichannelcomments) | any key | List comments on your channel |
 | [`list_edits`](#list_edits) | [`GET /api/edits`](api.md#get-apiedits) | any key | List your edits |
 | [`list_history`](#list_history) | [`GET /api/history`](api.md#get-apihistory) | any key | List the watch history |
@@ -156,6 +157,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`split_playlist`](#split_playlist) | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) | any key | Split a playlist |
 | [`stop_edit`](#stop_edit) | [`POST /api/edits/{edit_id}/stop`](api.md#post-apieditsedit_idstop) | any key | Stop an edit |
 | [`subscribe`](#subscribe) | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) | any key | Subscribe to channels |
+| [`sync_own_playlist`](#sync_own_playlist) | [`POST /api/lists/{name}/sync`](api.md#post-apilistsnamesync) | any key | Sync a playlist with YouTube now |
 | [`tidy_playlist`](#tidy_playlist) | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) | any key | Clean up a playlist |
 | [`undelete_own_playlist`](#undelete_own_playlist) | [`POST /api/lists/{name}/undelete`](api.md#post-apilistsnameundelete) | any key | Bring back a deleted playlist |
 | [`undelete_schedule`](#undelete_schedule) | [`POST /api/schedules/{name}/undelete`](api.md#post-apischedulesnameundelete) | any key | Bring back a deleted schedule |
@@ -1713,6 +1715,25 @@ Give one of your devices a name (at most 80 characters; empty clears it). expect
 | `label` | string | yes | at most 80 characters | At most 80 characters. |
 | `session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 
+## link_own_playlist
+
+From then on, what is added, removed or moved is carried over, both ways or one way. It starts by adding what the other side does not have, and removes nothing. After that a video that leaves this playlist by itself, watched or with its day, also leaves YouTube with both and out. Direct links stay here. Changes on YouTube cost 50 units each and are in GET /api/edits, where they can be undone. Ask with preview first.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{name}/link`](api.md#post-apilistsnamelink) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+| `playlist` | string | yes | at most 200 characters | A YouTube playlist, by id or slug. Empty ends it, and both playlists stay as they are. |
+| `preview` | boolean | no |  | Only answer what it would do. Changes nothing. |
+| `way` | string | no | one of `both`, `in`, `out`; default `both` | both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way. |
+
 ## list_comments
 
 Comments on all your videos, newest first, 50 a page, read from YouTube now. You have to have allowed comments when connecting.
@@ -1842,7 +1863,7 @@ Where your account is signed in, a page at a time: id, when it started and was l
 
 ## list_own_playlists
 
-The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).
+The playlists that live in this app, by name. They change nothing on YouTube, but for one that is kept in sync (link); those on YouTube are in GET /api/playlists (list_playlists over MCP).
 
 |  |  |
 |---|---|
@@ -2840,6 +2861,23 @@ Subscribes you to channels on YouTube. Their videos come into the library with t
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `channel_ids` | array of string | yes |  |  |
+
+## sync_own_playlist
+
+Reads its YouTube playlist again and carries over what changed, without waiting for the hourly sync. One that paused goes on.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{name}/sync`](api.md#post-apilistsnamesync) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `anyway` | boolean | no |  | Also when many videos would be removed. |
+| `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 
 ## tidy_playlist
 

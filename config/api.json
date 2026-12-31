@@ -599,7 +599,8 @@
               "subscribe",
               "unsubscribe",
               "rate",
-              "undo"
+              "undo",
+              "sync"
             ],
             "type": "string"
           },
@@ -2469,6 +2470,17 @@
             ],
             "type": "string"
           },
+          "link": {
+            "description": "What it is in sync with. Null for nothing.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OwnPlaylistLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lock": {
             "description": "The player locks once this playlist plays.",
             "type": "boolean"
@@ -2515,6 +2527,7 @@
           "follow",
           "id",
           "kind",
+          "link",
           "lock",
           "mix",
           "name",
@@ -2621,6 +2634,68 @@
           "url",
           "video",
           "why"
+        ],
+        "type": "object"
+      },
+      "OwnPlaylistLink": {
+        "properties": {
+          "checked_at": {
+            "description": "When the two were compared last.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paused": {
+            "description": "Why nothing is synced now. missing: YouTube no longer lists it. managed: the app refreshes it every day. mixed: a mix fills this one. many_here, many_there: more than 20 videos and over half would be removed here or on YouTube; POST /api/lists/{name}/sync with anyway goes on. sorted: YouTube sorts it itself, so it has no order of its own. stopped: its edit was stopped. refused: YouTube refused a change. full: a playlist holds at most 5000 videos.",
+            "enum": [
+              "",
+              "missing",
+              "managed",
+              "mixed",
+              "many_here",
+              "many_there",
+              "sorted",
+              "stopped",
+              "refused",
+              "full"
+            ],
+            "type": "string"
+          },
+          "playlist": {
+            "description": "The YouTube playlist's id.",
+            "type": "string"
+          },
+          "removing": {
+            "description": "With many_here or many_there: how many would be removed.",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Changes are on their way to YouTube; GET /api/edits has them.",
+            "type": "boolean"
+          },
+          "way": {
+            "description": "both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way.",
+            "enum": [
+              "both",
+              "in",
+              "out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "checked_at",
+          "paused",
+          "playlist",
+          "removing",
+          "title",
+          "waiting",
+          "way"
         ],
         "type": "object"
       },
@@ -17052,7 +17127,7 @@
     },
     "/api/lists": {
       "get": {
-        "description": "The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).",
+        "description": "The playlists that live in this app, by name. They change nothing on YouTube, but for one that is kept in sync (link); those on YouTube are in GET /api/playlists (list_playlists over MCP).",
         "operationId": "get_api_lists",
         "parameters": [
           {
@@ -18485,6 +18560,141 @@
         ]
       }
     },
+    "/api/lists/{name}/link": {
+      "post": {
+        "description": "From then on, what is added, removed or moved is carried over, both ways or one way. It starts by adding what the other side does not have, and removes nothing. After that a video that leaves this playlist by itself, watched or with its day, also leaves YouTube with both and out. Direct links stay here. Changes on YouTube cost 50 units each and are in GET /api/edits, where they can be undone. Ask with preview first.",
+        "operationId": "post_api_lists_name_link",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "playlist": {
+                    "description": "A YouTube playlist, by id or slug. Empty ends it, and both playlists stay as they are.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "preview": {
+                    "description": "Only answer what it would do. Changes nothing.",
+                    "type": "boolean"
+                  },
+                  "way": {
+                    "default": "both",
+                    "description": "both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way.",
+                    "enum": [
+                      "both",
+                      "in",
+                      "out"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "playlist"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "here": {
+                      "description": "With preview: videos that would come in here.",
+                      "type": "integer"
+                    },
+                    "moves": {
+                      "description": "With preview: videos that would change places on YouTube.",
+                      "type": "integer"
+                    },
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    },
+                    "there": {
+                      "description": "With preview: videos that would be added on YouTube.",
+                      "type": "integer"
+                    },
+                    "units": {
+                      "description": "What that costs of the daily YouTube allowance.",
+                      "type": "integer"
+                    },
+                    "units_left": {
+                      "description": "What you can still spend today. What does not fit is made on the next days.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "here",
+                    "moves",
+                    "playlist",
+                    "there",
+                    "units",
+                    "units_left"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Keep a playlist in sync with YouTube",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
     "/api/lists/{name}/mix": {
       "get": {
         "description": "The mix of one of your own playlists: its steps, and what your watching taught it. A count, size or channel that is 0 or empty follows what was learned.",
@@ -19258,6 +19468,98 @@
           }
         ],
         "summary": "Skip a video",
+        "tags": [
+          "Own playlists"
+        ]
+      }
+    },
+    "/api/lists/{name}/sync": {
+      "post": {
+        "description": "Reads its YouTube playlist again and carries over what changed, without waiting for the hourly sync. One that paused goes on.",
+        "operationId": "post_api_lists_name_sync",
+        "parameters": [
+          {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "anyway": {
+                    "description": "Also when many videos would be removed.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlist": {
+                      "$ref": "#/components/schemas/OwnPlaylist"
+                    }
+                  },
+                  "required": [
+                    "playlist"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Sync a playlist with YouTube now",
         "tags": [
           "Own playlists"
         ]

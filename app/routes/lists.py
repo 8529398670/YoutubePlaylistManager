@@ -1,5 +1,6 @@
-"""The app's own playlists (app/lists/). Nothing here writes to YouTube: the
-playlists there are app/routes/library.py and app/routes/editing.py."""
+"""The app's own playlists (app/lists/). Only one that is kept in sync changes
+anything on YouTube; the playlists there are app/routes/library.py and
+app/routes/editing.py."""
 from __future__ import annotations
 
 from typing import Annotated , Any , Callable , ClassVar , Literal
@@ -14,12 +15,14 @@ from app.core.db import Transaction
 from app.core.security import actor_from , manager_from , scope_from
 from app.library import history , owned , places , player , watched
 from app.library.catalog import Catalog
-from app.lists import keeping , schedules , skips
+from app.lists import keeping , linking , schedules , skips
 from app.lists import store as lists
 from app.lists import together
 from app.models import to_iso , youtube_accounts
+from app.playlists import apply
 from app.playlists.job import of_person as youtube_of
 from app.routes.admin import OkReply
+from app.routes.editing import connected , start_job
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store , run
 from app.routes.library import Video , video_row
 from app.routes.places import PlayerChanges , PlayerSettings
@@ -61,6 +64,22 @@ def change( request: Request , name: str , work: Callable[ [ Transaction , lists
     return done
 
 
+Way = Annotated[ Literal[ "both" , "in" , "out" ] , Meta( description="both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way." ) ]
+
+
+class ListLink( Reply ):
+    """The YouTube playlist that one of the app's own is in sync with."""
+
+    api_name: ClassVar[ str ] = "OwnPlaylistLink"
+    playlist: Annotated[ str , Meta( description="The YouTube playlist's id." ) ]
+    title: str
+    way: Way
+    paused: Annotated[ Literal[ "" , "missing" , "managed" , "mixed" , "many_here" , "many_there" , "sorted" , "stopped" , "refused" , "full" ] , Meta( description="Why nothing is synced now. missing: YouTube no longer lists it. managed: the app refreshes it every day. mixed: a mix fills this one. many_here, many_there: more than 20 videos and over half would be removed here or on YouTube; POST /api/lists/{name}/sync with anyway goes on. sorted: YouTube sorts it itself, so it has no order of its own. stopped: its edit was stopped. refused: YouTube refused a change. full: a playlist holds at most 5000 videos." ) ]
+    removing: Annotated[ int , Meta( description="With many_here or many_there: how many would be removed." ) ]
+    waiting: Annotated[ bool , Meta( description="Changes are on their way to YouTube; GET /api/edits has them." ) ]
+    checked_at: Annotated[ DateTime | None , Meta( description="When the two were compared last." ) ]
+
+
 class ListRow( Reply ):
     """One of the app's own playlists."""
 
@@ -78,6 +97,7 @@ class ListRow( Reply ):
     lock: Annotated[ bool , Meta( description="The player locks once this playlist plays." ) ]
     player: Annotated[ PlayerSettings , Meta( description="The player's settings while it plays. Empty ones: as in GET /api/player (get_player_settings over MCP)." ) ]
     follow: Annotated[ str , Meta( description="The id of the YouTube playlist whose new videos go in here too." ) ]
+    link: Annotated[ ListLink | None , Meta( description="What it is in sync with. Null for nothing." ) ]
     mix: Annotated[ bool , Meta( description="The app fills it by itself." ) ]
     updated_at: DateTime | None
 
@@ -93,11 +113,17 @@ def seconds_of( item: lists.Item , known: dict[ str , int ] ) -> int:
     return end - item[ "start_at" ] if end > item[ "start_at" ] else whole
 
 
+def link_row( link: dict[ str , Any ] ) -> ListLink | None:
+    if not link:
+        return None
+    return ListLink( playlist=link[ "playlist" ] , title=link[ "title" ] , way=link[ "way" ] , paused=link[ "paused" ] , removing=link[ "removing" ] , waiting=bool( link[ "since" ] or link[ "edit" ] ) , checked_at=link[ "checked_at" ] or None )
+
+
 def list_row( found: lists.OwnList , known: dict[ str , int ] ) -> ListRow:
     return ListRow(
         id=found.id , name=found.name , slug=found.slug , kind=found.kind , count=len( found.items ) , seconds=sum( seconds_of( each , known ) for each in found.items ) ,
         today=sum( 1 for each in found.items if each[ "batch" ] and found.leaves( each ) == lists.STAYS_TODAY ) , current=found.current , percent=found.percent ,
-        clear_watched=found.clear_watched , lock=found.lock , player=PlayerSettings( **player.clean( found.player ) ) , follow=found.follow , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
+        clear_watched=found.clear_watched , lock=found.lock , player=PlayerSettings( **player.clean( found.player ) ) , follow=found.follow , link=link_row( found.link ) , mix=bool( found.mix ) , updated_at=to_iso( found.updated_at ) ,
     )
 
 
@@ -162,7 +188,7 @@ class ListsReply( Paged ):
 
 @route(
     "GET /api/lists" , summary="List your own playlists" ,
-    tag=TAG , description="The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP)." ,
+    tag=TAG , description="The playlists that live in this app, by name. They change nothing on YouTube, but for one that is kept in sync (link); those on YouTube are in GET /api/playlists (list_playlists over MCP)." ,
     mcp="list_own_playlists" , read_only=True ,
 )
 def list_lists( request: Request , body: Page ) -> ListsReply:
@@ -271,6 +297,8 @@ def edit_list( request: Request , body: EditList ) -> OneList:
             found.player = player.merged( found.player , { name: getattr( body.player , name ) for name in player.CHOICES } )
         if body.follow is not None and ( followed.id if followed else "" ) != found.follow:
             # Only what is added there from now on.
+            if followed and found.link:
+                raise lists.ListError( "this playlist is kept in sync with YouTube; end that first" )
             found.follow = followed.id if followed else ""
             found.followed = [ each[ "item" ] for each in followed.items ] if followed else []
 
@@ -279,6 +307,103 @@ def edit_list( request: Request , body: EditList ) -> OneList:
 
 class ListPath( RequestType ):
     name: ListName
+
+
+# -- in sync with YouTube -----------------------------------------------------
+
+
+class LinkList( RequestType , kw_only=True ):
+    name: ListName
+    playlist: Annotated[ str , Meta( max_length=200 , description="A YouTube playlist, by id or slug. Empty ends it, and both playlists stay as they are." ) ]
+    way: Way = "both"
+    preview: Annotated[ bool , Meta( description="Only answer what it would do. Changes nothing." ) ] = False
+
+
+class LinkReply( Reply ):
+    playlist: ListRow
+    here: Annotated[ int , Meta( description="With preview: videos that would come in here." ) ]
+    there: Annotated[ int , Meta( description="With preview: videos that would be added on YouTube." ) ]
+    moves: Annotated[ int , Meta( description="With preview: videos that would change places on YouTube." ) ]
+    units: Annotated[ int , Meta( description="What that costs of the daily YouTube allowance." ) ]
+    units_left: Annotated[ int , Meta( description="What you can still spend today. What does not fit is made on the next days." ) ]
+
+
+@route(
+    "POST /api/lists/{name}/link" , summary="Keep a playlist in sync with YouTube" ,
+    tag=TAG , errors=( 404 , 409 ) , description="From then on, what is added, removed or moved is carried over, both ways or one way. It starts by adding what the other side does not have, and removes nothing. After that a video that leaves this playlist by itself, watched or with its day, also leaves YouTube with both and out. Direct links stay here. Changes on YouTube cost 50 units each and are in GET /api/edits, where they can be undone. Ask with preview first." ,
+    mcp="link_own_playlist" ,
+)
+def link_list( request: Request , body: LinkList ) -> LinkReply:
+    store , user_id = get_store( request ) , me( request )
+    found = lists.called( store , user_id , body.name )
+    if found is None:
+        raise Refused( 404 , "no such playlist" )
+    playlist = None
+    if body.playlist:
+        connected( request )
+        match = owned.playlist_called( store , user_id , body.playlist )
+        if match is None:
+            raise Refused( 404 , "no such playlist on YouTube" )
+        playlist = match[ 0 ]
+        try:
+            linking.check( store , found , playlist , body.way )
+        except lists.ListError as error:
+            raise Refused( 409 , str( error ) ) from None
+    made = linking.preview( store , found , playlist , body.way ) if playlist else linking.Joined( 0 , 0 , [] )
+    if not body.preview:
+        def work( _: Transaction , now: lists.OwnList ) -> None:
+            now.link = linking.new( playlist , body.way ) if playlist else {}
+            if playlist:
+                now.follow , now.followed = "" , []
+
+        change( request , found.id , work )
+        if playlist:
+            send_on( request , linking.run( store , user_id , found.id , now=True ) )
+        found = lists.called( store , user_id , found.id ) or found
+    return LinkReply(
+        playlist=list_row( found , lengths( request , [ found ] ) ) , here=made.here , there=sum( step[ "do" ] == "add" for step in made.steps ) , moves=made.moves ,
+        units=quota.WRITE * len( made.steps ) , units_left=quota.left_for( manager_from( request ).control , quota.person_key( store.scope , user_id ) ) ,
+    )
+
+
+def send_on( request: Request , result: linking.Result ) -> None:
+    if result.changed:
+        tell( request )
+    if result.edit is not None:
+        start_job( request )
+
+
+class SyncList( RequestType , kw_only=True ):
+    name: ListName
+    anyway: Annotated[ bool , Meta( description="Also when many videos would be removed." ) ] = False
+
+
+@route(
+    "POST /api/lists/{name}/sync" , summary="Sync a playlist with YouTube now" ,
+    tag=TAG , errors=( 404 , 409 ) , description="Reads its YouTube playlist again and carries over what changed, without waiting for the hourly sync. One that paused goes on." ,
+    mcp="sync_own_playlist" ,
+)
+def sync_list( request: Request , body: SyncList ) -> OneList:
+    store , user_id = get_store( request ) , me( request )
+    found = lists.called( store , user_id , body.name )
+    if found is None:
+        raise Refused( 404 , "no such playlist" )
+    if not found.link:
+        raise Refused( 409 , "this playlist is not in sync with one on YouTube" )
+    connected( request )
+    where = found.link[ "playlist" ]
+    try:
+        # What the app has just changed there is newer here than what YouTube
+        # may answer.
+        if not owned.recently( store , user_id , where ):
+            with owned.changing( store , user_id ):
+                apply.read_again( store , youtube_of( manager_from( request ).control )( store , user_id ) , user_id , where )
+    except apply.ApplyError:
+        pass
+    except ( quota.QuotaError , oauth.SignInError , NotConnectedError , web.WebError , ApiError ) as error:
+        raise Refused( 409 , f"YouTube could not be read, so nothing was changed: {error}" ) from None
+    send_on( request , linking.run( store , user_id , found.id , anyway=body.anyway , now=True ) )
+    return one( request , lists.called( store , user_id , found.id ) or found )
 
 
 @route(

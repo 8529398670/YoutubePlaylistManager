@@ -1,7 +1,8 @@
 // The app's own playlists: the Playlists screen, with what is not finished and
 // what was skipped, and a playlist's own page. Playing them is player.js.
 //
-// They live in this app only. The ones on YouTube are library.js.
+// They live in this app only, but for one kept in sync (list_link.js). The ones
+// on YouTube are library.js.
 const Lists = {
   TOPIC: "lists",
   KINDS: [ "daily" , "watch" , "keep" ],
@@ -20,6 +21,7 @@ const Lists = {
     [ "lists-panel" , "list-panel" , "play-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , true ) );
     Dom.onPress( Dom.get( "lists-new" ) , () => this.create() );
     Schedules.init();
+    ListLink.init();
     Dom.onPress( Dom.get( "list-play" ) , () => Player.playList( this.now.slug ) );
     Dom.onPress( Dom.get( "list-play-next" ) , () => this.act( () => Player.enqueueList( this.now , true ) ) );
     Dom.onPress( Dom.get( "list-queue" ) , () => this.act( () => Player.enqueueList( this.now , false ) ) );
@@ -159,6 +161,7 @@ const Lists = {
       Dom.text( Dom.get( "list-title" ) , I18n.get( "lists.one_heading" ) );
       Dom.text( Dom.get( "list-facts" ) , "" );
       Dom.show( Dom.get( "list-tools" ) , false );
+      Dom.show( Dom.get( "list-link-box" ) , false );
     }
     const name = this.now ? this.now.id : address;
     const page = await Pager.load( "list-table" , "items" , async ( offset ) => {
@@ -178,6 +181,7 @@ const Lists = {
     Dom.text( Dom.get( "list-facts" ) , facts.join( " " ) );
     Dom.show( Dom.get( "list-tools" ) , true );
     Dom.show( Dom.get( "list-make" ) , page.playlist.mix );
+    ListLink.paint( page.playlist );
     Dom.get( "list-play" ).disabled = page.total === 0;
     this.picks.paint();
     Nav.announce( "list" );
@@ -354,7 +358,7 @@ const Lists = {
         { name: "clear_watched" , type: "checkbox" , label: I18n.get( "lists.clear_watched" ) , value: list.clear_watched },
         { name: "lock" , type: "checkbox" , label: I18n.get( "lists.lock" ) , help: I18n.get( "lists.lock_help" ) , value: list.lock },
         ...PlayerPrefs.fields( list ),
-        ...( youtube.length > 1 ? [ { name: "follow" , type: "select" , label: I18n.get( "lists.follow" ) , help: I18n.get( "lists.follow_help" ) , options: youtube , value: list.follow } ] : [] ),
+        ...( youtube.length > 1 && !list.link ? [ { name: "follow" , type: "select" , label: I18n.get( "lists.follow" ) , help: I18n.get( "lists.follow_help" ) , options: youtube , value: list.follow } ] : [] ),
       ],
       save: async ( values ) => { await Api.editList( list.id , { ...PlayerPrefs.split( values ) , slug: values.slug.trim().toLowerCase() } ); },
     } );

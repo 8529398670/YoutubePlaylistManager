@@ -403,6 +403,8 @@ const Api = {
   lists( offset )              { return this.request( "/api/lists" + this.query( { offset: offset } ) ); },
   list( name , offset , limit ) { return this.request( this.listPath( name ) + this.query( { offset: offset , limit: limit } ) ); },
   createList( values )         { return this.post( "/api/lists" , values ); },
+  linkList( name , values )    { return this.post( this.listPath( name , "/link" ) , values ); },
+  syncList( name , anyway )    { return this.post( this.listPath( name , "/sync" ) , { anyway: anyway } ); },
   editList( name , values )    { return this.post( this.listPath( name , "/edit" ) , values ); },
   deleteList( name )           { return this.post( this.listPath( name , "/delete" ) ); },
   undeleteList( id )           { return this.post( this.listPath( id , "/undelete" ) ); },

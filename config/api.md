@@ -5972,12 +5972,14 @@ With it, a person only enters their user key. It is stored encrypted and never s
 | POST | [`/api/lists/{name}/items/restore`](#post-apilistsnameitemsrestore) | Put videos back in a playlist of your own | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/stays`](#post-apilistsnameitemsstays) | Say how long videos stay | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/items/timing`](#post-apilistsnameitemstiming) | Say how long and when videos play | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/link`](#post-apilistsnamelink) | Keep a playlist in sync with YouTube | browser session or API key, anyone signed in |
 | GET | [`/api/lists/{name}/mix`](#get-apilistsnamemix) | Show how a playlist fills itself | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/mix`](#post-apilistsnamemix) | Change how a playlist fills itself | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/mix/make`](#post-apilistsnamemixmake) | Make a playlist's mix anew | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/open`](#post-apilistsnameopen) | Get a playlist or schedule ready to play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/playing`](#post-apilistsnameplaying) | Say which video is playing | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/skip`](#post-apilistsnameskip) | Skip a video | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{name}/sync`](#post-apilistsnamesync) | Sync a playlist with YouTube now | browser session or API key, anyone signed in |
 | GET | [`/api/lists/{name}/together`](#get-apilistsnametogether) | Hear what your other devices play | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/together`](#post-apilistsnametogether) | Tell your other devices what this one plays | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{name}/together/leave`](#post-apilistsnametogetherleave) | Stop following your other devices | browser session or API key, anyone signed in |
@@ -6061,7 +6063,7 @@ Corrects what the mixes take a video, or its whole channel, for. It holds until 
 
 List your own playlists
 
-The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).
+The playlists that live in this app, by name. They change nothing on YouTube, but for one that is kept in sync (link); those on YouTube are in GET /api/playlists (list_playlists over MCP).
 
 |  |  |
 |---|---|
@@ -6450,6 +6452,44 @@ For single videos in a playlist: a time limit after which the next one plays, wh
 |---|---|---|---|---|
 | `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
 
+### POST /api/lists/{name}/link
+
+Keep a playlist in sync with YouTube
+
+From then on, what is added, removed or moved is carried over, both ways or one way. It starts by adding what the other side does not have, and removes nothing. After that a video that leaves this playlist by itself, watched or with its day, also leaves YouTube with both and out. Direct links stay here. Changes on YouTube cost 50 units each and are in GET /api/edits, where they can be undone. Ask with preview first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`link_own_playlist`](mcp.md#link_own_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `playlist` | string | yes | at most 200 characters | A YouTube playlist, by id or slug. Empty ends it, and both playlists stay as they are. |
+| `preview` | boolean | no |  | Only answer what it would do. Changes nothing. |
+| `way` | string | no | one of `both`, `in`, `out`; default `both` | both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `here` | integer | yes |  | With preview: videos that would come in here. |
+| `moves` | integer | yes |  | With preview: videos that would change places on YouTube. |
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+| `there` | integer | yes |  | With preview: videos that would be added on YouTube. |
+| `units` | integer | yes |  | What that costs of the daily YouTube allowance. |
+| `units_left` | integer | yes |  | What you can still spend today. What does not fit is made on the next days. |
+
 ### GET /api/lists/{name}/mix
 
 Show how a playlist fills itself
@@ -6653,6 +6693,37 @@ Collects it with the skipped videos (GET /api/skipped, list_skipped over MCP). I
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `item` | string | yes |  |  |
 | `why` | string | no | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | [`OwnPlaylist`](#ownplaylist) | yes |  |  |
+
+### POST /api/lists/{name}/sync
+
+Sync a playlist with YouTube now
+
+Reads its YouTube playlist again and carries over what changed, without waiting for the hourly sync. One that paused goes on.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sync_own_playlist`](mcp.md#sync_own_playlist) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `anyway` | boolean | no |  | Also when many videos would be removed. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
 
@@ -8797,7 +8868,7 @@ The shapes the routes above refer to by name.
 | `changes[].why` | string | yes |  | For tidying: duplicates, gone, watched, shorts or old. |
 | `error` | string | yes |  | What it waits for, or why it stopped. |
 | `id` | string | yes |  |  |
-| `kind` | string | yes | one of `create`, `edit`, `delete`, `add`, `remove`, `move`, `send`, `copy`, `tidy`, `sort`, `split`, `merge`, `subscribe`, `unsubscribe`, `rate`, `undo` |  |
+| `kind` | string | yes | one of `create`, `edit`, `delete`, `add`, `remove`, `move`, `send`, `copy`, `tidy`, `sort`, `split`, `merge`, `subscribe`, `unsubscribe`, `rate`, `undo`, `sync` |  |
 | `left` | integer | yes |  |  |
 | `made` | integer | yes |  |  |
 | `refused` | integer | yes |  |  |
@@ -9261,6 +9332,7 @@ One of these:
 | `follow` | string | yes |  | The id of the YouTube playlist whose new videos go in here too. |
 | `id` | string | yes |  |  |
 | `kind` | string | yes | one of `daily`, `watch`, `keep` | daily: each day's videos leave when the next day's go in, keepers stay. watch: a video leaves once it is watched. keep: nothing leaves by itself. |
+| `link` | [`OwnPlaylistLink`](#ownplaylistlink) or null | yes |  | What it is in sync with. Null for nothing. |
 | `lock` | boolean | yes |  | The player locks once this playlist plays. |
 | `mix` | boolean | yes |  | The app fills it by itself. |
 | `name` | string | yes |  |  |
@@ -9288,6 +9360,18 @@ One of these:
 | `url` | string | yes |  | For a direct link to a sound or video file. Empty for YouTube. |
 | `video` | [`Video`](#video) | yes |  |  |
 | `why` | [`MixReason`](#mixreason) or null | yes |  | Null when no mix put it in. |
+
+### OwnPlaylistLink
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `checked_at` | string (date-time) or null | yes |  | When the two were compared last. |
+| `paused` | string | yes | one of ``, `missing`, `managed`, `mixed`, `many_here`, `many_there`, `sorted`, `stopped`, `refused`, `full` | Why nothing is synced now. missing: YouTube no longer lists it. managed: the app refreshes it every day. mixed: a mix fills this one. many_here, many_there: more than 20 videos and over half would be removed here or on YouTube; POST /api/lists/{name}/sync with anyway goes on. sorted: YouTube sorts it itself, so it has no order of its own. stopped: its edit was stopped. refused: YouTube refused a change. full: a playlist holds at most 5000 videos. |
+| `playlist` | string | yes |  | The YouTube playlist's id. |
+| `removing` | integer | yes |  | With many_here or many_there: how many would be removed. |
+| `title` | string | yes |  |  |
+| `waiting` | boolean | yes |  | Changes are on their way to YouTube; GET /api/edits has them. |
+| `way` | string | yes | one of `both`, `in`, `out` | both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way. |
 
 ### PlannedVideo
 

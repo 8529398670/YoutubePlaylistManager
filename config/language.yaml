@@ -1128,7 +1128,7 @@ subscriptions:
 # The app's own playlists.
 lists:
   heading: "Playlists"
-  description: "Your own playlists. They live in this app and never change anything on YouTube."
+  description: "Your own playlists. They live in this app and change nothing on YouTube, but for those you keep in sync with a playlist there."
   list_heading: "Your playlists"
   new: "New playlist"
   empty: "No playlists yet. Make one, or copy one from YouTube."
@@ -1228,6 +1228,45 @@ lists:
   nothing_to_play: "Nothing in this playlist to play."
   over: "That was the last one."
   not_now: "Nothing in this playlist plays at this time of day."
+
+# One of the app's own playlists kept in sync with one on YouTube
+# (static/js/list_link.js).
+linking:
+  button: "Sync with YouTube"
+  heading: "Sync with YouTube"
+  continue: "Continue"
+  playlist: "YouTube playlist"
+  none: "None"
+  no_youtube: "There is no YouTube playlist to choose. Connect YouTube on the Connections screen first."
+  way: "Direction"
+  way_both: "Both ways"
+  way_in: "Only from YouTube to this playlist"
+  way_out: "Only from this playlist to YouTube"
+  way_help: "What is added, removed or moved is carried over. When both sides moved the same video, YouTube's order wins. Direct links stay here."
+  confirm: "Keep this playlist in sync with {title}?"
+  confirm_here: "Videos that come in here now: {count}."
+  confirm_there: "Videos added on YouTube now: {count}, for {units} of the {left} YouTube units left today."
+  confirm_leaves: "Nothing is removed now. After this, a video that leaves this playlist also leaves YouTube, also when it was watched or its day is over."
+  started: "In sync from now on."
+  end_confirm: "Stop syncing with {title}? Both playlists stay as they are."
+  ended: "No longer in sync."
+  state_both: "In sync with {title}, both ways."
+  state_in: "Takes changes from {title} on YouTube."
+  state_out: "Sends changes to {title} on YouTube."
+  waiting: "Changes are on their way to YouTube."
+  sync: "Sync now"
+  anyway: "Remove them"
+  synced: "Both are the same now."
+  sending: "Sending the changes to YouTube."
+  paused_missing: "Paused: that playlist is no longer on YouTube."
+  paused_managed: "Paused: the app refreshes that YouTube playlist every day."
+  paused_mixed: "Paused: a mix fills this playlist."
+  paused_many_here: "Paused: {count} videos were removed on YouTube. Remove them here too?"
+  paused_many_there: "Paused: {count} videos were removed here. Remove them on YouTube too?"
+  paused_sorted: "Paused: YouTube sorts that playlist by itself. Set its sorting to Manual on YouTube, then sync."
+  paused_stopped: "Paused: you stopped its changes on the Edits screen."
+  paused_refused: "Paused: YouTube refused a change. The Edits screen says why."
+  paused_full: "Paused: a playlist holds at most 5,000 videos."
 
 # Playlists that play one after the other.
 schedules:
@@ -1440,6 +1479,7 @@ edits:
   kind_unsubscribe: "Unsubscribe"
   kind_rate: "Like or unlike"
   kind_undo: "Undo"
+  kind_sync: "Sync with your playlist"
   do_create: "New playlist:"
   do_update: "Edit:"
   do_delete: "Delete playlist:"

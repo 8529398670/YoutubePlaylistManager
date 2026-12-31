@@ -43,6 +43,8 @@ GONE_WATCHED = "watched"
 GONE_DAY = "day"
 GONE_HAND = "hand"
 GONE_SKIPPED = "skipped"
+# Removed on YouTube, from a playlist kept in sync.
+GONE_YOUTUBE = "youtube"
 
 MAX_LISTS = 200
 MAX_SCHEDULES = 50
@@ -102,6 +104,9 @@ class OwnList:
     # were seen already.
     follow: str = ""
     followed: list[ str ] = field( default_factory=list )
+    # The YouTube playlist it is kept in sync with, {} for none. It is that or
+    # follow, not both. See app/lists/linking.py.
+    link: dict[ str , Any ] = field( default_factory=dict )
     # How the app fills this list by itself, {} when it does not. See
     # app/mixes/recipe.py.
     mix: dict[ str , Any ] = field( default_factory=dict )

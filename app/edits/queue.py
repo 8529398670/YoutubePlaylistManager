@@ -40,7 +40,7 @@ class Edit:
     id: str
     user_id: int
     # What was asked for: create, edit, delete, add, remove, move, copy, send,
-    # tidy, sort, split, merge, subscribe, unsubscribe, rate or undo.
+    # tidy, sort, split, merge, subscribe, unsubscribe, rate, undo or sync.
     kind: str
     # What it is about, to show: a playlist's title, a channel's, a video's.
     about: str

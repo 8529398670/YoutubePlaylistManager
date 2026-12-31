@@ -68,11 +68,8 @@ def remove( playlist: owned.Playlist , entries: Sequence[ str ] ) -> list[ Step 
     return _remove( playlist , picked( playlist , entries ) )
 
 
-def _arrange( playlist: owned.Playlist , wanted: Sequence[ Item ] , start: int ) -> list[ Step ]:
-    """The fewest moves that put the entries from start on in this order: the
-    longest run already in order stays, and the others go into it."""
-    now = { item[ "item" ]: n for n , item in enumerate( playlist.items ) }
-    places = [ now[ item[ "item" ] ] for item in wanted ]
+def staying( places: Sequence[ int ] ) -> set[ int ]:
+    """Which of these are in the longest run that is in order already."""
     tails: list[ int ] = []
     holders: list[ int ] = []
     before = [ -1 ] * len( places )
@@ -89,6 +86,15 @@ def _arrange( playlist: owned.Playlist , wanted: Sequence[ Item ] , start: int )
     while n >= 0:
         stays.add( n )
         n = before[ n ]
+    return stays
+
+
+def arrange( playlist: owned.Playlist , wanted: Sequence[ Item ] , start: int ) -> list[ Step ]:
+    """The fewest moves that put the entries from start on in this order: the
+    longest run already in order stays, and the others go into it."""
+    now = { item[ "item" ]: n for n , item in enumerate( playlist.items ) }
+    places = [ now[ item[ "item" ] ] for item in wanted ]
+    stays = staying( places )
     steps: list[ Step ] = []
     after = playlist.items[ start - 1 ][ "item" ] if start else ""
     for n , item in enumerate( wanted ):
@@ -104,7 +110,7 @@ def move( playlist: owned.Playlist , entries: Sequence[ str ] , after: str ) -> 
     ids = { item[ "item" ] for item in moving }
     rest = [ item for item in playlist.items if item[ "item" ] not in ids ]
     at = 0 if after == "" else next( n for n , item in enumerate( rest ) if item[ "item" ] == after ) + 1
-    return _arrange( playlist , [ *rest[ :at ] , *moving , *rest[ at: ] ] , 0 )
+    return arrange( playlist , [ *rest[ :at ] , *moving , *rest[ at: ] ] , 0 )
 
 
 def sort( store: Store , playlist: owned.Playlist , by: str , descending: bool , seed: int = 0 ) -> list[ Step ]:
@@ -114,9 +120,9 @@ def sort( store: Store , playlist: owned.Playlist , by: str , descending: bool ,
     if by == "random":
         wanted = list( items )
         random.Random( seed ).shuffle( wanted )
-        return _arrange( playlist , wanted , start )
+        return arrange( playlist , wanted , start )
     if by == "reverse":
-        return _arrange( playlist , items[ ::-1 ] , start )
+        return arrange( playlist , items[ ::-1 ] , start )
     known = Catalog( store ).videos( item[ "video" ] for item in items )
     seen = watched.of_videos( store , playlist.user_id , [ item[ "video" ] for item in items ] ) if by == "watched" else {}
     keys: dict[ str , Callable[ [ Item , Mapping[ str , Any ] ] , Any ] ] = {
@@ -131,7 +137,7 @@ def sort( store: Store , playlist: owned.Playlist , by: str , descending: bool ,
     keyed = [ ( keys[ by ]( item , known.get( item[ "video" ] ) or {} ) , item ) for item in items ]
     # What has no value to sort by goes last, whichever way it runs.
     known_ones = sorted( ( pair for pair in keyed if pair[ 0 ] is not None ) , key=lambda pair: pair[ 0 ] , reverse=descending )
-    return _arrange( playlist , [ *( item for _ , item in known_ones ) , *( item for key , item in keyed if key is None ) ] , start )
+    return arrange( playlist , [ *( item for _ , item in known_ones ) , *( item for key , item in keyed if key is None ) ] , start )
 
 
 def tidy( store: Store , playlist: owned.Playlist , what: Sequence[ str ] , percent: int , days: int ) -> tuple[ list[ Step ] , dict[ str , str ] ]:

@@ -3926,6 +3926,53 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Keep a playlist in sync with YouTube"
+      },
+      "description": "From then on, what is added, removed or moved is carried over, both ways or one way. It starts by adding what the other side does not have, and removes nothing. After that a video that leaves this playlist by itself, watched or with its day, also leaves YouTube with both and out. Direct links stay here. Changes on YouTube cost 50 units each and are in GET /api/edits, where they can be undone. Ask with preview first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "playlist": {
+            "description": "A YouTube playlist, by id or slug. Empty ends it, and both playlists stay as they are.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "preview": {
+            "description": "Only answer what it would do. Changes nothing.",
+            "type": "boolean"
+          },
+          "way": {
+            "default": "both",
+            "description": "both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way.",
+            "enum": [
+              "both",
+              "in",
+              "out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "playlist"
+        ],
+        "type": "object"
+      },
+      "name": "link_own_playlist",
+      "route": "POST /api/lists/{name}/link",
+      "title": "Keep a playlist in sync with YouTube"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "List comments on your channel"
       },
@@ -4200,7 +4247,7 @@
         "readOnlyHint": true,
         "title": "List your own playlists"
       },
-      "description": "The playlists that live in this app, by name. They are never written to YouTube; those on YouTube are in GET /api/playlists (list_playlists over MCP).",
+      "description": "The playlists that live in this app, by name. They change nothing on YouTube, but for one that is kept in sync (link); those on YouTube are in GET /api/playlists (list_playlists over MCP).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -6795,6 +6842,37 @@
       "name": "subscribe",
       "route": "POST /api/subscriptions/add",
       "title": "Subscribe to channels"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Sync a playlist with YouTube now"
+      },
+      "description": "Reads its YouTube playlist again and carries over what changed, without waiting for the hourly sync. One that paused goes on.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "anyway": {
+            "description": "Also when many videos would be removed.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The playlist's id or address, from GET /api/lists (list_own_playlists over MCP).",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "sync_own_playlist",
+      "route": "POST /api/lists/{name}/sync",
+      "title": "Sync a playlist with YouTube now"
     },
     {
       "adminOnly": false,

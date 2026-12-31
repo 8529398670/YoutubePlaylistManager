@@ -63,7 +63,7 @@ class EditRow( Reply ):
 
     api_name: ClassVar[ str ] = "Edit"
     id: str
-    kind: Literal[ "create" , "edit" , "delete" , "add" , "remove" , "move" , "send" , "copy" , "tidy" , "sort" , "split" , "merge" , "subscribe" , "unsubscribe" , "rate" , "undo" ]
+    kind: Literal[ "create" , "edit" , "delete" , "add" , "remove" , "move" , "send" , "copy" , "tidy" , "sort" , "split" , "merge" , "subscribe" , "unsubscribe" , "rate" , "undo" , "sync" ]
     about: str
     at: DateTime
     state: Annotated[ Literal[ "waiting" , "done" , "stopped" ] , Meta( description="waiting: being made, or going on at retry_at." ) ]
