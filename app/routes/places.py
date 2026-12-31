@@ -220,6 +220,9 @@ Fullscreen = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whethe
 YouTubeHistory = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on." ) ]
 
 
+InStep = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on." ) ]
+
+
 class PlayerSettings( Reply ):
     """How the player behaves. Empty in a playlist: as the person's own settings say."""
 
@@ -231,6 +234,7 @@ class PlayerSettings( Reply ):
     design: Design = ""
     fullscreen: Fullscreen = ""
     history: YouTubeHistory = ""
+    together: InStep = ""
 
 
 class PlayerChanges( msgspec.Struct ):
@@ -243,6 +247,7 @@ class PlayerChanges( msgspec.Struct ):
     design: Design | None = None
     fullscreen: Fullscreen | None = None
     history: YouTubeHistory | None = None
+    together: InStep | None = None
 
 
 class PlayerReply( Reply ):
@@ -270,6 +275,7 @@ class SetPlayer( RequestType , kw_only=True ):
     design: Design | None = None
     fullscreen: Fullscreen | None = None
     history: YouTubeHistory | None = None
+    together: InStep | None = None
 
 
 @route(

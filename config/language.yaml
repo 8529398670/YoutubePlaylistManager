@@ -955,8 +955,13 @@ player:
   more: "More"
   seek: "Place in the video"
   together: "Other devices"
-  together_on: "Play in step"
-  together_off: "On their own"
+  together_usual: "As in your settings"
+  together_on: "In step, here"
+  together_off: "On its own, here"
+  # The button, which is for this device only.
+  together_word: "In step"
+  together_title_on: "In step with your other devices. Press to let this one play on its own."
+  together_title_off: "This device plays on its own. Press to go in step with your others."
   # {devices} are the kinds of the other devices, such as iPad.
   with: "With {devices}"
   time_up: "Time was up for the last one. It keeps its place."
@@ -1012,6 +1017,10 @@ prefs:
   history_help: "Off plays videos signed out of YouTube, so they stay out of its history and suggestions. Premium does not count there, so ads can show, and age-restricted videos do not play. This app still keeps your place and its own history."
   history_on: "On"
   history_off: "Off"
+  together: "Play in step"
+  together_help: "Devices that have the same playlist open play, pause and jump together. The In step button in the player changes it for one device, which remembers it."
+  together_on: "On"
+  together_off: "Off"
 
 library:
   heading: "Library"

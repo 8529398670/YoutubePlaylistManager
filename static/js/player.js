@@ -104,10 +104,10 @@ const Player = {
   // Where the buttons are: under the video, or in one of the designs over it.
   arranged: "",
   PLACES: {
-    under: { words: [] , buttons: [ "previous" , "back60" , "back15" , "play" , "forward15" , "forward60" , "next" ] , tools: [ "skip" , "takeback" , "places" , "fullscreen" , "lock" , "more" ] , acts: [] },
-    calm: { words: [ "lock" , "more" ] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
-    bar: { words: [] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "more" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
-    big: { words: [] , buttons: [ "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "fullscreen" , "more" ] , acts: [ "takeback" , "places" , "previous" , "back60" , "forward60" ] },
+    under: { words: [] , buttons: [ "previous" , "back60" , "back15" , "play" , "forward15" , "forward60" , "next" ] , tools: [ "skip" , "takeback" , "places" , "fullscreen" , "lock" , "together" , "more" ] , acts: [] },
+    calm: { words: [ "lock" , "together" , "more" ] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
+    bar: { words: [] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "more" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
+    big: { words: [] , buttons: [ "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "fullscreen" , "more" ] , acts: [ "takeback" , "places" , "previous" , "back60" , "forward60" ] },
   },
   // The pauses undone lately, and the place an accidental scrub goes back to.
   undone: [],
@@ -141,6 +141,7 @@ const Player = {
     press( "player-skip" , () => this.skip() );
     press( "player-part-next" , () => this.goOn( "next" , false ) );
     press( "player-lock" , () => this.toggleLock() );
+    press( "player-together-button" , () => this.setTogether( Together.on() ? "off" : "on" ) );
     press( "player-more" , () => this.showMore( !this.more ) );
     press( "player-more-close" , () => this.showMore( false ) );
     press( "player-places-close" , () => this.showPlaces( false ) );
@@ -1593,15 +1594,8 @@ const Player = {
       Together.acted( false );
     } );
     const together = Dom.get( "player-together" );
-    together.replaceChildren( ...[ "on" , "off" ].map( ( each ) => option( each , I18n.get( "player.together_" + each ) ) ) );
-    together.value = Together.on() ? "on" : "off";
-    together.addEventListener( "change" , () => {
-      this.remember( "together" , together.value );
-      if ( together.value === "off" ) Together.leave();
-      // The others are asked first: this one goes to them.
-      else if ( this.part ) Together.join( this.part , true ).then( ( others ) => ( others ? Together.apply() : Together.acted( false ) ) );
-      this.paint();
-    } );
+    together.replaceChildren( ...[ "" , "on" , "off" ].map( ( each ) => option( each , I18n.get( "player.together_" + ( each || "usual" ) ) ) ) );
+    together.addEventListener( "change" , () => this.setTogether( together.value ) );
     const sleep = Dom.get( "player-sleep" );
     sleep.replaceChildren( option( "" , I18n.get( "player.sleep_off" ) ) , option( "end" , I18n.get( "player.sleep_end" ) ) ,
       ...this.SLEEP_MINUTES.map( ( each ) => option( String( each ) , I18n.get( "player.sleep_minutes" ).replace( "{minutes}" , String( each ) ) ) ) );
@@ -1621,9 +1615,17 @@ const Player = {
     Dom.show( Dom.get( "player-fullscreen" ) , this.canFullscreen() );
   },
 
+  // For this device only: "on", "off", or "" as the settings say.
+  setTogether( value ) {
+    this.remember( "together" , value );
+    Together.sync();
+    this.paint();
+  },
+
   // Set here, on the Player screen or on another device.
   prefsChanged() {
     Volume.prefsChanged();
+    Together.sync();
     if ( !this.item || !this.driver ) return;
     this.touched();
     this.paint();
@@ -1687,7 +1689,7 @@ const Player = {
     this.arranged = design + cold;
     const box = Dom.get( "player" );
     const held = box.contains( document.activeElement ) ? document.activeElement : null;
-    const named = { previous: "player-previous" , play: "player-play" , next: "player-next" , skip: "player-skip" , takeback: "player-takeback" , places: "player-places-button" , fullscreen: "player-fullscreen" , lock: "player-lock" , more: "player-more" };
+    const named = { previous: "player-previous" , play: "player-play" , next: "player-next" , skip: "player-skip" , takeback: "player-takeback" , places: "player-places-button" , fullscreen: "player-fullscreen" , lock: "player-lock" , together: "player-together-button" , more: "player-more" };
     const jumps = { back60: -60 , back15: -15 , forward15: 15 , forward60: 60 };
     const find = ( name ) => ( named[ name ] ? Dom.get( named[ name ] ) : box.querySelector( `[data-player-jump="${ jumps[ name ] }"]` ) );
     const places = this.PLACES[ design ];
@@ -1754,7 +1756,14 @@ const Player = {
     Dom.show( outside , !this.item.url );
     outside.href = Videos.url( this.item.id );
     Dom.get( "player-next" ).disabled = !this.hasNext();
+    const inStep = Together.on();
+    const together = Dom.get( "player-together-button" );
     Dom.show( Dom.get( "player-together-box" ) , Boolean( this.list ) );
+    Dom.get( "player-together" ).value = Together.own();
+    Dom.show( together , Boolean( this.list ) );
+    together.setAttribute( "aria-pressed" , String( inStep ) );
+    together.title = I18n.get( inStep ? "player.together_title_on" : "player.together_title_off" );
+    together.querySelector( "i" ).className = inStep ? "bi bi-people-fill" : "bi bi-person";
     Dom.show( Dom.get( "player-skip" ) , Boolean( this.list && this.item.entry ) );
     const lock = Dom.get( "player-lock" );
     Dom.show( lock , this.canLock() );

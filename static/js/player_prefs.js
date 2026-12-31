@@ -15,6 +15,7 @@ const PlayerPrefs = {
     design: [ "calm" , "bar" , "big" ],
     fullscreen: [ "on" , "off" ],
     history: [ "on" , "off" ],
+    together: [ "on" , "off" ],
   },
   mine: {},
   // Done once the server has answered the first time, or could not.

@@ -2910,6 +2910,18 @@
                       "null"
                     ]
                   },
+                  "together": {
+                    "description": "Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "volume": {
                     "description": "How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first.",
                     "pattern": "^(100|[1-9]?[0-9])?$",
@@ -5866,6 +5878,18 @@
           },
           "history": {
             "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "together": {
+            "description": "Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on.",
             "enum": [
               "",
               "on",

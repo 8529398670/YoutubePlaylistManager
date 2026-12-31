@@ -45,7 +45,21 @@ const Together = {
   NEAR_SECONDS: 0.35,
   near: 0.35,
 
-  on() { return Player.setting( "together" , "on" ) !== "off"; },
+  // What was chosen on this device: "on", "off", or "" for as the playlist's
+  // settings say, or else the person's.
+  own() { return Player.setting( "together" , "" ); },
+
+  on() { return ( this.own() || PlayerPrefs.get( "together" ) ) !== "off"; },
+
+  // Whether it is to be in step may have changed. Leaving stops nobody else.
+  sync() {
+    if ( !this.on() ) {
+      if ( this.list ) this.leave();
+    } else if ( !this.list && Player.part && Player.item ) {
+      // The others are asked first: this one goes to them.
+      this.join( Player.part , true ).then( ( others ) => ( others ? this.apply() : this.acted( false ) ) );
+    }
+  },
 
   // ---- Coming and going ----
 

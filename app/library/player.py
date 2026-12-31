@@ -18,6 +18,8 @@ from app.library import volumes
 # buttons: over the video and gone after a moment, under it and folded away, or
 # always under it. design: how they look over the video. fullscreen: whether playing goes there. history: whether
 # YouTube may add what plays to its own watch history; this app keeps its own.
+# together: whether devices on the same playlist play in step. Each device can
+# choose for itself, which it remembers and which comes before both.
 CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "volume": ( "" , *map( str , range( volumes.FULL + 1 ) ) ) ,
     "captions": volumes.CAPTIONS ,
@@ -26,6 +28,7 @@ CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "design": ( "" , "calm" , "bar" , "big" ) ,
     "fullscreen": ( "" , "on" , "off" ) ,
     "history": ( "" , "on" , "off" ) ,
+    "together": ( "" , "on" , "off" ) ,
 }
 
 
