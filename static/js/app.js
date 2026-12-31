@@ -366,6 +366,7 @@ const App = {
       Lists.init();
       Library.init();
       Edits.init();
+      Cached.init( me );
       Discover.init();
       Channel.init();
       WatchHistory.init();

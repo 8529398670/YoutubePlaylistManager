@@ -180,7 +180,7 @@ const Menu = {
   lists( title ) {
     const video = title.video;
     return this.page( "lists.add_to" , title , async () => [
-      ( await Picks.all( "lists" , ( offset ) => Api.lists( offset ) ) ).map( ( list ) => ( {
+      ( await Cached.lists() ).map( ( list ) => ( {
         words: list.name,
         write: true,
         run: async () => {

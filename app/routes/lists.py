@@ -83,8 +83,7 @@ class ListRow( Reply ):
 
 
 def lengths( request: Request , found: list[ lists.OwnList ] ) -> dict[ str , int ]:
-    rows = Catalog( get_store( request ) ).videos( { each[ "video" ] for one in found for each in one.items if not each[ "url" ] } )
-    return { video: row[ "duration" ] or 0 for video , row in rows.items() }
+    return Catalog( get_store( request ) ).durations( { each[ "video" ] for one in found for each in one.items if not each[ "url" ] } )
 
 
 def seconds_of( item: lists.Item , known: dict[ str , int ] ) -> int:

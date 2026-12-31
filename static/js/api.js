@@ -55,6 +55,7 @@ const Api = {
   // nothing on this page can work. Say so, rather than leaving every button to
   // fail one at a time.
   sessionEnded() {
+    if ( typeof Cached !== "undefined" ) Cached.forget();
     window.location.replace( "/signed-out/ended" );
   },
 
@@ -144,7 +145,10 @@ const Api = {
   // options is LoginLinks.body: how often and how long the link works.
   createMyLoginLink( options ) { return this.post( "/api/account/login-link" , options ); },
   cancelMyLoginLink()          { return this.post( "/api/account/login-link/cancel" ); },
-  logout()                     { return this.post( "/api/logout" ); },
+  logout() {
+    if ( typeof Cached !== "undefined" ) Cached.forget();
+    return this.post( "/api/logout" );
+  },
   // The one POST with no CSRF token, like login: opening a view link spends it.
   // auto is the page opening it with no button pressed; a link not made for
   // that answers 409 and spends nothing.

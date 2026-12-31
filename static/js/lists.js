@@ -422,7 +422,7 @@ const Lists = {
   async addTo( videos ) {
     let found;
     try {
-      found = await Picks.all( "lists" , ( offset ) => Api.lists( offset ) );
+      found = await Cached.lists();
     } catch ( error ) {
       App.showError( error.message );
       return false;

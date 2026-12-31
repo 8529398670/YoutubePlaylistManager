@@ -148,6 +148,27 @@ class SyncTest( RoutesTestCase ):
         self.assertGreaterEqual( len( used ) , 2 * len( SORTS ) + 2 )
         self.assertEqual( [ step for step in used if "COVERING INDEX videos_listed" not in step ] , [] )
 
+    def test_looking_for_long_gone_videos_uses_an_index_and_no_write( self ) -> None:
+        self.sync()
+        catalog = Catalog( self.store )
+        with catalog.reading() as connection:
+            plan = [ row[ 3 ] for row in connection.execute( "EXPLAIN QUERY PLAN SELECT 1 FROM videos WHERE gone_at < 'x' LIMIT 1" ) ]
+        self.assertEqual( [ step for step in plan if "videos_gone" not in step ] , [] )
+        with mock.patch.object( Catalog , "writing" , side_effect=AssertionError( "nothing is due" ) ):
+            self.assertEqual( catalog.purge_gone() , 0 )
+        with catalog.writing() as connection:
+            connection.execute( "UPDATE videos SET gone_at = '2000-01-01T00:00:00Z' WHERE id = 'b0'" )
+        self.assertEqual( catalog.purge_gone() , 1 )
+        self.assertEqual( catalog.videos( [ "b0" ] ) , {} )
+
+    def test_noting_videos_counts_only_the_new( self ) -> None:
+        catalog = Catalog( self.store )
+        one , two = ( "n1" , "UCa" , "One" , "2026-01-01T00:00:00Z" ) , ( "n2" , "UCa" , "Two" , "2026-01-01T00:00:00Z" )
+        self.assertEqual( catalog.note_videos( [ one , one ] ) , 1 )
+        self.assertEqual( catalog.note_videos( [ one , two ] ) , 1 )
+        self.assertEqual( catalog.note_videos( [ one , two ] ) , 0 )
+        self.assertEqual( catalog.durations( [ "n1" , "n2" , "none" ] ) , {} )
+
     def test_a_deleted_video_is_marked_gone_and_keeps_its_title( self ) -> None:
         self.sync()
         catalog = Catalog( self.store )

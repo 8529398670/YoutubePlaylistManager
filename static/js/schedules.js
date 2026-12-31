@@ -91,7 +91,7 @@ const Schedules = {
   async edit( schedule ) {
     let lists;
     try {
-      lists = await Picks.all( "lists" , ( offset ) => Api.lists( offset ) );
+      lists = await Cached.lists();
     } catch ( error ) {
       App.showError( error.message );
       return null;

@@ -112,6 +112,7 @@ CREATE INDEX IF NOT EXISTS videos_playable ON videos (channel_id, published_at) 
 CREATE INDEX IF NOT EXISTS videos_listed ON videos (channel_id, published_at, kind, duration, fetched_at, views, title, gone_at) WHERE gone_at IS NULL;
 CREATE INDEX IF NOT EXISTS videos_unsure ON videos (published_at) WHERE {UNSURE};
 CREATE INDEX IF NOT EXISTS videos_no_category ON videos (published_at) WHERE {NO_CATEGORY};
+CREATE INDEX IF NOT EXISTS videos_gone ON videos (gone_at) WHERE gone_at IS NOT NULL;
 """
 # What the table got later. A category of NULL was never asked for.
 ADDED = { "category": "TEXT" , "topics": "TEXT NOT NULL DEFAULT ''" , "embeddable": "INTEGER NOT NULL DEFAULT 1" }
@@ -306,14 +307,14 @@ class Catalog:
         """(id, channel id, title, published) from a feed or a playlist page;
         the details come later. Answers how many were new."""
         now = _stamp()
+        rows = [ ( *video , now ) for video in videos ]
+        ids = json.dumps( list( { row[ 0 ] for row in rows } ) )
+        known = "SELECT count(*) FROM videos WHERE id IN (SELECT value FROM json_each(?))"
         with self.writing() as connection:
-            before = connection.total_changes
-            connection.executemany(
-                "INSERT OR IGNORE INTO videos (id, channel_id, title, published_at, first_seen) VALUES (?, ?, ?, ?, ?)" ,
-                [ ( *video , now ) for video in videos ] ,
-            )
+            before = connection.execute( known , ( ids , ) ).fetchone()[ 0 ]
+            connection.executemany( "INSERT OR IGNORE INTO videos (id, channel_id, title, published_at, first_seen) VALUES (?, ?, ?, ?, ?)" , rows )
             # The text index's triggers count as changes too, so ask directly.
-            return connection.execute( "SELECT count(*) FROM videos WHERE first_seen = ?" , ( now , ) ).fetchone()[ 0 ] if connection.total_changes > before else 0
+            return connection.execute( known , ( ids , ) ).fetchone()[ 0 ] - before
 
     def wanting_details( self , most: int ) -> list[ str ]:
         """Videos with no details yet, newest first, then those whose details
@@ -376,8 +377,19 @@ class Catalog:
             )
 
     def purge_gone( self ) -> int:
+        before = ( _stamp( utc_now() - KEEP_GONE ) , )
+        # Every minute, and mostly there is nothing: no write lock for that.
+        with self.reading() as connection:
+            if connection.execute( "SELECT 1 FROM videos WHERE gone_at < ? LIMIT 1" , before ).fetchone() is None:
+                return 0
         with self.writing() as connection:
-            return connection.execute( "DELETE FROM videos WHERE gone_at < ?" , ( _stamp( utc_now() - KEEP_GONE ) , ) ).rowcount
+            return connection.execute( "DELETE FROM videos WHERE gone_at < ?" , before ).rowcount
+
+    def durations( self , ids: Iterable[ str ] ) -> dict[ str , int ]:
+        """The lengths that are known, without reading the rest of the rows."""
+        with self.reading() as connection:
+            rows = connection.execute( "SELECT id, duration FROM videos WHERE duration > 0 AND id IN (SELECT value FROM json_each(?))" , ( json.dumps( list( ids ) ) , ) )
+            return { row[ 0 ]: row[ 1 ] for row in rows }
 
     def videos( self , ids: Iterable[ str ] ) -> dict[ str , dict[ str , Any ] ]:
         with self.reading() as connection:

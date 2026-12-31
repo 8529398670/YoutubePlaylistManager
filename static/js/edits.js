@@ -172,16 +172,7 @@ const Edits = {
 
   // -- choosing a playlist -----------------------------------------------------
 
-  async playlists() {
-    const found = [];
-    let offset = 0;
-    while ( offset !== null && offset !== undefined ) {
-      const page = await Api.playlists( offset );
-      found.push( ...page.playlists );
-      offset = page.next;
-    }
-    return found;
-  },
+  playlists() { return Cached.youtube(); },
 
   // The fields that name one of the playlists or a new one.
   targetFields( playlists , label = "edits.to" ) {
