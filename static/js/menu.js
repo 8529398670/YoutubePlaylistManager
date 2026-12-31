@@ -9,6 +9,8 @@
 //     own: [ { key: "tools.remove" , run: () => ... , danger: true } ],
 //     liked: true,      // offers to take the like back
 //     youtube: false,   // no "Add to YouTube playlist": own has something better
+//     place: { id , name },     // the playlist the row is in
+//     refused: async () => [],  // its items to take out when not wanted
 //   };
 //
 // Opened on a ticked row, it is about all the ticked videos (Picks.make).
@@ -125,6 +127,7 @@ const Menu = {
   // For all the ticked videos. What only makes sense for one is left out.
   manyItems( picks ) {
     const keys = picks.keys();
+    const place = picks.acts.place && picks.acts.place();
     const add = ( key , icon , act ) => ( { key: key , icon: icon , write: true , run: async () => {
       try {
         if ( await act( await picks.acts.videos( keys ) ) ) picks.clear();
@@ -137,6 +140,10 @@ const Menu = {
       [
         add( "lists.add_to" , "plus-lg" , ( videos ) => Lists.addTo( videos ) ),
         ...( picks.acts.youtube !== false ? [ add( "edits.add_to" , "youtube" , ( videos ) => Edits.addToPlaylist( videos.filter( ( video ) => !video.url ).map( ( video ) => video.id ) ) ) ] : [] ),
+      ],
+      [
+        add( "mixes.more_like" , "stars" , ( videos ) => Mixes.say( videos , "more" , place ) ),
+        add( "mixes.not_interested" , "hand-thumbs-down" , ( videos ) => Mixes.say( videos , "less" , place , picks.acts.refused && ( () => picks.acts.refused( keys ) ) ) ),
       ],
       picks.acts.own( keys ).map( ( each ) => ( { write: true , ...each } ) ),
     ].filter( ( part ) => part.length > 0 );
@@ -164,8 +171,8 @@ const Menu = {
         ...( onYouTube && more.youtube !== false ? [ item( "edits.add_to" , "youtube" , () => Edits.addToPlaylist( [ video.id ] ) , write ) ] : [] ),
       ],
       onYouTube ? [
-        item( "mixes.more_like" , "stars" , () => Mixes.say( video , "more" ) , write ),
-        item( "mixes.not_interested" , "hand-thumbs-down" , () => Mixes.say( video , "less" , more.refused ) , write ),
+        item( "mixes.more_like" , "stars" , () => Mixes.say( [ video ] , "more" , more.place ) , write ),
+        item( "mixes.not_interested" , "hand-thumbs-down" , () => Mixes.say( [ video ] , "less" , more.place , more.refused ) , write ),
         item( "mixes.this_is" , "tag" , () => this.kinds( title ) , { opens: true , write: true } ),
       ] : [],
       ( more.own || [] ).map( ( each ) => ( { ...write , ...each } ) ),

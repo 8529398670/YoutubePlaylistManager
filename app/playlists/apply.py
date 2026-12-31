@@ -52,7 +52,7 @@ class Looked:
     fresh: bool
 
 
-def candidates( store: Store , user_id: int , watching: scoring.Watching , now: datetime , want: rules.Rules | None = None , dropped: set[ str ] | None = None ) -> list[ Pick ]:
+def candidates( store: Store , user_id: int , watching: scoring.Watching , now: datetime , want: rules.Rules | None = None , dropped: set[ str ] | None = None , place: str = "" ) -> list[ Pick ]:
     """New uploads nobody has watched, answered or taken out, best first."""
     want = want or rules.Rules()
     subscribed = owned.subscriptions( store , user_id )
@@ -75,7 +75,7 @@ def candidates( store: Store , user_id: int , watching: scoring.Watching , now: 
             continue
         channel = row[ "channel_id" ]
         traits = ( channel , row[ "duration" ] , row[ "title" ] , row[ "channel_title" ] or "" )
-        picks.append( Pick( row[ "id" ] , channel , row[ "title" ] , row[ "duration" ] , watching.taste.reason( *traits ) , watching.taste.score( *traits ) , bool( want.channels ) or watching.taste.rate( channel ) >= scoring.LIKELY ) )
+        picks.append( Pick( row[ "id" ] , channel , row[ "title" ] , row[ "duration" ] , watching.taste.reason( *traits ) , watching.taste.score( *traits , place=place ) , bool( want.channels ) or watching.taste.rate( channel ) >= scoring.LIKELY ) )
     return sorted( picks , key=lambda pick: pick.score , reverse=True )
 
 
@@ -103,7 +103,7 @@ def look( store: Store , managed: Managed , now: datetime | None = None ) -> Loo
     here = { item[ "video" ] for item in playlist.items }
     dropped = set( managed.dropped ) | ( set( managed.left_with ) - here )
     watching = watching_of( store , user_id , now )
-    picks = candidates( store , user_id , watching , now , managed.rules , dropped ) if managed.rules.subscriptions else []
+    picks = candidates( store , user_id , watching , now , managed.rules , dropped , managed.playlist_id ) if managed.rules.subscriptions else []
     fresh = is_fresh( store , user_id , now )
     added = managed.adds if managed.counted == today else 0
     made = planner.plan( playlist.items , managed.rules , set( managed.pinned ) , watching.played , watching.percents , picks , today , fresh , max( 0 , managed.rules.adds - added ) , managed.restored )

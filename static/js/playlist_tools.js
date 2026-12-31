@@ -20,6 +20,7 @@ const PlaylistTools = {
     this.picks = Picks.make( "playlist-table" , "playlist-picked" , () => this.entries() , {
       youtube: false,
       videos: ( keys ) => this.videosOf( keys ),
+      place: () => this.place(),
       own: ( keys ) => [
         { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( keys , "" ) },
         { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( keys ) },
@@ -267,9 +268,12 @@ const PlaylistTools = {
     await this.change( () => Api.removeVideos( id , entries ) );
   },
 
+  // Where "More like this" is said.
+  place() { return { id: this.now.id , name: this.now.title }; },
+
   // A row's buttons: Pin when the playlist is managed, and the menu.
   buttons( video , title ) {
-    title.menu = { youtube: false , own: [
+    title.menu = { youtube: false , place: this.place() , own: [
       { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( [ video.entry ] , "" ) },
       { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( [ video.entry ] ) },
       { key: "tools.send" , icon: "youtube" , run: () => this.send( [ video.entry ] ) },

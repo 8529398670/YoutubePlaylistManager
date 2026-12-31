@@ -185,7 +185,7 @@ def evidence( store: Store , user_id: int , managed: Sequence[ Managed ] , offer
 
     for record in offers:
         if record[ "answer" ]:
-            note( record[ "video" ] , record[ "answer" ] == suggestions.YES , _moment( record[ "answered_at" ] ) , said=True )
+            note( record[ "video" ] , record[ "answer" ] == suggestions.YES , _moment( record[ "answered_at" ] ) , suggestions.ELSEWHERE if record.get( "scoped" ) else 1.0 , said=True )
 
     ids = { each.playlist_id for each in managed }
     changes = [ ( run.at , change ) for run in runs.of_person( store , user_id ) if run.playlist_id in ids for change in run.changes ]

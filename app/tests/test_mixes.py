@@ -306,6 +306,72 @@ class MixesTest( RoutesTestCase ):
         self.send( "/api/taste/UCvlog5" , { "say": "" } )
         self.assertEqual( ( suggestions.get( self.store , self.uid , "UCvlog5" ) or {} )[ "answer" ] , "" )
 
+    def said( self , video: str ) -> tuple[ Any , ... ]:
+        record = suggestions.get( self.store , self.uid , video ) or {}
+        return tuple( record.get( name ) for name in ( "answer" , "scoped" , "lists" , "kind" ) )
+
+    def test_more_like_this_counts_most_where_it_was_said( self ) -> None:
+        self.library()
+        with self.store.transaction() as tx:
+            here , there = ( lists.create_tx( tx , self.uid , name , lists.KIND_DAILY , mix=recipe.now_playing() ) for name in ( "Here" , "There" ) )
+
+        def scores( place: lists.OwnList ) -> dict[ str , float ]:
+            return { each.video: each.score for found in build.candidates( self.world() , place ).values() for each in found }
+
+        self.publish( "UCvlog" , ( "talk" , "The Podcast - Episode 90" , 60 , 300 ) )
+        before = { place.id: scores( place ) for place in ( here , there ) }
+        self.send( "/api/taste/UCvlog5" , { "say": "more" , "list": here.slug } )
+        self.assertEqual( self.said( "UCvlog5" ) , ( "yes" , True , [ here.id ] , "vlog" ) )
+
+        def gain( place: lists.OwnList , video: str ) -> float:
+            return scores( place )[ video ] - before[ place.id ][ video ]
+
+        full , half , little = ( 0.4 * weight / ( weight + 2 ) for weight in ( suggestions.IN_PLAYLIST , suggestions.SAME_KIND , suggestions.ELSEWHERE ) )
+        # The trends learn a little from it as well, the same in both.
+        self.assertAlmostEqual( gain( here , "UCvlog8" ) - gain( there , "UCvlog8" ) , full - half )
+        self.assertAlmostEqual( gain( here , "talk" ) - gain( there , "talk" ) , full - little )
+        self.assertGreater( gain( there , "UCvlog8" ) , gain( there , "talk" ) )
+        # Nothing about other channels.
+        self.assertLess( abs( gain( here , "UCsleep8" ) ) , 0.05 )
+
+    def test_not_interested_is_never_chosen_anywhere( self ) -> None:
+        self.library()
+        with self.store.transaction() as tx:
+            here , there = ( lists.create_tx( tx , self.uid , name , lists.KIND_DAILY , mix=recipe.now_playing() ) for name in ( "Here" , "There" ) )
+        self.send( "/api/taste/UCvlog5" , { "say": "less" , "list": here.id } )
+        self.assertIn( "UCvlog5" , build.blocked( self.world() , there ) )
+
+    def test_many_at_once_and_back_one_by_one( self ) -> None:
+        self.library()
+        with self.store.transaction() as tx:
+            here , there = ( lists.create_tx( tx , self.uid , name , lists.KIND_KEEP ) for name in ( "Here" , "There" ) )
+        suggestions.answer( self.store , self.uid , { "video": "UCvlog5" } , False )
+        both = [ "UCvlog5" , "UCsong5" ]
+        self.send( "/api/taste" , { "videos": both , "say": "more" , "list": here.id } )
+        self.send( "/api/taste" , { "videos": both , "say": "more" , "list": there.id } )
+        self.assertEqual( self.said( "UCsong5" ) , ( "yes" , True , [ here.id , there.id ] , "music" ) )
+        self.send( "/api/taste" , { "videos": both , "say": "" } )
+        self.assertEqual( self.said( "UCsong5" )[ 2 ] , [ here.id ] )
+        self.send( "/api/taste" , { "videos": both , "say": "" } )
+        self.assertEqual( [ self.said( each ) for each in both ] , [ ( "no" , False , [] , "" ) , ( "" , False , [] , "" ) ] )
+        self.send( "/api/taste" , { "videos": both , "say": "more" , "list": "nothing" } , expect=404 )
+
+    def test_a_copied_account_keeps_where_it_was_said( self ) -> None:
+        from app.library import parts
+        from app.models.user_data import CopyOptions , IDMap
+
+        self.library()
+        for user in ( self.uid , self.admin.id ):
+            with self.store.transaction() as tx:
+                lists.create_tx( tx , user , "Mine" , lists.KIND_KEEP )
+        self.send( "/api/taste/UCvlog5" , { "say": "more" , "list": "mine" } )
+        with self.store.transaction() as tx:
+            parts._copy_by_export( parts.export_offers , parts.import_offers )( tx , self.user , self.admin , IDMap() , CopyOptions() )
+        theirs = lists.called( self.store , self.admin.id , "mine" )
+        record = suggestions.get( self.store , self.admin.id , "UCvlog5" )
+        assert theirs is not None and record is not None
+        self.assertEqual( ( record[ "scoped" ] , record[ "lists" ] , record[ "kind" ] ) , ( True , [ theirs.id ] , "vlog" ) )
+
     def test_the_day_is_the_persons_own( self ) -> None:
         self.send( "/api/timezone" , { "timezone": "Asia/Tokyo" } )
         self.assertEqual( build.local( self.store , self.uid , self.NOW ).hour , 21 )

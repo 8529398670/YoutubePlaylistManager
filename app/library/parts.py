@@ -569,15 +569,23 @@ def left_managed( tx: Transaction , user: User ) -> None:
     runs.forget_tx( tx , user.id )
 
 
+def _strings( value: Any ) -> list[ str ]:
+    return [ each for each in value if isinstance( each , str ) ] if isinstance( value , list ) else []
+
+
 def export_offers( tx: Transaction , user: User , out: Any ) -> None:
     found = sorted( ( record for _ , record in tx.all( BUCKET_YT_OFFERS ) if record[ "user_id" ] == user.id ) , key=lambda record: record[ "video" ] )
+    names = { each.id: each.name for each in lists.mine_tx( tx , user.id ) }
     for record in found:
-        out.write( { name: value for name , value in record.items() if name != "user_id" } )
+        said = record.get( "lists" ) or []
+        out.write( { **{ name: value for name , value in record.items() if name not in ( "user_id" , "earlier" , "lists" ) } , "lists": [ names[ each ] for each in said if each in names ] , "playlists": [ each for each in said if each not in names ] } )
 
 
 def import_offers( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
-    """An answer the account has already stays."""
+    """An answer the account has already stays. After the lists: they are
+    known by name, as a copy of one has another id."""
     report = PartReport()
+    known = { each.name: each.id for each in reversed( lists.mine_tx( tx , user.id ) ) }
     for line in reader:
         video = line.get( "video" )
         if not isinstance( video , str ) or not VIDEO_ID.match( video ):
@@ -594,6 +602,8 @@ def import_offers( tx: Transaction , user: User , reader: Iterable[ dict[ str , 
             "first_at": _iso( "offers" , line.get( "first_at" ) ) , "last_at": _iso( "offers" , line.get( "last_at" ) ) ,
             "answer": answer , "answered_at": _iso( "offers" , line.get( "answered_at" ) ) if answer else "" ,
             "passed_at": _iso( "offers" , line[ "passed_at" ] ) if line.get( "passed_at" ) else "" ,
+            "scoped": bool( answer ) and line.get( "scoped" ) is True , "kind": line[ "kind" ] if answer and line.get( "kind" ) in kinds.KINDS else "" ,
+            "lists": [ known[ name ] for name in _strings( line.get( "lists" ) ) if name in known ] + [ each for each in _strings( line.get( "playlists" ) ) if PLAYLIST_ID.match( each ) ] if answer else [] ,
         } )
         report.copied += 1
     return report

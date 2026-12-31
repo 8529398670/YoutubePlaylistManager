@@ -31,6 +31,8 @@ const Lists = {
     Dom.onPress( Dom.get( "list-delete" ) , () => this.remove( this.now ) );
     this.picks = Picks.make( "list-table" , "list-picked" , async () => ( await this.items() ).map( ( row ) => row.item ) , {
       videos: ( keys ) => this.videosOf( keys ),
+      place: () => this.now,
+      refused: async ( keys ) => ( await this.items() ).filter( ( row ) => row.why && keys.includes( row.item ) ).map( ( row ) => row.item ),
       own: ( keys ) => [
         { key: "tools.move_top" , icon: "arrow-bar-up" , run: async () => this.move( await this.inOrder( keys ) , "" ) },
         { key: "lists.stays" , icon: "pin" , run: () => this.stays( keys ) },
@@ -220,7 +222,7 @@ const Lists = {
     if ( timed ) words.querySelector( ".video-words" ).appendChild( Dom.el( "div" , { class: "small text-body-secondary" , text: timed } ) );
     const one = [ row.item ];
     // What the mix put in goes at once when it is not wanted.
-    title.menu = { refused: row.why ? () => this.takeOut( one ) : null , own: [
+    title.menu = { place: list , refused: async () => ( row.why ? one : [] ) , own: [
       { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.move( one , "" ) },
       { key: "lists.stays" , icon: "pin" , run: () => this.stays( one , row ) },
       { key: "lists.timing" , icon: "clock" , run: () => this.timing( one , row ) },

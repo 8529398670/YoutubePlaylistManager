@@ -5816,6 +5816,7 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 | GET | [`/api/skipped`](#get-apiskipped) | List skipped videos | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/undo`](#post-apiskippedvideo_idundo) | Take back a skip | browser session or API key, anyone signed in |
 | POST | [`/api/skipped/{video_id}/why`](#post-apiskippedvideo_idwhy) | Say why you skipped a video | browser session or API key, anyone signed in |
+| POST | [`/api/taste`](#post-apitaste) | Say more or less like these | browser session or API key, anyone signed in |
 | POST | [`/api/taste/{video}`](#post-apitastevideo) | Say more or less like this | browser session or API key, anyone signed in |
 | POST | [`/api/timezone`](#post-apitimezone) | Say your time zone | browser session or API key, anyone signed in |
 | GET | [`/api/unfinished`](#get-apiunfinished) | List videos to go on with | browser session or API key, anyone signed in |
@@ -7044,6 +7045,33 @@ The mixes learn from it.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/taste
+
+Say more or less like these
+
+The same as for one video, for many at once.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`say_videos_taste`](mcp.md#say_videos_taste) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `list` | string | no | at most 100 characters | The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last. |
+| `videos` | array of string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ### POST /api/taste/{video}
 
 Say more or less like this
@@ -7054,7 +7082,7 @@ Teaches the mixes and the suggestions what you like, by one video. Nothing chang
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`say_video_taste`](mcp.md#say_video_taste) |
-| Errors | 400, 401, 403, 429, 503 |
+| Errors | 400, 401, 403, 404, 429, 503 |
 
 **Parameters**
 
@@ -7068,7 +7096,8 @@ Teaches the mixes and the suggestions what you like, by one video. Nothing chang
 |---|---|---|---|---|
 | `channel` | string | no | at most 300 characters | The name of its channel. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again. Empty takes it back. |
+| `list` | string | no | at most 100 characters | The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last. |
 | `title` | string | no | at most 300 characters |  |
 
 **Reply 200**: Success

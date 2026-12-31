@@ -134,6 +134,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
 | [`say_video_taste`](#say_video_taste) | [`POST /api/taste/{video}`](api.md#post-apitastevideo) | any key | Say more or less like this |
+| [`say_videos_taste`](#say_videos_taste) | [`POST /api/taste`](api.md#post-apitaste) | any key | Say more or less like these |
 | [`search_youtube`](#search_youtube) | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) | any key | Search YouTube |
 | [`send_to_playlist`](#send_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) | any key | Move or copy videos to another playlist |
 | [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
@@ -2375,9 +2376,28 @@ Teaches the mixes and the suggestions what you like, by one video. Nothing chang
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `channel` | string | no | at most 300 characters | The name of its channel. |
-| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again. Empty takes it back. |
+| `list` | string | no | at most 100 characters | The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last. |
 | `title` | string | no | at most 300 characters |  |
 | `video` | string | yes |  |  |
+
+## say_videos_taste
+
+The same as for one video, for many at once.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/taste`](api.md#post-apitaste) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `list` | string | no | at most 100 characters | The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist. |
+| `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last. |
+| `videos` | array of string | yes |  |  |
 
 ## search_youtube
 

@@ -5297,8 +5297,13 @@
             "maxLength": 300,
             "type": "string"
           },
+          "list": {
+            "description": "The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist.",
+            "maxLength": 100,
+            "type": "string"
+          },
           "say": {
-            "description": "more: more like this. less: not interested, and it is never chosen again. Empty takes it back.",
+            "description": "more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last.",
             "enum": [
               "more",
               "less",
@@ -5324,6 +5329,52 @@
       "name": "say_video_taste",
       "route": "POST /api/taste/{video}",
       "title": "Say more or less like this"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say more or less like these"
+      },
+      "description": "The same as for one video, for many at once.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "list": {
+            "description": "The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "say": {
+            "description": "more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last.",
+            "enum": [
+              "more",
+              "less",
+              ""
+            ],
+            "type": "string"
+          },
+          "videos": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "say",
+          "videos"
+        ],
+        "type": "object"
+      },
+      "name": "say_videos_taste",
+      "route": "POST /api/taste",
+      "title": "Say more or less like these"
     },
     {
       "adminOnly": false,

@@ -2,6 +2,7 @@
 says about single videos for it: what kind it is, and more or less like it."""
 from __future__ import annotations
 
+import builtins
 from typing import Annotated , Any , ClassVar , Literal
 
 from msgspec import Meta
@@ -10,7 +11,7 @@ from starlette.requests import Request
 from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.db import Store , Transaction
-from app.library import suggestions
+from app.library import owned , suggestions
 from app.library.catalog import Catalog
 from app.lists import store as lists
 from app.mixes import build , kinds , learn , recipe
@@ -232,27 +233,73 @@ def set_kind( request: Request , body: SetKind ) -> KindReply:
     return _kind( store , user_id , body.video )
 
 
+Say = Annotated[ Literal[ "more" , "less" , "" ] , Meta( description="more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last." ) ]
+SaidIn = Annotated[ str , Meta( max_length=100 , description="The playlist it is said in: the id or address of one of your own, or the id of one on YouTube. It counts most there, half as much elsewhere for videos of the same kind, such as vlogs, and little for the rest. Empty: said outside a playlist." ) ]
+
+
+def _said_in( store: Store , user_id: int , name: str ) -> str:
+    if not name:
+        return ""
+    found = lists.called( store , user_id , name )
+    if found is not None:
+        return found.id
+    if owned.playlist( store , user_id , name ) is None:
+        raise Refused( 404 , "no such playlist" )
+    return name
+
+
+def _say( store: Store , user_id: int , videos: list[ str ] , say: str , name: str , usual: dict[ str , str ] ) -> None:
+    """usual: the title and channel of a video the catalog does not have."""
+    if not say:
+        suggestions.unsay( store , user_id , videos )
+        return
+    place = _said_in( store , user_id , name )
+    catalog = Catalog( store )
+    rows = catalog.videos( videos )
+    said = kinds.said_by( store , user_id )
+    sorter = kinds.Sorter( said )
+    sorter.learn( catalog.pool( { row[ "channel_id" ] for row in rows.values() if row[ "channel_id" ] } , build.NEWEST , build.DRAWN , 0 ) )
+    made = []
+    for video in dict.fromkeys( videos ):
+        row: dict[ str , Any ] = rows.get( video ) or {}
+        made.append( {
+            "video": video , "title": row.get( "title" ) or usual.get( "title" , "" ) , "channel": row.get( "channel_title" ) or usual.get( "channel" , "" ) , "channel_id": row.get( "channel_id" ) or "" , "duration": row.get( "duration" ) or 0 ,
+            "kind": sorter.of( row )[ 0 ] if row else said.videos.get( video , "" ) ,
+        } )
+    suggestions.say( store , user_id , made , say == "more" , place )
+
+
 class SayTaste( RequestType , kw_only=True ):
     video: Annotated[ VideoID , PATH ]
-    say: Annotated[ Literal[ "more" , "less" , "" ] , Meta( description="more: more like this. less: not interested, and it is never chosen again. Empty takes it back." ) ]
+    say: Say
+    list: SaidIn = ""
     title: Annotated[ str , Meta( max_length=300 ) ] = ""
     channel: Annotated[ str , Meta( max_length=300 , description="The name of its channel." ) ] = ""
 
 
 @route(
     "POST /api/taste/{video}" , summary="Say more or less like this" ,
-    tag=TAG , description="Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube." ,
+    tag=TAG , errors=( 404 , ) , description="Teaches the mixes and the suggestions what you like, by one video. Nothing changes on YouTube." ,
     mcp="say_video_taste" ,
 )
 def say_taste( request: Request , body: SayTaste ) -> OkReply:
-    store , user_id = get_store( request ) , me( request )
-    if not body.say:
-        suggestions.take_back( store , user_id , body.video )
-        return OkReply( ok=True )
-    row: dict[ str , Any ] = Catalog( store ).videos( [ body.video ] ).get( body.video ) or {}
-    suggestions.answer( store , user_id , {
-        "video": body.video , "title": row.get( "title" ) or body.title , "channel": row.get( "channel_title" ) or body.channel , "channel_id": row.get( "channel_id" ) or "" , "duration": row.get( "duration" ) or 0 ,
-    } , body.say == "more" )
+    _say( get_store( request ) , me( request ) , [ body.video ] , body.say , body.list , { "title": body.title , "channel": body.channel } )
+    return OkReply( ok=True )
+
+
+class SayTastes( RequestType , kw_only=True ):
+    videos: Annotated[ builtins.list[ VideoID ] , Meta( min_length=1 , max_length=lists.MAX_ITEMS ) ]
+    say: Say
+    list: SaidIn = ""
+
+
+@route(
+    "POST /api/taste" , summary="Say more or less like these" ,
+    tag=TAG , errors=( 404 , ) , description="The same as for one video, for many at once." ,
+    mcp="say_videos_taste" ,
+)
+def say_tastes( request: Request , body: SayTastes ) -> OkReply:
+    _say( get_store( request ) , me( request ) , body.videos , body.say , body.list , {} )
     return OkReply( ok=True )
 
 

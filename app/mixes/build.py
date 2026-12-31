@@ -223,7 +223,7 @@ def candidates( world: World , found: lists.OwnList , turn: int = 0 ) -> dict[ s
             return
         channel , channel_title = row[ "channel_id" ] or "" , row[ "channel_title" ] or ""
         kind = world.sorter.of( row )[ 0 ]
-        score = taste.score( channel , duration , row[ "title" ] , channel_title ) + BONUS[ code ] - cost.get( channel , 0.0 ) - learned.length_cost( kind , duration )
+        score = taste.score( channel , duration , row[ "title" ] , channel_title , found.id , kind ) + BONUS[ code ] - cost.get( channel , 0.0 ) - learned.length_cost( kind , duration )
         score += _luck( world , found , video , turn ) + min( 0.1 , log10( 1 + ( row.get( "views" ) or 0 ) ) / 70 ) - 0.15 * more.get( "wait" , 0 )
         if code == AGAIN:
             score += 0.5 * learned.again[ kind ]

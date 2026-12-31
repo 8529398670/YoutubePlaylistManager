@@ -12,6 +12,7 @@ from typing import Any , Iterable , Mapping
 
 from app.core.db import Store
 from app.library import history , watched
+from app.library.suggestions import ELSEWHERE , IN_PLAYLIST , SAME_KIND
 from app.library.catalog import Catalog
 from app.models import utc_now
 from app.playlists.planner import Played
@@ -31,6 +32,20 @@ def _weight( age_days: float ) -> float:
     return 0.5 ** ( max( 0.0 , age_days ) / HALF_LIFE )
 
 
+@dataclass( frozen=True )
+class Answer:
+    """What was said in the menu of one of a channel's videos."""
+
+    yes: bool
+    lists: frozenset[ str ]
+    kind: str
+
+    def weight( self , place: str , kind: str ) -> float:
+        if place and place in self.lists:
+            return IN_PLAYLIST
+        return SAME_KIND if kind and kind == self.kind else ELSEWHERE
+
+
 @dataclass
 class ChannelTaste:
     # Weighted by age: videos played, and new uploads there were to play.
@@ -39,8 +54,17 @@ class ChannelTaste:
     # Plain counts, for the reason shown.
     plays: int = 0
     finishes: int = 0
+    # Answers that count everywhere, and those that count where they were said.
     yes: int = 0
     no: int = 0
+    said: list[ Answer ] = field( default_factory=list )
+
+    def answers( self , place: str = "" , kind: str = "" ) -> float:
+        """-1 to 1: what the answers say of a video of this kind, in this
+        playlist."""
+        yes = self.yes + sum( each.weight( place , kind ) for each in self.said if each.yes )
+        no = self.no + sum( each.weight( place , kind ) for each in self.said if not each.yes )
+        return ( yes - no ) / ( yes + no + 2 )
 
 
 @dataclass
@@ -55,14 +79,13 @@ class Taste:
         found = self.channels.get( channel ) or ChannelTaste()
         return min( 1.0 , ( found.played + 0.1 ) / ( found.offered + 2.0 ) )
 
-    def score( self , channel: str , duration: int , title: str = "" , channel_title: str = "" ) -> float:
+    def score( self , channel: str , duration: int , title: str = "" , channel_title: str = "" , place: str = "" , kind: str = "" ) -> float:
         """Mostly how much of the channel's output gets played, then how often
         that is finished, how usual the length is, past answers, and what they
-        tend to add."""
+        tend to add. place is the playlist it is for, kind the video's."""
         found = self.channels.get( channel ) or ChannelTaste()
         finish = ( found.finishes + 1 ) / ( found.plays + 2 )
-        answers = ( found.yes - found.no ) / ( found.yes + found.no + 2 )
-        return self.rate( channel ) + 0.25 * finish + 0.25 * self.length_fit( duration ) + 0.4 * answers + self.trends.nudge( channel , duration , title , channel_title )
+        return self.rate( channel ) + 0.25 * finish + 0.25 * self.length_fit( duration ) + 0.4 * found.answers( place , kind ) + self.trends.nudge( channel , duration , title , channel_title )
 
     def length_fit( self , duration: int ) -> float:
         """The share of finished videos between two thirds and one and a half
@@ -128,6 +151,9 @@ def read( store: Store , user_id: int , subscribed: Iterable[ str ] , answers: I
     for answer in answers:
         if answer.get( "channel_id" ):
             found = taste.channels[ answer[ "channel_id" ] ]
+            if answer.get( "scoped" ):
+                found.said.append( Answer( answer[ "answer" ] == "yes" , frozenset( answer[ "lists" ] ) , answer[ "kind" ] ) )
+                continue
             found.yes += answer[ "answer" ] == "yes"
             found.no += answer[ "answer" ] == "no"
     return Watching( played , percents , taste )

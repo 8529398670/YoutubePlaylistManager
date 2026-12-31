@@ -92,18 +92,37 @@ const Mixes = {
 
   // ---- From the menu of a video ----
 
-  async say( video , say , after ) {
+  // place: the playlist it is said in, { id , name }, where it counts most.
+  // With refused, what a mix put in that playlist goes at once when it is not
+  // wanted: it answers the items. Undoing takes back all of it. Answers
+  // whether it was said.
+  async say( videos , say , place , refused ) {
+    const on = videos.filter( ( video ) => !video.url );
+    if ( on.length === 0 ) return false;
+    const list = place ? place.id : "";
+    const ids = [ ...new Set( on.map( ( video ) => video.id ) ) ];
+    const send = ( word ) => ( ids.length === 1 ? Api.sayTaste( on[ 0 ] , word , list ) : Api.sayTastes( ids , word , list ) );
     try {
-      await Api.sayTaste( video , say );
+      const items = say === "less" && place && refused ? await refused() : [];
+      const run = async () => {
+        await send( say );
+        if ( items.length > 0 ) await Api.removeItems( list , items );
+      };
+      await run();
+      const words = Managed.words( "mixes.said_" + say + ( place ? "_in" : "" ) , { name: place ? place.name : "" } );
       Undo.record( {
-        label: I18n.get( "mixes.said_" + say ),
+        label: ids.length === 1 ? words : Managed.words( "mixes.said_many" , { count: Videos.count( ids.length ) , words: words } ),
         toast: true,
-        undo: () => Api.sayTaste( video , "" ),
-        redo: () => Api.sayTaste( video , say ),
+        undo: async () => {
+          await send( "" );
+          if ( items.length > 0 ) await Api.restoreItems( list , items );
+        },
+        redo: run,
       } );
-      if ( after ) await after();
+      return true;
     } catch ( error ) {
       App.showError( Dom.worded( error ) );
+      return false;
     }
   },
 
