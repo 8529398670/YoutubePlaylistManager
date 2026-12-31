@@ -102,7 +102,7 @@ def read( store: Store , user_id: int , subscribed: Iterable[ str ] , answers: I
     since = ( today - timedelta( days=DAYS ) ).isoformat()
     recent = [ ( day , entry ) for day , entry in entries if day >= since and entry.get( "kind" ) != history.KIND_SHORT ]
     catalog = Catalog( store )
-    known = catalog.videos( { entry[ "video" ] for _ , entry in recent } )
+    known = catalog.traits( { entry[ "video" ] for _ , entry in recent } )
     percents = { video: percent_of( progress ) for video , progress in watched.of_videos( store , user_id , played ).items() }
 
     taste = Taste()

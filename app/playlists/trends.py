@@ -221,7 +221,7 @@ def evidence( store: Store , user_id: int , managed: Sequence[ Managed ] , offer
         if at is not None and since <= at < now - SETTLED and record[ "video" ] not in here and record[ "video" ] not in played and record[ "video" ] not in by_refresh:
             note( record[ "video" ] , False , at , PASSED )
 
-    known = Catalog( store ).videos( found )
+    known = Catalog( store ).traits( found )
     offered: Mapping[ str , Record ] = { record[ "video" ]: record for record in offers }
     out = []
     for video , ( took , at , strength , said ) in found.items():

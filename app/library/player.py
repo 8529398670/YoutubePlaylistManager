@@ -1,6 +1,6 @@
 """How the app's own player behaves (static/js/player.js): a person's own
 settings, and those of one of their playlists, which come first. A video's own
-captions and sound (app/library/volumes.py) come before both.
+volume, captions and sound (app/library/volumes.py) come before both.
 
 A setting that is not kept is "": a playlist then does as the person's settings
 say, and those do as the player usually does.
@@ -13,11 +13,13 @@ from typing import Any
 from app.core.db import BUCKET_VOLUMES , Store
 from app.library import volumes
 
+# volume: a percentage of the device's own, as text, so that "" is not set.
 # captions: off is kept off, also where YouTube turns them on by itself.
 # buttons: over the video and gone after a moment, under it and folded away, or
 # always under it. design: how they look over the video. fullscreen: whether playing goes there. history: whether
 # YouTube may add what plays to its own watch history; this app keeps its own.
 CHOICES: dict[ str , tuple[ str , ... ] ] = {
+    "volume": ( "" , *map( str , range( volumes.FULL + 1 ) ) ) ,
     "captions": volumes.CAPTIONS ,
     "effect": volumes.EFFECTS ,
     "buttons": ( "" , "over" , "fold" , "always" ) ,

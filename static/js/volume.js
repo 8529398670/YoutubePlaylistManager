@@ -1,5 +1,7 @@
-// How loud each video plays, and its captions, for player.js. A level is a percentage of what the
-// device is set to: no page can read or set the device's own volume.
+// How loud each video plays, and its captions, for player.js. A level is a
+// percentage of what the device is set to: no page can read or set the
+// device's own volume. A video's own comes first, then the playlist's, then the
+// person's (player_prefs.js).
 //
 // An iPhone does not let a page change the volume of a video at all
 // (:volume-locked). There a direct link goes through the browser's sound mixer
@@ -9,10 +11,16 @@
 // YouTube's Stable volume and Voice boost can only be switched from inside its
 // frame, which the browser extension does (extension/sound.user.js).
 const Volume = {
+  FULL: 100,
+  // To set: back to the usual (app/library/volumes.py).
+  USUAL: -1,
   LEVELS: [ 100 , 80 , 60 , 40 , 20 ],
+  // As many as one request takes.
+  MOST: 5000,
   EFFECTS: [ "" , "stable" , "voice" , "off" ],
-  // What the video that plays is set to.
-  level: 100,
+  CAPTIONS: [ "" , "on" , "off" ],
+  // What the video that plays is set to itself. own is null where it is not.
+  own: null,
   effect: "",
   captions: "",
   // Until when to look for the video's captions: they come after it began.
@@ -37,15 +45,27 @@ const Volume = {
   init() {
     const slider = Dom.get( "player-volume" );
     slider.addEventListener( "input" , () => this.use( Number( slider.value ) , this.effect ) );
-    slider.addEventListener( "change" , () => this.save( Player.item.id , { volume: Number( slider.value ) } ) );
+    slider.addEventListener( "change" , () => this.save( Player.item.id , { volume: this.own } ) );
+    const field = Dom.get( "player-volume-now" );
+    field.addEventListener( "change" , () => {
+      const level = this.read( field );
+      if ( level === null ) return void this.paint( true );
+      this.use( level , this.effect );
+      this.save( Player.item.id , { volume: level } );
+    } );
+    Dom.onPress( Dom.get( "player-volume-usual" ) , () => {
+      this.use( null , this.effect );
+      return this.save( Player.item.id , { volume: this.USUAL } );
+    } );
     const effect = Dom.get( "player-effect" );
     effect.replaceChildren( ...this.EFFECTS.map( ( each ) => Dom.el( "option" , { text: I18n.get( "player.effect_" + ( each || "usual" ) ) , attrs: { value: each } } ) ) );
     effect.addEventListener( "change" , () => {
-      this.use( this.level , effect.value );
+      this.use( this.own , effect.value );
       this.save( Player.item.id , { effect: effect.value } );
+      if ( effect.value && !this.helper ) Player.say( I18n.get( "player.effect_unheard" ) );
     } );
     const captions = Dom.get( "player-captions" );
-    captions.replaceChildren( ...[ "" , "on" , "off" ].map( ( each ) => Dom.el( "option" , { text: I18n.get( "player.captions_" + ( each || "usual" ) ) , attrs: { value: each } } ) ) );
+    captions.replaceChildren( ...this.CAPTIONS.map( ( each ) => Dom.el( "option" , { text: I18n.get( "player.captions_" + ( each || "usual" ) ) , attrs: { value: each } } ) ) );
     captions.addEventListener( "change" , () => {
       this.captions = captions.value;
       this.captionsDue = Date.now() + 8000;
@@ -55,6 +75,21 @@ const Volume = {
     window.addEventListener( "message" , ( event ) => this.onHelper( event ) );
     Changes.watch( "volumes" , { refresh: () => this.refresh() } );
   },
+
+  get level() {
+    if ( this.own !== null ) return this.own;
+    const usual = PlayerPrefs.get( "volume" );
+    return usual === "" ? this.FULL : Number( usual );
+  },
+
+  // What a field says, as a whole percentage, or null where it says none.
+  read( field ) {
+    const level = field.value.trim() === "" ? NaN : Math.round( Number( field.value ) );
+    return level >= 0 && level <= this.FULL ? level : null;
+  },
+
+  // Whether the extension ever answered in this browser.
+  heard() { return Boolean( this.helper ) || Number( Player.setting( "helper" , "0" ) ) > 0; },
 
   // Whether the browser keeps pages from changing the volume.
   locked() {
@@ -72,13 +107,13 @@ const Volume = {
     this.captionsDue = Date.now() + 8000;
     this.captionsAt = 0;
     this.useCaptions();
-    this.tellHelper();
-    this.paint();
+    // The level may be the playlist's or the person's.
+    this.use( this.own , this.effect );
   },
 
   // Another video is about to load.
   begin( place ) {
-    this.level = place ? place.volume : 100;
+    this.own = place && place.volume_set ? place.volume : null;
     this.effect = place ? place.effect : "";
     this.captions = place ? place.captions : "";
     this.reminded = false;
@@ -98,8 +133,8 @@ const Volume = {
 
   downWords() { return Managed.words( "player.turn_down" , { level: this.level } ); },
 
-  use( level , effect ) {
-    this.level = level;
+  use( own , effect ) {
+    this.own = own;
     this.effect = effect;
     // On an iPhone a link has to change to the mixer first.
     if ( Player.driver === PlayerMedia && PlayerMedia.wantsSoft() !== PlayerMedia.soft && Player.item ) Player.reload();
@@ -116,10 +151,29 @@ const Volume = {
     }
   },
 
-  // From the menu of any video.
-  choose( video , level ) {
-    if ( Player.item && Player.item.id === video ) this.use( level , this.effect );
-    return this.save( video , { volume: level } );
+  // From the menu, for any videos: { volume , effect , captions }, or some of
+  // them. Only a video on YouTube has the last two.
+  async choose( videos , values ) {
+    const ids = [ ...new Set( videos.filter( ( video ) => "volume" in values || !video.url ).map( ( video ) => video.id ) ) ];
+    if ( ids.length === 0 ) return;
+    const send = async ( field , rows , rest ) => {
+      const before = [];
+      for ( let from = 0 ; from < rows.length ; from += this.MOST ) before.push( ...( await Api.setSounds( { [ field ]: rows.slice( from , from + this.MOST ) , ...rest } ) ).before );
+      // At once here, without waiting to hear of it.
+      this.refresh();
+      return before;
+    };
+    try {
+      const before = await send( "videos" , ids , values );
+      Undo.record( {
+        label: ids.length === 1 ? I18n.get( "menu.sound_saved" ) : Managed.words( "menu.sound_saved_many" , { count: Videos.count( ids.length ) } ),
+        toast: true,
+        undo: () => send( "each" , before , {} ),
+        redo: () => send( "videos" , ids , values ),
+      } );
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+    }
   },
 
   // Set on another device, or in the menu.
@@ -132,8 +186,9 @@ const Volume = {
     } catch ( error ) {
       return;
     }
-    const held = document.activeElement === Dom.get( "player-volume" );
-    if ( Player.item === item && !held && ( place.volume !== this.level || place.effect !== this.effect ) ) this.use( place.volume , place.effect );
+    const held = [ "player-volume" , "player-volume-now" ].includes( ( document.activeElement || {} ).id );
+    const own = place.volume_set ? place.volume : null;
+    if ( Player.item === item && !held && ( own !== this.own || place.effect !== this.effect ) ) this.use( own , place.effect );
     if ( Player.item === item && place.captions !== this.captions ) {
       this.captions = place.captions;
       this.captionsDue = Date.now() + 8000;
@@ -237,15 +292,18 @@ const Volume = {
     this.paint();
   },
 
-  paint() {
+  // fresh: also over what was typed.
+  paint( fresh ) {
     Dom.get( "player-volume" ).value = String( this.level );
-    Dom.text( Dom.get( "player-volume-now" ) , this.level + "%" );
+    const field = Dom.get( "player-volume-now" );
+    if ( fresh || document.activeElement !== field ) field.value = String( this.level );
+    Dom.show( Dom.get( "player-volume-usual" ) , this.own !== null );
     const effect = Dom.get( "player-effect" );
     const can = this.helper;
-    Dom.show( Dom.get( "player-effect-box" ) , Boolean( can ) );
+    Dom.show( Dom.get( "player-effect-box" ) , Player.driver === PlayerYouTube );
     effect.value = this.effect;
     Dom.show( Dom.get( "player-captions-box" ) , Player.driver === PlayerYouTube );
     Dom.get( "player-captions" ).value = this.captions;
-    if ( can ) [ ...effect.options ].forEach( ( each ) => { each.disabled = ( each.value === "stable" && !can.stable ) || ( each.value === "voice" && !can.voice ); } );
+    [ ...effect.options ].forEach( ( each ) => { each.disabled = Boolean( can ) && ( ( each.value === "stable" && !can.stable ) || ( each.value === "voice" && !can.voice ) ); } );
   },
 };

@@ -136,10 +136,40 @@ class PlacesRouteTest( RoutesTestCase ):
             for copied in ( 1 , 0 ):
                 self.assertEqual( parts._copy_by_export( parts.export_volumes , parts.import_volumes )( tx , self.user , self.admin , IDMap() , CopyOptions() ).copied , copied )
         self.assertEqual( volumes.of_video( self.store , self.admin.id , "v1" ) , volumes.Sound( 40 , "off" , "on" ) )
+        # An explicit 100 is the video's own, and beats a playlist's.
         put( volume=100 , effect="" , captions="" )
-        self.assertEqual( sound() , ( 100 , "" ) )
+        self.assertEqual( ( sound() , self.place()[ "volume_set" ] ) , ( ( 100 , "" ) , True ) )
+        put( volume=-1 )
+        self.assertEqual( ( sound() , self.place()[ "volume_set" ] ) , ( ( 100 , "" ) , False ) )
+        put( volume=-2 , expect=400 )
         self.store.delete( "users" , self.admin.id )
         self.assertEqual( ( volumes.sweep( self.store ) , volumes.sweep( self.store ) ) , ( 1 , 0 ) )
+
+    def test_many_videos_get_their_sound_at_once_and_back( self ) -> None:
+        def put( expect: int = 200 , **values: Any ) -> Any:
+            status , reply = self.call( "POST" , "/api/volumes" , key=self.key , body=values )
+            self.assertEqual( status , expect , reply )
+            return reply.get( "before" )
+
+        self.call( "POST" , "/api/volumes/v1" , key=self.key , body={ "volume": 20 , "captions": "on" } )
+        before = put( videos=[ "v1" , "v2" ] , volume=37 , effect="voice" )
+        self.assertEqual( before , [ { "video_id": "v1" , "volume": 20 , "effect": "" , "captions": "on" } , { "video_id": "v2" , "volume": -1 , "effect": "" , "captions": "" } ] )
+        self.assertEqual( volumes.of_video( self.store , self.user.id , "v1" ) , volumes.Sound( 37 , "voice" , "on" ) )
+        self.assertEqual( volumes.of_video( self.store , self.user.id , "v2" ) , volumes.Sound( 37 , "voice" ) )
+        put( each=before )
+        self.assertEqual( volumes.of_video( self.store , self.user.id , "v1" ) , volumes.Sound( 20 , "" , "on" ) )
+        self.assertEqual( volumes.of_video( self.store , self.user.id , "v2" ) , volumes.Sound() )
+        put( videos=[ "v1" , "v2" ] , volume=101 , expect=400 )
+        put( videos=[ "v1" , "not a video" ] , volume=5 , expect=400 )
+        self.assertEqual( volumes.of_video( self.store , self.user.id , "v1" ).volume , 20 )
+        self.assertEqual( put( videos=[ f"m{n}" for n in range( 5000 ) ] , volume=50 )[ 0 ][ "volume" ] , -1 )
+        self.assertEqual( put( volume=50 ) , [] )
+
+    def test_an_older_export_calls_the_usual_volume_100( self ) -> None:
+        lines = [ { "video": "v1" , "volume": 100 , "effect": "off" , "captions": "" } , { "video": "v2" , "volume": 40 , "effect": "" , "captions": "" } , { "video": "v3" , "level": 100 , "effect": "" , "captions": "" } ]
+        with self.store.transaction() as tx:
+            self.assertEqual( parts.import_volumes( tx , self.user , lines , IDMap() , CopyOptions() ).copied , 3 )
+        self.assertEqual( [ volumes.of_video( self.store , self.user.id , video ).volume for video in ( "v1" , "v2" , "v3" ) ] , [ None , 40 , 100 ] )
 
     def test_the_player_has_settings_of_its_own( self ) -> None:
         def ask( method: str , body: Any = None , expect: int = 200 ) -> Any:
@@ -147,11 +177,14 @@ class PlacesRouteTest( RoutesTestCase ):
             self.assertEqual( status , expect , reply )
             return reply.get( "player" )
 
-        usual = { "captions": "" , "effect": "" , "buttons": "" , "design": "" , "fullscreen": "" , "history": "" }
+        usual = { "volume": "" , "captions": "" , "effect": "" , "buttons": "" , "design": "" , "fullscreen": "" , "history": "" }
         self.assertEqual( ask( "GET" ) , usual )
         ask( "POST" , { "captions": "off" } )
         self.assertEqual( ask( "POST" , { "buttons": "fold" } ) , { **usual , "captions": "off" , "buttons": "fold" } )
         ask( "POST" , { "captions": "x" } , 400 )
+        for wrong in ( "101" , "-1" , "07" , "x" ):
+            ask( "POST" , { "volume": wrong } , 400 )
+        self.assertEqual( [ ask( "POST" , { "volume": level } )[ "volume" ] for level in ( "0" , "100" , "37" , "" ) ] , [ "0" , "100" , "37" , "" ] )
         self.assertEqual( ask( "POST" , { "history": "off" } )[ "history" ] , "off" )
         ask( "POST" , { "history": "" } )
         # A video keeps its own, and the settings stay beside it.

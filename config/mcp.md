@@ -146,6 +146,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
 | [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
 | [`set_video_volume`](#set_video_volume) | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) | any key | Set the sound and captions of a video |
+| [`set_videos_sound`](#set_videos_sound) | [`POST /api/volumes`](api.md#post-apivolumes) | any key | Set the sound and captions of many videos |
 | [`skip_video`](#skip_video) | [`POST /api/lists/{name}/skip`](api.md#post-apilistsnameskip) | any key | Skip a video |
 | [`sort_playlist`](#sort_playlist) | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) | any key | Sort a playlist |
 | [`split_playlist`](#split_playlist) | [`POST /api/playlists/{playlist_id}/split`](api.md#post-apiplaylistsplaylist_idsplit) | any key | Split a playlist |
@@ -1239,6 +1240,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `player.history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `player.volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
 | `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
 
@@ -1590,7 +1592,7 @@ Where to open a video, and the places it was left at. An accidental jump does no
 
 ## get_player_settings
 
-How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.
+How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own volume, captions and sound: those come first.
 
 |  |  |
 |---|---|
@@ -2532,6 +2534,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
 ## set_shortcuts
 
@@ -2643,7 +2646,31 @@ Kept for this video, on all your devices. It lowers the video below the device's
 | `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `video_id` | string | yes |  | The video's id. |
-| `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
+| `volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
+
+## set_videos_sound
+
+Like POST /api/volumes/{video_id} (set_video_volume over MCP), for up to 5,000 videos at once: all of them change, or none. What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/volumes`](api.md#post-apivolumes) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `each` | array of object | no |  | Videos that each get their own, such as the before of an earlier call to undo it. |
+| `each[].captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `each[].effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `each[].video_id` | string | yes |  |  |
+| `each[].volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `videos` | array of string | no |  | The videos that all get the volume, effect and captions given here. |
+| `volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
 
 ## skip_video
 

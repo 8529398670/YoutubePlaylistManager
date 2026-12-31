@@ -217,8 +217,14 @@ const Edits = {
 //   Picks.make( "videos-table" , "videos-picked" , () => every key there is )
 //
 // What is ticked is kept by key, so it outlives a redraw and "Load more".
+//
+// With acts, the menu of a ticked video is about all of the ticked ones
+// (menu.js), and so is the bar's .pick-sound button:
+//
+//   { videos: async ( keys ) => the videos , own: ( keys ) => more menu lines ,
+//     youtube: false where own has something better than "Add to YouTube playlist" }
 const Picks = {
-  make( table , bar , everything ) {
+  make( table , bar , everything , acts ) {
     const element = Dom.get( table );
     const holder = Dom.get( bar );
     const chosen = new Set();
@@ -251,11 +257,14 @@ const Picks = {
       }
     } );
     Dom.onPress( holder.querySelector( ".pick-clear" ) , clear );
+    const sound = holder.querySelector( ".pick-sound" );
+    if ( sound ) sound.addEventListener( "click" , () => Menu.openSound( sound , handle ) );
 
     // The first cell of a row. Shift takes everything from the last one ticked.
     const cell = ( key , label , ...before ) => {
       const box = Dom.el( "input" , { class: "form-check-input pick-box" , attrs: { type: "checkbox" , value: key , "aria-label": Managed.words( "edits.pick" , { title: label } ) } } );
       box.checked = chosen.has( key );
+      box.picks = handle;
       box.addEventListener( "click" , ( event ) => {
         const all = boxes().map( ( each ) => each.value );
         const from = event.shiftKey && last !== null ? all.indexOf( last ) : -1;
@@ -267,7 +276,8 @@ const Picks = {
       } );
       return Dom.el( "td" , { class: "pick-cell" , attrs: { "data-write": "" } , children: [ ...before , box ] } );
     };
-    return { cell , clear , paint , keys: () => Array.from( chosen ) , has: ( key ) => chosen.has( key ) , any: () => chosen.size > 0 };
+    const handle = { cell , clear , paint , acts , keys: () => Array.from( chosen ) , has: ( key ) => chosen.has( key ) , any: () => chosen.size > 0 };
+    return handle;
   },
 
   // Every item of a paged list, for "tick all".

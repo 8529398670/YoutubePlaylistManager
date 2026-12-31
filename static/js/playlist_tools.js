@@ -17,7 +17,16 @@ const PlaylistTools = {
     Dom.onPress( Dom.get( "playlist-tidy" ) , () => this.tidy() );
     Dom.onPress( Dom.get( "playlist-split" ) , () => this.split() );
     Dom.onPress( Dom.get( "playlist-delete" ) , () => this.remove() );
-    this.picks = Picks.make( "playlist-table" , "playlist-picked" , () => this.entries() );
+    this.picks = Picks.make( "playlist-table" , "playlist-picked" , () => this.entries() , {
+      youtube: false,
+      videos: ( keys ) => this.videosOf( keys ),
+      own: ( keys ) => [
+        { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( keys , "" ) },
+        { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( keys ) },
+        { key: "tools.send" , icon: "youtube" , run: () => this.send( keys ) },
+        { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( keys ) , danger: true },
+      ],
+    } );
     Dom.onPress( Dom.get( "playlist-picked-move" ) , () => this.moveTo( this.picks.keys() ) );
     Dom.onPress( Dom.get( "playlist-picked-send" ) , () => this.send( this.picks.keys() ) );
     Dom.onPress( Dom.get( "playlist-picked-remove" ) , () => this.takeOut( this.picks.keys() ) );
@@ -46,6 +55,15 @@ const PlaylistTools = {
   // Every entry's id, in order.
   entries() {
     return Picks.all( "entries" , ( offset ) => Api.playlist( this.now.id , offset ) );
+  },
+
+  async videosOf( keys ) {
+    const wanted = new Set( keys );
+    const rows = await Picks.all( "rows" , async ( offset ) => {
+      const page = await Api.playlist( this.now.id , offset );
+      return { next: page.next , rows: page.videos.map( ( video , index ) => ( { video: video , entry: page.entries[ index ] } ) ) };
+    } );
+    return rows.filter( ( row ) => wanted.has( row.entry ) ).map( ( row ) => row.video );
   },
 
   privacyField( value ) {

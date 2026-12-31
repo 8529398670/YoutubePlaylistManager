@@ -932,6 +932,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .video-menu { position: fixed; z-index: 1080; min-width: 15rem; max-width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow-y: auto; overscroll-behavior: contain; }
 .video-menu .dropdown-item { display: flex; align-items: center; gap: 0.6rem; }
 .video-menu .dropdown-item .bi { flex: none; }
+/* 16px on touch screens: an iPhone zooms in on a smaller field. */
+.menu-field { padding: 0.25rem 1rem 0.5rem; }
+@media (pointer: coarse) { .menu-field .form-control , .player .player-volume-now { font-size: 1rem; } }
 /* Holding a video opens that menu, and not what the device does with links. */
 @media (pointer: coarse) {
   tr:has(.video-title), .video { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -991,7 +994,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player .form-select { width: auto; border-color: #495057; background-color: #1b1e21; color: #f1f1f1; }
 .player .btn-link { color: #9ec5fe; }
 .player-volume { width: 7rem; }
-.player-volume-now { min-width: 3rem; font-variant-numeric: tabular-nums; }
+.player .player-volume-now { width: 4.25rem; border-color: #495057; background-color: #1b1e21; color: #f1f1f1; font-variant-numeric: tabular-nums; }
 .player-places { max-height: 30vh; overflow-y: auto; }
 .player .player-place { display: flex; width: 100%; gap: 1rem; color: #f1f1f1; text-align: start; }
 .player .player-place:hover { background: #2b2f33; }

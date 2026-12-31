@@ -442,6 +442,9 @@ const Api = {
   place( video )               { return this.request( "/api/places/" + encodeURIComponent( video ) ); },
   playerSettings()             { return this.request( "/api/player" ); },
   setPlayerSettings( values )  { return this.post( "/api/player" , values ); },
+  // videos: ids that all get the volume, effect and captions beside them.
+  // each: videos that get their own.
+  setSounds( values )          { return this.post( "/api/volumes" , values ); },
   setVolume( video , values )  { return this.post( "/api/volumes/" + encodeURIComponent( video ) , values ); },
   sendPlaces( reports , leaving ) {
     return this.request( "/api/places" , { method: "POST" , body: { reports: reports , csrf_token: this.csrfToken } , keepalive: leaving } );

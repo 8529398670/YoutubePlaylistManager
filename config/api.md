@@ -6025,6 +6025,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `player.history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `player.volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
 | `title` | string or null | no | 1 to 150 characters | Its new name. The address stays. |
 
@@ -7776,6 +7777,7 @@ Leanings learned from the videos you added to your managed playlists and those y
 | GET | [`/api/player`](#get-apiplayer) | Show your player settings | browser session or API key, anyone signed in |
 | POST | [`/api/player`](#post-apiplayer) | Change your player settings | browser session or API key, anyone signed in |
 | GET | [`/api/stable-volume.user.js`](#get-apistable-volumeuserjs) | The sound script for Safari | anyone |
+| POST | [`/api/volumes`](#post-apivolumes) | Set the sound and captions of many videos | browser session or API key, anyone signed in |
 | POST | [`/api/volumes/{video_id}`](#post-apivolumesvideo_id) | Set the sound and captions of a video | browser session or API key, anyone signed in |
 | GET | [`/api/watched`](#get-apiwatched) | Watch time in all | browser session or API key, anyone signed in |
 | POST | [`/api/watched`](#post-apiwatched) | Report what was watched | browser session or API key, anyone signed in |
@@ -7873,13 +7875,14 @@ Where to open a video, and the places it was left at. An accidental jump does no
 | `trail[].device` | string | yes |  | The kind of device, such as iPad. |
 | `trail[].left_at` | string (date-time) | yes |  |  |
 | `video_id` | string | yes |  |  |
-| `volume` | integer | yes |  | How loud to play it, in percent of the device's volume. |
+| `volume` | integer | yes |  | How loud to play it, in percent of the device's volume. 100 when volume_set is false. |
+| `volume_set` | boolean | yes |  | Whether that volume is this video's own. If not, the playlist that plays or the person's player settings can say another. |
 
 ### GET /api/player
 
 Show your player settings
 
-How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.
+How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own volume, captions and sound: those come first.
 
 |  |  |
 |---|---|
@@ -7916,6 +7919,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
 **Reply 200**: Success
 
@@ -7937,6 +7941,39 @@ The part of the extension that switches Stable volume and Voice boost, as a user
 **Reply 200**: Success
 
 Text, as `text/javascript`.
+
+### POST /api/volumes
+
+Set the sound and captions of many videos
+
+Like POST /api/volumes/{video_id} (set_video_volume over MCP), for up to 5,000 videos at once: all of them change, or none. What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_videos_sound`](mcp.md#set_videos_sound) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `each` | array of object | no |  | Videos that each get their own, such as the before of an earlier call to undo it. |
+| `each[].captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `each[].effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `each[].video_id` | string | yes |  |  |
+| `each[].volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
+| `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `videos` | array of string | no |  | The videos that all get the volume, effect and captions given here. |
+| `volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `before` | array of [`SoundBefore`](#soundbefore) | yes |  | What each video was set to. Send it back as each to undo this. |
 
 ### POST /api/volumes/{video_id}
 
@@ -7963,7 +8000,7 @@ Kept for this video, on all your devices. It lowers the video below the device's
 | `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
-| `volume` | integer or null | no | 0 to 100 | In percent of the device's volume. 100: as loud as the device is set. Left out: as it was. |
+| `volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
 
 **Reply 200**: Success
 
@@ -9046,6 +9083,7 @@ One of these:
 | `effect` | string | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `volume` | string | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
 ### Playing
 
@@ -9231,6 +9269,15 @@ One of these:
 | `url` | string | yes |  |  |
 | `video` | [`Video`](#video) | yes |  |  |
 | `why` | string | yes | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+### SoundBefore
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `captions` | string | yes | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `effect` | string | yes | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
+| `video_id` | string | yes |  |  |
+| `volume` | integer | yes | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
 
 ### Streak
 

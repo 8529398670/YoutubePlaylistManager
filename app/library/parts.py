@@ -430,7 +430,8 @@ def export_volumes( tx: Transaction , user: User , out: Any ) -> None:
     if record.get( "player" ):
         out.write( { "player": record[ "player" ] } )
     for video in sorted( { *record[ "volume" ] , *record[ "effect" ] , *record[ "captions" ] } ):
-        out.write( { "video": video , "volume": record[ "volume" ].get( video , volumes.FULL ) , "effect": record[ "effect" ].get( video , "" ) , "captions": record[ "captions" ].get( video , "" ) } )
+        # "level", since in an older export a "volume" of 100 was the usual one.
+        out.write( { "video": video , "level": record[ "volume" ].get( video ) , "effect": record[ "effect" ].get( video , "" ) , "captions": record[ "captions" ].get( video , "" ) } )
 
 
 def import_volumes( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
@@ -446,13 +447,14 @@ def import_volumes( tx: Transaction , user: User , reader: Iterable[ dict[ str ,
             else:
                 report.copied += 1
             continue
-        video , volume , effect , captions = line.get( "video" ) , line.get( "volume" ) , line.get( "effect" ) , line.get( "captions" )
-        if not isinstance( video , str ) or not VIDEO_ID.match( video ) or type( volume ) is not int or not 0 <= volume <= volumes.FULL or effect not in volumes.EFFECTS or captions not in volumes.CAPTIONS:
+        video , effect , captions = line.get( "video" ) , line.get( "effect" ) , line.get( "captions" )
+        volume = line.get( "level" ) if "level" in line else line.get( "volume" ) if line.get( "volume" ) != volumes.FULL else None
+        if not isinstance( video , str ) or not VIDEO_ID.match( video ) or not ( volume is None or type( volume ) is int and 0 <= volume <= volumes.FULL ) or effect not in volumes.EFFECTS or captions not in volumes.CAPTIONS:
             raise _bad( "volumes" , "a line needs a video, a volume from 0 to 100, an effect and captions" )
         if any( video in record[ part ] for part in ( "volume" , "effect" , "captions" ) ):
             report.skipped += 1
             continue
-        if volume != volumes.FULL:
+        if volume is not None:
             record[ "volume" ][ video ] = volume
         if effect:
             record[ "effect" ][ video ] = effect

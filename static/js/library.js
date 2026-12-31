@@ -32,7 +32,7 @@ const Library = {
         offset = page.next;
       }
       return found.slice( 0 , 1000 );
-    } );
+    } , { videos: async ( keys ) => keys.map( ( id ) => ( { id: id } ) ) , own: () => [] } );
     Dom.onPress( Dom.get( "videos-picked-list" ) , async () => {
       if ( await Lists.addTo( this.videos.keys().map( ( id ) => ( { id: id } ) ) ) ) this.videos.clear();
     } );

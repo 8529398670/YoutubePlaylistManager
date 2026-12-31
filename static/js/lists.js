@@ -29,15 +29,21 @@ const Lists = {
     Dom.onPress( Dom.get( "list-make" ) , () => Mixes.make( this.now ) );
     Dom.onPress( Dom.get( "list-address" ) , () => this.showAddress( this.now ) );
     Dom.onPress( Dom.get( "list-delete" ) , () => this.remove( this.now ) );
-    this.picks = Picks.make( "list-table" , "list-picked" , async () => ( await this.items() ).map( ( row ) => row.item ) );
+    this.picks = Picks.make( "list-table" , "list-picked" , async () => ( await this.items() ).map( ( row ) => row.item ) , {
+      videos: ( keys ) => this.videosOf( keys ),
+      own: ( keys ) => [
+        { key: "tools.move_top" , icon: "arrow-bar-up" , run: async () => this.move( await this.inOrder( keys ) , "" ) },
+        { key: "lists.stays" , icon: "pin" , run: () => this.stays( keys ) },
+        { key: "lists.timing" , icon: "clock" , run: () => this.timing( keys ) },
+        { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( keys ) , danger: true },
+      ],
+    } );
     this.drag = Drag.make( "list-table" , this.picks , ( moving , after ) => this.move( moving , after ) );
     Dom.onPress( Dom.get( "list-picked-stays" ) , () => this.stays( this.picks.keys() ) );
     Dom.onPress( Dom.get( "list-picked-timing" ) , () => this.timing( this.picks.keys() ) );
     Dom.onPress( Dom.get( "list-picked-remove" ) , () => this.takeOut( this.picks.keys() ) );
     Dom.onPress( Dom.get( "list-picked-copy" ) , async () => {
-      const wanted = new Set( this.picks.keys() );
-      const rows = ( await this.items() ).filter( ( row ) => wanted.has( row.item ) );
-      if ( await this.addTo( rows.map( ( row ) => ( { ...row.video , url: row.url } ) ) ) ) this.picks.clear();
+      if ( await this.addTo( await this.videosOf( this.picks.keys() ) ) ) this.picks.clear();
     } );
     Changes.watch( this.TOPIC , { screen: "lists" , refresh: () => this.refresh() , hold: () => this.menuOpen() } );
     Changes.watch( this.TOPIC , { screen: "list" , refresh: () => this.refreshList() , hold: () => this.picks.any() || this.menuOpen() } );
@@ -128,6 +134,16 @@ const Lists = {
   },
 
   // ---- A playlist's own page ----
+
+  // Ticked in any order, they come in the order they have in the playlist.
+  async rowsOf( keys ) {
+    const wanted = new Set( keys );
+    return ( await this.items() ).filter( ( row ) => wanted.has( row.item ) );
+  },
+
+  async inOrder( keys ) { return ( await this.rowsOf( keys ) ).map( ( row ) => row.item ); },
+
+  async videosOf( keys ) { return ( await this.rowsOf( keys ) ).map( ( row ) => ( { ...row.video , url: row.url } ) ); },
 
   items() { return Picks.all( "items" , ( offset ) => Api.list( this.now.id , offset , 1000 ) ); },
 

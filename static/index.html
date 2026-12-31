@@ -407,6 +407,7 @@
                 <span class="pick-count" role="status"></span>
                 <button id="videos-picked-list" type="button" class="btn btn-sm btn-primary" data-i18n="lists.add_to"></button>
                 <button id="videos-picked-add" type="button" class="btn btn-sm btn-primary" data-i18n="edits.add_to"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary pick-sound" aria-haspopup="menu" data-i18n="menu.sound"></button>
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
               </div>
               <div class="table-responsive mt-3">
@@ -564,6 +565,7 @@
                 <span class="pick-count" role="status"></span>
                 <button id="list-picked-stays" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="lists.stays"></button>
                 <button id="list-picked-timing" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="lists.timing"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary pick-sound" aria-haspopup="menu" data-i18n="menu.sound"></button>
                 <button id="list-picked-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="lists.add_to"></button>
                 <button id="list-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="tools.remove"></button>
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
@@ -691,6 +693,7 @@
                 <span class="pick-count" role="status"></span>
                 <button id="playlist-picked-move" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="tools.move"></button>
                 <button id="playlist-picked-send" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="tools.send"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary pick-sound" aria-haspopup="menu" data-i18n="menu.sound"></button>
                 <button id="playlist-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="tools.remove"></button>
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
               </div>
@@ -2584,7 +2587,7 @@
       <div id="player-options" class="player-tools player-options player-in-full" role="group" data-i18n-attr="aria-label:player.more">
         <div class="player-sheet-head"><span data-i18n="player.more"></span><button id="player-more-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close_more,title:player.close_more"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
         <div class="player-acts"></div>
-        <label class="player-choice" data-write data-i18n-attr="title:player.volume_title"><i class="bi bi-volume-up player-sign" aria-hidden="true"></i><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="5"> <span id="player-volume-now" class="player-volume-now"></span></label>
+        <div class="player-choice" data-write role="group" data-i18n-attr="title:player.volume_title,aria-label:player.volume"><i class="bi bi-volume-up player-sign" aria-hidden="true"></i><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="1" data-i18n-attr="aria-label:player.volume"> <input id="player-volume-now" type="number" class="form-control form-control-sm player-volume-now" min="0" max="100" step="1" inputmode="numeric" data-i18n-attr="aria-label:player.volume_field"><span aria-hidden="true">%</span> <button id="player-volume-usual" type="button" class="btn player-small" data-i18n-attr="aria-label:player.volume_usual,title:player.volume_usual" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button></div>
         <label id="player-effect-box" class="player-choice" data-write hidden><i class="bi bi-soundwave player-sign" aria-hidden="true"></i><span data-i18n="player.effect"></span> <select id="player-effect" class="form-select form-select-sm"></select></label>
         <label id="player-captions-box" class="player-choice" data-write><i class="bi bi-badge-cc player-sign" aria-hidden="true"></i><span data-i18n="player.captions"></span> <select id="player-captions" class="form-select form-select-sm"></select></label>
         <label class="player-choice"><i class="bi bi-speedometer2 player-sign" aria-hidden="true"></i><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>

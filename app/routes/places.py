@@ -107,7 +107,8 @@ class PlaceReply( Reply ):
     guessed: Annotated[ bool , Meta( description="Whether spot comes from your YouTube history page, because the video was never played here." ) ]
     duration: Annotated[ float , Meta( description="0 when it is not known." ) ]
     trail: Annotated[ list[ LeftAt ] , Meta( description="The last places it was left at, newest first." ) ]
-    volume: Annotated[ int , Meta( description="How loud to play it, in percent of the device's volume." ) ]
+    volume: Annotated[ int , Meta( description="How loud to play it, in percent of the device's volume. 100 when volume_set is false." ) ]
+    volume_set: Annotated[ bool , Meta( description="Whether that volume is this video's own. If not, the playlist that plays or the person's player settings can say another." ) ]
     effect: Effect
     captions: Captions
 
@@ -125,10 +126,11 @@ def get_place( request: Request , body: ShowPlace ) -> PlaceReply:
     store , user_id = get_store( request ) , actor_from( request ).user.id
     found = places.of_video( store , user_id , body.video_id )
     sound = volumes.of_video( store , user_id , body.video_id )
+    sounding = { "volume": volumes.FULL if sound.volume is None else sound.volume , "volume_set": sound.volume is not None , "effect": sound.effect , "captions": sound.captions }
     if found is not None:
         return PlaceReply(
             video_id=body.video_id , spot=found.spot , finished=found.finished , guessed=False , duration=found.duration ,
-            trail=[ LeftAt( at=each[ "end" ] , left_at=places.when( each ) , device=each[ "device" ] ) for each in found.trail ] , volume=sound.volume , effect=sound.effect , captions=sound.captions ,
+            trail=[ LeftAt( at=each[ "end" ] , left_at=places.when( each ) , device=each[ "device" ] ) for each in found.trail ] , **sounding ,
         )
     seen = watched.of_videos( store , user_id , [ body.video_id ] ).get( body.video_id )
     length = seen.duration if seen else 0.0
@@ -137,12 +139,15 @@ def get_place( request: Request , body: ShowPlace ) -> PlaceReply:
     estimate = ( seen.estimate or 0 ) if seen else 0
     # The page rounds, and a video it calls 95% watched is over.
     spot = length * estimate / 100 if 0 < estimate < 95 else 0.0
-    return PlaceReply( video_id=body.video_id , spot=spot , finished=False , guessed=spot > 0 , duration=length , trail=[] , volume=sound.volume , effect=sound.effect , captions=sound.captions )
+    return PlaceReply( video_id=body.video_id , spot=spot , finished=False , guessed=spot > 0 , duration=length , trail=[] , **sounding )
+
+
+VideoVolume = Annotated[ int , Meta( ge=volumes.USUAL , le=volumes.FULL , description="In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings." ) ]
 
 
 class SetVolume( RequestType ):
     video_id: Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" , description="The video's id." ) ]
-    volume: Annotated[ int , Meta( ge=0 , le=volumes.FULL , description="In percent of the device's volume. 100: as loud as the device is set. Left out: as it was." ) ] | None = None
+    volume: VideoVolume | None = None
     effect: Effect | None = None
     captions: Captions | None = None
 
@@ -158,6 +163,57 @@ def set_volume( request: Request , body: SetVolume ) -> OkReply:
     return OkReply( ok=True )
 
 
+SoundVideoID = Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" ) ]
+MAX_SOUNDS = 5000
+
+
+class VideoSound( msgspec.Struct ):
+    """The sound and captions of one video."""
+
+    video_id: SoundVideoID
+    volume: VideoVolume | None = None
+    effect: Effect | None = None
+    captions: Captions | None = None
+
+
+class SoundBefore( Reply ):
+    """What one video was set to, in the form POST /api/volumes takes."""
+
+    api_name: ClassVar[ str ] = "SoundBefore"
+    video_id: str
+    volume: VideoVolume
+    effect: Effect
+    captions: Captions
+
+
+class SetSounds( RequestType ):
+    videos: Annotated[ list[ SoundVideoID ] , Meta( max_length=MAX_SOUNDS , description="The videos that all get the volume, effect and captions given here." ) ] = []
+    volume: VideoVolume | None = None
+    effect: Effect | None = None
+    captions: Captions | None = None
+    each: Annotated[ list[ VideoSound ] , Meta( max_length=MAX_SOUNDS , description="Videos that each get their own, such as the before of an earlier call to undo it." ) ] = []
+
+
+class SoundsReply( Reply ):
+    before: Annotated[ list[ SoundBefore ] , Meta( description="What each video was set to. Send it back as each to undo this." ) ]
+
+
+@route(
+    "POST /api/volumes" , summary="Set the sound and captions of many videos" ,
+    tag=TAG , description="Like POST /api/volumes/{video_id} (set_video_volume over MCP), for up to 5,000 videos at once: all of them change, or none. What is left out stays as it was." ,
+    mcp="set_videos_sound" ,
+)
+def set_sounds( request: Request , body: SetSounds ) -> SoundsReply:
+    wanted = { video: volumes.Change( body.volume , body.effect , body.captions ) for video in body.videos }
+    wanted |= { one.video_id: volumes.Change( one.volume , one.effect , one.captions ) for one in body.each }
+    if not wanted:
+        return SoundsReply( before=[] )
+    before = volumes.put_many( get_store( request ) , actor_from( request ).user.id , wanted )
+    request.app.state.changes.tell( scope_from( request ) or "" , volumes.TOPIC )
+    return SoundsReply( before=[ SoundBefore( video_id=video , volume=volumes.USUAL if was.volume is None else was.volume , effect=was.effect , captions=was.captions ) for video , was in before.items() ] )
+
+
+Level = Annotated[ str , Meta( pattern=r"^(100|[1-9]?[0-9])?$" , description="How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first." ) ]
 Buttons = Annotated[ Literal[ "" , "over" , "fold" , "always" ] , Meta( description="over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over." ) ]
 Design = Annotated[ Literal[ "" , "calm" , "bar" , "big" ] , Meta( description="How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm." ) ]
 Fullscreen = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on." ) ]
@@ -168,6 +224,7 @@ class PlayerSettings( Reply ):
     """How the player behaves. Empty in a playlist: as the person's own settings say."""
 
     api_name: ClassVar[ str ] = "PlayerSettings"
+    volume: Level = ""
     captions: Captions = ""
     effect: Effect = ""
     buttons: Buttons = ""
@@ -179,6 +236,7 @@ class PlayerSettings( Reply ):
 class PlayerChanges( msgspec.Struct ):
     """What to change of the player's settings. What is left out stays as it was."""
 
+    volume: Level | None = None
     captions: Captions | None = None
     effect: Effect | None = None
     buttons: Buttons | None = None
@@ -197,7 +255,7 @@ class ShowPlayer( RequestType ):
 
 @route(
     "GET /api/player" , summary="Show your player settings" ,
-    tag=TAG , description="How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first." ,
+    tag=TAG , description="How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own volume, captions and sound: those come first." ,
     mcp="get_player_settings" , read_only=True ,
 )
 def get_player( request: Request , body: ShowPlayer ) -> PlayerReply:
@@ -205,6 +263,7 @@ def get_player( request: Request , body: ShowPlayer ) -> PlayerReply:
 
 
 class SetPlayer( RequestType , kw_only=True ):
+    volume: Level | None = None
     captions: Captions | None = None
     effect: Effect | None = None
     buttons: Buttons | None = None

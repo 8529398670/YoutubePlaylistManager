@@ -391,6 +391,15 @@ class Catalog:
             rows = connection.execute( "SELECT id, duration FROM videos WHERE duration > 0 AND id IN (SELECT value FROM json_each(?))" , ( json.dumps( list( ids ) ) , ) )
             return { row[ 0 ]: row[ 1 ] for row in rows }
 
+    def traits( self , ids: Iterable[ str ] ) -> dict[ str , dict[ str , Any ] ]:
+        """What ranking looks at, for many videos at once: no descriptions."""
+        with self.reading() as connection:
+            rows = connection.execute(
+                "SELECT v.id, v.channel_id, v.title, v.kind, v.duration, c.title AS channel_title FROM videos v LEFT JOIN channels c ON c.id = v.channel_id WHERE v.id IN (SELECT value FROM json_each(?))" ,
+                ( json.dumps( list( ids ) ) , ) ,
+            )
+            return { row[ "id" ]: dict( row ) for row in rows }
+
     def videos( self , ids: Iterable[ str ] ) -> dict[ str , dict[ str , Any ] ]:
         with self.reading() as connection:
             rows = connection.execute(

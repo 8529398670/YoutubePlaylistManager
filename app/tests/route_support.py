@@ -24,8 +24,10 @@ import re
 import tempfile
 import unittest
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any , Awaitable , Callable
+from unittest import mock
 
 try:
     from starlette.testclient import TestClient
@@ -61,12 +63,29 @@ def make_instance_admin( store: Any , name: str ) -> users.User:
     return users.get_user( store , user.id )
 
 
+# The API docs of the routes an app has, by those routes: the same for nearly
+# every test, and slow to build.
+SPECS: dict[ tuple[ tuple[ str , str , str ] , ... ] , dict[ str , Any ] ] = {}
+
+
+def spec_of( app: Any ) -> dict[ str , Any ]:
+    routes = documented_routes( app.routes )
+    key = tuple( ( method , path , apidocs.handler_name( handler ) ) for method , path , handler in routes )
+    if key not in SPECS:
+        SPECS[ key ] , _ = apidocs.build( routes )
+    return SPECS[ key ]
+
+
 class RoutesTestCase( unittest.TestCase ):
     # Changes to the running Config before the app is built.
     config_changes: dict[ str , Any ] = {}
     logs_enabled = True
 
     def setUp( self ) -> None:
+        # Real hashes at bcrypt's lowest cost: every test signs five people in.
+        cheap = mock.patch.object( encryption._bcrypt , "gensalt" , partial( encryption._bcrypt.gensalt , 4 ) )
+        cheap.start()
+        self.addCleanup( cheap.stop )
         directory = tempfile.TemporaryDirectory()
         self.addCleanup( directory.cleanup )
         self.holder , self.path = new_holder( self , app_dir=str( Path( directory.name ) / "data" ) )
@@ -188,7 +207,7 @@ class RoutesTestCase( unittest.TestCase ):
         if not 200 <= response.status_code < 300 or not response.headers.get( "content-type" , "" ).startswith( "application/json" ):
             return
         if getattr( self , "_api_spec" , None ) is None:
-            self._api_spec , _ = apidocs.build( documented_routes( self.app.routes ) )
+            self._api_spec = spec_of( self.app )
         path = path.split( "?" , 1 )[ 0 ]
         template = spec_path( self._api_spec , method , path )
         problems = check( self._api_spec , method , template , response.status_code , response.content )

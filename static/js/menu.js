@@ -10,12 +10,16 @@
 //     liked: true,      // offers to take the like back
 //     youtube: false,   // no "Add to YouTube playlist": own has something better
 //   };
+//
+// Opened on a ticked row, it is about all the ticked videos (Picks.make).
 const Menu = {
   HOLD_MS: 500,
   // How far a finger may wander and still be holding.
   WANDER: 10,
   box: null,
   from: null,
+  // The Picks it is about, or null when it is about one video.
+  many: null,
   // When a long press last opened it.
   heldAt: -Infinity,
 
@@ -38,8 +42,9 @@ const Menu = {
       this.open( title , byKey ? at.left : event.clientX , byKey ? at.bottom : event.clientY );
     } );
     document.addEventListener( "pointerdown" , ( event ) => { if ( this.shown() && !this.box.contains( event.target ) ) this.close(); } , true );
-    window.addEventListener( "scroll" , ( event ) => { if ( event.target !== this.box ) this.close(); } , true );
-    window.addEventListener( "resize" , () => this.close() );
+    // A phone's keyboard, coming up for a field in here, does both.
+    window.addEventListener( "scroll" , ( event ) => { if ( event.target !== this.box && !this.typing() ) this.close(); } , true );
+    window.addEventListener( "resize" , () => { if ( !this.typing() ) this.close(); } );
     window.addEventListener( "nav" , () => this.close() );
     this.initHold();
   },
@@ -108,7 +113,37 @@ const Menu = {
 
   // ---- What is in it ----
 
+  typing() { return this.shown() && this.box.contains( document.activeElement ) && document.activeElement.matches( "input" ); },
+
+  // The ticks of the row, if it and others are ticked.
+  picksOf( title ) {
+    const row = title.closest( "tr" );
+    const box = row && row.querySelector( ".pick-box" );
+    return box && box.picks.acts && box.picks.has( box.value ) && box.picks.keys().length > 1 ? box.picks : null;
+  },
+
+  // For all the ticked videos. What only makes sense for one is left out.
+  manyItems( picks ) {
+    const keys = picks.keys();
+    const add = ( key , icon , act ) => ( { key: key , icon: icon , write: true , run: async () => {
+      try {
+        if ( await act( await picks.acts.videos( keys ) ) ) picks.clear();
+      } catch ( error ) {
+        App.showError( Dom.worded( error ) );
+      }
+    } } );
+    return [
+      [ { key: "menu.sound" , icon: "volume-down" , run: () => this.sound( null ) , opens: true , write: true } ],
+      [
+        add( "lists.add_to" , "plus-lg" , ( videos ) => Lists.addTo( videos ) ),
+        ...( picks.acts.youtube !== false ? [ add( "edits.add_to" , "youtube" , ( videos ) => Edits.addToPlaylist( videos.filter( ( video ) => !video.url ).map( ( video ) => video.id ) ) ) ] : [] ),
+      ],
+      picks.acts.own( keys ).map( ( each ) => ( { write: true , ...each } ) ),
+    ].filter( ( part ) => part.length > 0 );
+  },
+
   items( title ) {
+    if ( this.many ) return this.manyItems( this.many );
     const video = title.video;
     const more = title.menu || {};
     const plays = Boolean( title.playerItem );
@@ -122,7 +157,7 @@ const Menu = {
         item( "menu.queue" , "music-note-list" , () => this.enqueue( video , false ) , write ),
         item( "menu.from_start" , "arrow-counterclockwise" , () => Player.playAt( title , 0 ) ),
         item( "menu.places" , "signpost" , () => this.places( title ) , { opens: true } ),
-        item( "menu.volume" , "volume-down" , () => this.volumes( title ) , { opens: true , write: true } ),
+        item( "menu.sound" , "volume-down" , () => this.sound( title ) , { opens: true , write: true } ),
       ] : [],
       [
         item( "lists.add_to" , "plus-lg" , () => this.lists( title ) , { opens: true , write: true } ),
@@ -166,7 +201,9 @@ const Menu = {
   // no room on a phone.
   async page( key , title , load ) {
     const back = { key: "menu.back" , icon: "chevron-left" , run: () => this.draw( this.items( title ) , title ) , opens: true };
-    this.draw( [ [ back ] , [ { words: I18n.get( "ui.loading" ) , still: true } ] ] , title , key );
+    // Opened straight from a button, there is nothing to go back to.
+    const start = this.straight ? [] : [ [ back ] ];
+    this.draw( [ ...start , [ { words: I18n.get( "ui.loading" ) , still: true } ] ] , title , key );
     const shown = this.page.shown = {};
     let found;
     try {
@@ -174,7 +211,7 @@ const Menu = {
     } catch ( error ) {
       found = [ [ { words: Dom.worded( error ) , still: true } ] ];
     }
-    if ( this.shown() && this.page.shown === shown ) this.draw( [ [ back ] , ...found.filter( ( part ) => part.length > 0 ) ] , title , key );
+    if ( this.shown() && this.page.shown === shown ) this.draw( [ ...start , ...found.filter( ( part ) => part.length > 0 ) ] , title , key );
   },
 
   lists( title ) {
@@ -206,12 +243,42 @@ const Menu = {
     } );
   },
 
-  volumes( title ) {
-    const id = title.video.id;
-    return this.page( "menu.volume" , title , async () => {
-      const now = ( await Api.place( id ) ).volume;
-      const levels = [ ...new Set( [ ...Volume.LEVELS , now ] ) ].sort( ( a , b ) => b - a );
-      return [ levels.map( ( level ) => ( { words: level + "%" , icon: level === now ? "check2" : "dot" , note: level === 100 ? I18n.get( "menu.volume_full" ) : "" , write: true , run: () => Volume.choose( id , level ) } ) ) ];
+  // Volume, YouTube's sound settings and captions. It stays open, since they
+  // are often set together.
+  sound( title ) {
+    const picks = this.many;
+    return this.page( "menu.sound" , title , async () => {
+      const videos = picks ? await picks.acts.videos( picks.keys() ) : [ title.video ];
+      const now = {};
+      if ( !picks ) {
+        const place = await Api.place( title.video.id );
+        Object.assign( now , { volume: place.volume_set ? place.volume : Volume.USUAL , effect: place.effect , captions: place.captions } );
+      }
+      const set = ( name , value ) => {
+        now[ name ] = value;
+        this.redraw( parts() );
+        return Volume.choose( videos , { [ name ]: value } );
+      };
+      const line = ( name , value , look ) => ( { ...look , icon: now[ name ] === value ? "check2" : "dot" , now: now[ name ] === value , write: true , stays: true , run: () => set( name , value ) } );
+      const parts = () => [
+        [
+          { field: now.volume >= 0 ? now.volume : "" , set: ( level ) => set( "volume" , level ) },
+          ...Volume.LEVELS.map( ( level ) => line( "volume" , level , { words: level + "%" , note: level === Volume.FULL ? I18n.get( "menu.volume_full" ) : "" } ) ),
+          line( "volume" , Volume.USUAL , { key: "menu.volume_usual" } ),
+        ],
+        ...( videos.some( ( video ) => !video.url ) ? [
+          [
+            { words: I18n.get( "menu.sound_youtube" ) , still: true },
+            ...Volume.EFFECTS.map( ( each ) => line( "effect" , each , { key: "player.effect_" + ( each || "usual" ) } ) ),
+            ...( Volume.heard() ? [] : [ { words: I18n.get( "menu.sound_unheard" ) , still: true } ] ),
+          ],
+          [
+            { words: I18n.get( "player.captions" ) , still: true },
+            ...Volume.CAPTIONS.map( ( each ) => line( "captions" , each , { key: "player.captions_" + ( each || "usual" ) } ) ),
+          ],
+        ] : [] ),
+      ];
+      return parts();
     } );
   },
 
@@ -232,16 +299,41 @@ const Menu = {
   open( title , x , y , from ) {
     this.from = from || ( document.activeElement !== document.body ? document.activeElement : null );
     this.at = { x: x , y: y };
+    this.many = this.picksOf( title );
+    this.straight = false;
     this.draw( this.items( title ) , title );
+  },
+
+  // The Sound page alone, for all that is ticked, from the bar's button.
+  openSound( button , picks ) {
+    const at = button.getBoundingClientRect();
+    this.from = button;
+    this.at = { x: at.left , y: at.bottom + 4 };
+    this.many = picks;
+    this.straight = true;
+    this.sound( null );
+  },
+
+  // The same page after a choice in it: nothing moves.
+  redraw( parts ) {
+    if ( !this.shown() ) return;
+    const at = this.lines().indexOf( document.activeElement );
+    const top = this.box.scrollTop;
+    const { title , page , start } = this.drawn;
+    this.draw( [ ...start , ...parts ] , title , page );
+    this.box.scrollTop = top;
+    if ( at >= 0 && this.lines()[ at ] ) this.lines()[ at ].focus( { preventScroll: true } );
   },
 
   draw( parts , title , page ) {
     this.page.shown = null;
-    const name = title.video.title || title.video.id;
+    this.drawn = { title: title , page: page , start: page && !this.straight ? parts.slice( 0 , 1 ) : [] };
+    const name = this.many ? Managed.words( "edits.picked" , { count: Videos.count( this.many.keys().length ) } ) : title.video.title || title.video.id;
+    const heading = !page ? name : this.many ? I18n.get( page ) + " · " + name : I18n.get( page );
     this.box.setAttribute( "aria-label" , name );
     this.box.replaceChildren(
-      Dom.el( "div" , { class: "dropdown-header text-truncate" , text: page ? I18n.get( page ) : name } ),
-      ...parts.flatMap( ( part , n ) => [ ...( n > 0 ? [ Dom.el( "hr" , { class: "dropdown-divider" , attrs: { role: "separator" } } ) ] : [] ) , ...part.map( ( each ) => this.line( each ) ) ] ),
+      Dom.el( "div" , { class: "dropdown-header text-truncate" , text: heading } ),
+      ...parts.flatMap( ( part , n ) => [ ...( n > 0 ? [ Dom.el( "hr" , { class: "dropdown-divider" , attrs: { role: "separator" } } ) ] : [] ) , ...part.map( ( each ) => ( "field" in each ? this.field( each ) : this.line( each ) ) ) ] ),
     );
     this.box.classList.add( "show" );
     // Inside the window, whatever the corner.
@@ -250,8 +342,31 @@ const Menu = {
     this.box.style.left = fit( this.at.x , box.width , document.documentElement.clientWidth ) + "px";
     this.box.style.top = fit( this.at.y , box.height , window.innerHeight ) + "px";
     this.box.scrollTop = 0;
-    const first = this.lines()[ page ? 1 : 0 ] || this.lines()[ 0 ];
+    // Not a field: on a phone that brings up the keyboard.
+    const lines = this.lines().filter( ( each ) => !each.matches( "input" ) );
+    const first = lines[ this.drawn.start.length ] || lines[ 0 ];
     if ( first ) first.focus( { preventScroll: true } );
+  },
+
+  // Any whole percentage: { field: what it is now , set: ( level ) => ... }.
+  field( each ) {
+    const input = Dom.el( "input" , { class: "form-control form-control-sm" , attrs: { type: "number" , min: "0" , max: "100" , step: "1" , inputmode: "numeric" , enterkeyhint: "done" , placeholder: "0–100" , "aria-label": I18n.get( "menu.volume_field" ) , "data-write": "" } } );
+    input.value = String( each.field );
+    const send = () => {
+      const level = Volume.read( input );
+      input.classList.toggle( "is-invalid" , level === null );
+      if ( level !== null ) each.set( level );
+    };
+    input.addEventListener( "input" , () => input.classList.remove( "is-invalid" ) );
+    // Enter comes by way of onKey, which has the keys first.
+    input.send = send;
+    return Dom.el( "div" , { class: "menu-field" , attrs: { "data-write": "" } , children: [
+      Dom.el( "div" , { class: "input-group input-group-sm" , children: [
+        input,
+        Dom.el( "span" , { class: "input-group-text" , text: "%" } ),
+        Dom.el( "button" , { class: "btn btn-outline-primary" , text: I18n.get( "menu.volume_set" ) , attrs: { type: "button" , tabindex: "-1" } , on: { click: send } } ),
+      ] } ),
+    ] } );
   },
 
   line( each ) {
@@ -259,9 +374,9 @@ const Menu = {
     if ( each.still ) return Dom.el( "div" , { class: "dropdown-item-text small text-body-secondary" , text: words } );
     return Dom.el( "button" , {
       class: "dropdown-item" + ( each.danger ? " text-danger" : "" ),
-      attrs: { type: "button" , role: "menuitem" , tabindex: "-1" , "data-scroll": "free" , ...( each.write ? { "data-write": "" } : {} ) , ...( each.key ? {} : { "data-no-track": "" } ) },
+      attrs: { type: "button" , role: "now" in each ? "menuitemradio" : "menuitem" , ...( "now" in each ? { "aria-checked": String( each.now ) } : {} ) , tabindex: "-1" , "data-scroll": "free" , ...( each.write ? { "data-write": "" } : {} ) , ...( each.key ? {} : { "data-no-track": "" } ) },
       on: { click: () => {
-        if ( !each.opens ) this.close( true );
+        if ( !each.opens && !each.stays ) this.close( true );
         each.run();
       } },
       children: [
@@ -273,7 +388,7 @@ const Menu = {
     } );
   },
 
-  lines() { return Dom.all( ".dropdown-item" , this.box ).filter( ( each ) => each.offsetParent !== null ); },
+  lines() { return Dom.all( ".dropdown-item, .menu-field input" , this.box ).filter( ( each ) => each.offsetParent !== null ); },
 
   close( back ) {
     if ( !this.box || !this.shown() ) return;
@@ -285,6 +400,15 @@ const Menu = {
   onKey( event ) {
     const lines = this.lines();
     const at = lines.indexOf( document.activeElement );
+    // In a field the keys are for typing. Tab goes on to the next line.
+    if ( event.target.matches( "input" ) && event.key !== "Escape" ) {
+      event.stopPropagation();
+      if ( event.key === "Enter" ) event.target.send();
+      if ( event.key !== "Tab" ) return;
+      event.preventDefault();
+      lines[ ( at + ( event.shiftKey ? -1 : 1 ) + lines.length ) % lines.length ].focus();
+      return;
+    }
     const to = { ArrowDown: at + 1 , ArrowUp: at - 1 , Home: 0 , End: lines.length - 1 }[ event.key ];
     if ( event.key === "Escape" || event.key === "Tab" ) this.close( true );
     else if ( event.key === "ArrowRight" && at >= 0 && lines[ at ].querySelector( ".bi-chevron-right" ) ) lines[ at ].click();

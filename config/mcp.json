@@ -2909,6 +2909,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "volume": {
+                    "description": "How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first.",
+                    "pattern": "^(100|[1-9]?[0-9])?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -3685,7 +3693,7 @@
         "readOnlyHint": true,
         "title": "Show your player settings"
       },
-      "description": "How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own captions and sound: those come first.",
+      "description": "How the player behaves for you, on all your devices. A playlist of your own can have other settings, and a video its own volume, captions and sound: those come first.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -5867,6 +5875,14 @@
               "string",
               "null"
             ]
+          },
+          "volume": {
+            "description": "How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first.",
+            "pattern": "^(100|[1-9]?[0-9])?$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -6233,9 +6249,9 @@
             "type": "string"
           },
           "volume": {
-            "description": "In percent of the device's volume. 100: as loud as the device is set. Left out: as it was.",
+            "description": "In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings.",
             "maximum": 100,
-            "minimum": 0,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
@@ -6250,6 +6266,119 @@
       "name": "set_video_volume",
       "route": "POST /api/volumes/{video_id}",
       "title": "Set the sound and captions of a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the sound and captions of many videos"
+      },
+      "description": "Like POST /api/volumes/{video_id} (set_video_volume over MCP), for up to 5,000 videos at once: all of them change, or none. What is left out stays as it was.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "captions": {
+            "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "each": {
+            "description": "Videos that each get their own, such as the before of an earlier call to undo it.",
+            "items": {
+              "properties": {
+                "captions": {
+                  "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+                  "enum": [
+                    "",
+                    "on",
+                    "off"
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "effect": {
+                  "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
+                  "enum": [
+                    "",
+                    "stable",
+                    "voice",
+                    "off"
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "video_id": {
+                  "pattern": "^[A-Za-z0-9_-]{1,20}$",
+                  "type": "string"
+                },
+                "volume": {
+                  "description": "In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings.",
+                  "maximum": 100,
+                  "minimum": -1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "video_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "effect": {
+            "description": "Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them.",
+            "enum": [
+              "",
+              "stable",
+              "voice",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "videos": {
+            "description": "The videos that all get the volume, effect and captions given here.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "volume": {
+            "description": "In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings.",
+            "maximum": 100,
+            "minimum": -1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_videos_sound",
+      "route": "POST /api/volumes",
+      "title": "Set the sound and captions of many videos"
     },
     {
       "adminOnly": false,
