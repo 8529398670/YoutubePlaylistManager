@@ -22,6 +22,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Find on YouTube](#find-on-youtube)
 - [Instances](#instances)
 - [Managed playlists](#managed-playlists)
+- [Notifications](#notifications)
 - [Own playlists](#own-playlists)
 - [Playlist editing](#playlist-editing)
 - [Today](#today)
@@ -5775,6 +5776,184 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+## Notifications
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/notices`](#get-apinotices) | Your notifications | browser session or API key, anyone signed in |
+| POST | [`/api/notices`](#post-apinotices) | Choose what you are told | browser session or API key, anyone signed in |
+| POST | [`/api/notices/keys/{service}`](#post-apinoticeskeysservice) | Set your keys for a service | browser session or API key, anyone signed in |
+| POST | [`/api/notices/test`](#post-apinoticestest) | Send a test notification | browser session or API key, anyone signed in |
+| GET | [`/api/owner/notices`](#get-apiownernotices) | App tokens for notifications | browser session only, the owner |
+| POST | [`/api/owner/notices/{service}`](#post-apiownernoticesservice) | Set an app token for notifications | browser session only, the owner |
+
+### GET /api/notices
+
+Your notifications
+
+What you are told on your phone when one of your playlists starts, stops or finishes, and which services are set up for it. One playlist is switched on or off in its player settings (notices).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_notifications`](mcp.md#get_notifications) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `finished` | boolean | yes |  |  |
+| `services` | array of [`NoticeService`](#noticeservice) | yes |  |  |
+| `started` | boolean | yes |  |  |
+| `stopped` | boolean | yes |  |  |
+| `wait` | integer | yes |  | How many minutes nothing has to play before a playlist counts as stopped. |
+
+### POST /api/notices
+
+Choose what you are told
+
+What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_notifications`](mcp.md#set_notifications) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `finished` | boolean or null | no |  | Told when the last video ended. |
+| `started` | boolean or null | no |  | Told once a playlist has played for 10 seconds. |
+| `stopped` | boolean or null | no |  | Told when nothing has played on any device for the wait. A shorter pause is not told. |
+| `wait` | integer or null | no | 1 to 120 | In minutes. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `finished` | boolean | yes |  |  |
+| `services` | array of [`NoticeService`](#noticeservice) | yes |  |  |
+| `started` | boolean | yes |  |  |
+| `stopped` | boolean | yes |  |  |
+| `wait` | integer | yes |  | How many minutes nothing has to play before a playlist counts as stopped. |
+
+### POST /api/notices/keys/{service}
+
+Set your keys for a service
+
+They are stored encrypted and never shown again. What is left out stays, and an empty text forgets it. An iPB address of your own needs an app token of your own: the owner's is only ever sent to the owner's address.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Keys are entered in the app, by the person they belong to. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `service` | path | string | yes | one of `pushover`, `ipb` | pushover, or ipb for an iPB server. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `token` | string or null | no |  | An app token of your own. Empty: the owner's. |
+| `url` | string or null | no | at most 500 characters | iPB's address, such as https://ipb.example.com. Not for Pushover. |
+| `user` | string or null | no |  | Your user key. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `finished` | boolean | yes |  |  |
+| `services` | array of [`NoticeService`](#noticeservice) | yes |  |  |
+| `started` | boolean | yes |  |  |
+| `stopped` | boolean | yes |  |  |
+| `wait` | integer | yes |  | How many minutes nothing has to play before a playlist counts as stopped. |
+
+### POST /api/notices/test
+
+Send a test notification
+
+Sends one to your own phone now, by each service that is set up.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`send_test_notification`](mcp.md#send_test_notification) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `sent` | array of [`NoticeTried`](#noticetried) | yes |  | One for each service that is set up. |
+
+### GET /api/owner/notices
+
+App tokens for notifications
+
+Which app tokens everyone, in every instance, can use for their notifications.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ipb_set` | boolean | yes |  |  |
+| `ipb_url` | string | yes |  |  |
+| `pushover_set` | boolean | yes |  | Whether a Pushover app token is set for everyone. It is never shown. |
+
+### POST /api/owner/notices/{service}
+
+Set an app token for notifications
+
+With it, a person only enters their user key. It is stored encrypted and never shown again. What is left out stays, and an empty text forgets it. An iPB token works only on the server that made it, so iPB needs its address too.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `service` | path | string | yes | one of `pushover`, `ipb` | pushover, or ipb for an iPB server. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `token` | string or null | no |  | The app token. |
+| `url` | string or null | no | at most 500 characters | iPB's address, such as https://ipb.example.com. Not for Pushover. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ipb_set` | boolean | yes |  |  |
+| `ipb_url` | string | yes |  |  |
+| `pushover_set` | boolean | yes |  | Whether a Pushover app token is set for everyone. It is never shown. |
+
 ## Own playlists
 
 | Method | Path | Summary | Who may call |
@@ -6026,6 +6205,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `player.history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `player.notices` | string or null | no | one of ``, `on`, `off` | Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on. |
 | `player.together` | string or null | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `player.volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
@@ -7853,6 +8033,8 @@ What the app's own player sends while it plays. Each report holds its whole play
 | `reports[].day` | string | no |  | The day it was watched, where the person was, as 2026-12-31. |
 | `reports[].device` | string | no | at most 40 characters |  |
 | `reports[].duration` | number | yes | 0 to 10000000 | The video's length. 0 for a live stream. |
+| `reports[].over` | boolean | no |  | Whether that playlist is over with this video. |
+| `reports[].playlist` | string | no | at most 200 characters | What it plays in: the id of one of your own playlists or schedules, or the id or address of one of your YouTube playlists. Empty: on its own. Notifications of a playlist that starts or stops come from it. |
 | `reports[].run` | string | yes |  | A random name for this playing. Sending the same one again replaces what it said before. |
 | `reports[].seconds` | number | yes | 0 to 10000000 | Seconds of the video played in this playing, repeats included. |
 | `reports[].stopped` | boolean | no |  | Whether it is paused, over or left, so open screens show it now and not only when it is. |
@@ -7949,6 +8131,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `notices` | string or null | no | one of ``, `on`, `off` | Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on. |
 | `together` | string or null | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
@@ -9049,6 +9232,25 @@ One of these:
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### NoticeService
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the last one did not arrive. Empty: it did. |
+| `ready` | boolean | yes |  | Whether everything is there to send. |
+| `service` | string | yes | one of `pushover`, `ipb` |  |
+| `shared` | boolean | yes |  | Whether the owner has set an app token for everyone, so your user key is enough. |
+| `token_set` | boolean | yes |  | Whether an app token of your own is set. |
+| `url` | string | yes |  | An iPB address of your own. Empty: the owner's. |
+| `user_set` | boolean | yes |  | Whether your user key is set. It is never shown. |
+
+### NoticeTried
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Empty when it was taken. |
+| `service` | string | yes | one of `pushover`, `ipb` |  |
+
 ### OwnPlaylist
 
 | Field | Type | Required | Limits | Description |
@@ -9114,6 +9316,7 @@ One of these:
 | `effect` | string | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `notices` | string | no | one of ``, `on`, `off` | Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on. |
 | `together` | string | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `volume` | string | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 

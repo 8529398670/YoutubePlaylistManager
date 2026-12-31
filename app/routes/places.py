@@ -16,7 +16,7 @@ from app.apidocs import Request as RequestType
 from app.core.security import actor_from , scope_from
 from app.library import history , places , player , volumes , watched
 from app.library.sync import TOPIC
-from app.lists import keeping
+from app.lists import keeping , sessions
 from app.models import to_iso
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , get_store
@@ -52,6 +52,8 @@ class PlayingReport( msgspec.Struct ):
     day: Day = ""
     title: Annotated[ str , Meta( max_length=300 ) ] = ""
     channel: Annotated[ str , Meta( max_length=300 , description="The channel's name." ) ] = ""
+    playlist: Annotated[ str , Meta( max_length=200 , description="What it plays in: the id of one of your own playlists or schedules, or the id or address of one of your YouTube playlists. Empty: on its own. Notifications of a playlist that starts or stops come from it." ) ] = ""
+    over: Annotated[ bool , Meta( description="Whether that playlist is over with this video." ) ] = False
 
 
 class SendPlaces( RequestType ):
@@ -77,6 +79,9 @@ def send_places( request: Request , body: SendPlaces ) -> OkReply:
     history.played( store , user_id , [
         ( each.day , { "video": each.video_id , "title": each.title , "channel": each.channel , "duration": round( each.duration ) , "plays": [ to_iso( datetime.fromtimestamp( int( each.stretches[ 0 ].at ) , UTC ) ) ] } )
         for each in counted if each.day
+    ] )
+    request.app.state.notices.heard( store , user_id , [
+        sessions.Heard( playlist=each.playlist , run=each.run , seconds=each.seconds , until=each.stretches[ -1 ].until , title=each.title , device=each.device , over=each.over ) for each in body.reports
     ] )
     # Not on every report: they come every few seconds, and open screens read
     # their lists again each time.
@@ -221,6 +226,7 @@ YouTubeHistory = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="of
 
 
 InStep = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on." ) ]
+Notices = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on." ) ]
 
 
 class PlayerSettings( Reply ):
@@ -235,6 +241,7 @@ class PlayerSettings( Reply ):
     fullscreen: Fullscreen = ""
     history: YouTubeHistory = ""
     together: InStep = ""
+    notices: Notices = ""
 
 
 class PlayerChanges( msgspec.Struct ):
@@ -248,6 +255,7 @@ class PlayerChanges( msgspec.Struct ):
     fullscreen: Fullscreen | None = None
     history: YouTubeHistory | None = None
     together: InStep | None = None
+    notices: Notices | None = None
 
 
 class PlayerReply( Reply ):
@@ -276,6 +284,7 @@ class SetPlayer( RequestType , kw_only=True ):
     fullscreen: Fullscreen | None = None
     history: YouTubeHistory | None = None
     together: InStep | None = None
+    notices: Notices | None = None
 
 
 @route(

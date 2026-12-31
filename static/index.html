@@ -101,6 +101,7 @@
             <h3 class="sidebar-heading" data-i18n="nav.owner_heading"></h3>
             <a class="nav-link" href="/owner/instances" data-nav="instances"><i class="bi bi-building" aria-hidden="true"></i><span data-i18n="nav.instances"></span></a>
             <a class="nav-link" href="/owner/youtube" data-nav="youtube-setup"><i class="bi bi-youtube" aria-hidden="true"></i><span data-i18n="nav.youtube_setup"></span></a>
+            <a class="nav-link" href="/owner/notifications" data-nav="notices-setup"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notices_setup"></span></a>
           </div>
           <!-- The owner, inside an instance: the way back to Instances (js/instances.js). -->
           <button type="button" id="back-to-control" class="btn btn-outline-secondary btn-sm mt-3" hidden>
@@ -1296,6 +1297,27 @@
             </div>
           </section>
 
+          <!-- What is told on the person's phone. See js/notices.js. -->
+          <section class="card" id="notices-card" data-path="/account/notifications" data-no-track hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="notices.heading"></h3>
+              <p class="text-body-secondary" data-i18n="notices.description"></p>
+              <div id="notices-services"></div>
+              <fieldset class="mb-3" data-write>
+                <legend class="form-label fs-6" data-i18n="notices.when_label"></legend>
+                <div class="form-check"><input id="notices-started" class="form-check-input" type="checkbox" /><label for="notices-started" class="form-check-label" data-i18n="notices.when_started"></label></div>
+                <div class="form-check"><input id="notices-stopped" class="form-check-input" type="checkbox" /><label for="notices-stopped" class="form-check-label" data-i18n="notices.when_stopped"></label></div>
+                <div class="form-check"><input id="notices-finished" class="form-check-input" type="checkbox" /><label for="notices-finished" class="form-check-label" data-i18n="notices.when_finished"></label></div>
+              </fieldset>
+              <div class="mb-3" data-write>
+                <label for="notices-wait" class="form-label" data-i18n="notices.wait_label"></label>
+                <input id="notices-wait" class="form-control" type="number" min="1" max="120" step="1" required aria-describedby="notices-wait-help" />
+                <div id="notices-wait-help" class="form-text" data-i18n="notices.wait_help"></div>
+              </div>
+              <button id="notices-test" type="button" class="btn btn-outline-secondary" data-i18n="notices.test_button" data-write disabled></button>
+            </div>
+          </section>
+
           <!-- Only while the owner has auth.passwords on; see password.js. -->
           <section class="card" id="password-panel" data-path="/account/password" data-write data-sign-in hidden>
             <div class="card-body">
@@ -2244,6 +2266,14 @@
 
         <!-- The owner's control session only: the Google client and the daily
              allowance every instance shares. See js/youtube_setup.js. -->
+        <section class="view" data-view="notices-setup" data-path="/owner/notifications" id="notices-setup-panel" hidden>
+          <h2 class="view-title" data-i18n="notices.owner_heading"></h2>
+          <p class="view-description" data-i18n="notices.owner_description"></p>
+          <section class="card" data-no-track>
+            <div class="card-body"><div id="notices-owner-services"></div></div>
+          </section>
+        </section>
+
         <section class="view" data-view="youtube-setup" data-path="/owner/youtube" id="youtube-setup-panel" hidden>
           <h2 class="view-title" data-i18n="youtube_setup.heading"></h2>
           <p class="view-description" data-i18n="youtube_setup.description"></p>
@@ -2674,6 +2704,7 @@
   <script src="/js/data_import.js"></script>
   <script src="/js/connections.js"></script>
   <script src="/js/youtube_setup.js"></script>
+  <script src="/js/notices.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

@@ -86,6 +86,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_edit`](#get_edit) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | Show an edit |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
+| [`get_notifications`](#get_notifications) | [`GET /api/notices`](api.md#get-apinotices) | any key | Your notifications |
 | [`get_own_playlist`](#get_own_playlist) | [`GET /api/lists/{name}`](api.md#get-apilistsname) | any key | Show one of your own playlists |
 | [`get_own_playlist_mix`](#get_own_playlist_mix) | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) | any key | Show how a playlist fills itself |
 | [`get_place`](#get_place) | [`GET /api/places/{video_id}`](api.md#get-apiplacesvideo_id) | any key | Where you are in a video |
@@ -136,8 +137,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`say_video_taste`](#say_video_taste) | [`POST /api/taste/{video}`](api.md#post-apitastevideo) | any key | Say more or less like this |
 | [`say_videos_taste`](#say_videos_taste) | [`POST /api/taste`](api.md#post-apitaste) | any key | Say more or less like these |
 | [`search_youtube`](#search_youtube) | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) | any key | Search YouTube |
+| [`send_test_notification`](#send_test_notification) | [`POST /api/notices/test`](api.md#post-apinoticestest) | any key | Send a test notification |
 | [`send_to_playlist`](#send_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) | any key | Move or copy videos to another playlist |
 | [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
+| [`set_notifications`](#set_notifications) | [`POST /api/notices`](api.md#post-apinotices) | any key | Choose what you are told |
 | [`set_own_playlist_mix`](#set_own_playlist_mix) | [`POST /api/lists/{name}/mix`](api.md#post-apilistsnamemix) | any key | Change how a playlist fills itself |
 | [`set_own_playlist_stays`](#set_own_playlist_stays) | [`POST /api/lists/{name}/items/stays`](api.md#post-apilistsnameitemsstays) | any key | Say how long videos stay |
 | [`set_own_playlist_timing`](#set_own_playlist_timing) | [`POST /api/lists/{name}/items/timing`](api.md#post-apilistsnameitemstiming) | any key | Say how long and when videos play |
@@ -1241,6 +1244,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `player.history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `player.notices` | string or null | no | one of ``, `on`, `off` | Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on. |
 | `player.together` | string or null | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `player.volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 | `slug` | string | no | at most 60 characters | Its new address, like sleep-mix. An icon or bookmark of the old one stops working. |
@@ -1541,6 +1545,21 @@ Whether the app looks after a playlist, its rules, and where its refreshing stan
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## get_notifications
+
+What you are told on your phone when one of your playlists starts, stops or finishes, and which services are set up for it. One playlist is switched on or off in its player settings (notices).
+
+|  |  |
+|---|---|
+| Route | [`GET /api/notices`](api.md#get-apinotices) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## get_own_playlist
 
@@ -2419,6 +2438,21 @@ Searches all of YouTube, 25 results a page. Everyone using the app shares 100 se
 | `page` | string | no | at most 500 characters | The next of the previous page. |
 | `q` | string | no | at most 200 characters | What to look for. |
 
+## send_test_notification
+
+Sends one to your own phone now, by each service that is set up.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/notices/test`](api.md#post-apinoticestest) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## send_to_playlist
 
 Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.
@@ -2469,6 +2503,25 @@ Changes the rules sent and leaves the others. What each one means is in GET /api
 | `subscriptions` | boolean or null | no |  |  |
 | `timezone` | string or null | no |  |  |
 | `words` | array of string or null | no |  |  |
+
+## set_notifications
+
+What is left out stays as it was.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/notices`](api.md#post-apinotices) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `finished` | boolean or null | no |  | Told when the last video ended. |
+| `started` | boolean or null | no |  | Told once a playlist has played for 10 seconds. |
+| `stopped` | boolean or null | no |  | Told when nothing has played on any device for the wait. A shorter pause is not told. |
+| `wait` | integer or null | no | 1 to 120 | In minutes. |
 
 ## set_own_playlist_mix
 
@@ -2555,6 +2608,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
 | `history` | string or null | no | one of ``, `on`, `off` | off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on. |
+| `notices` | string or null | no | one of ``, `on`, `off` | Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on. |
 | `together` | string or null | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
@@ -3028,6 +3082,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/lists/{name}/together/leave`](api.md#post-apilistsnametogetherleave) | Sent by the player when it is closed. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |
 | [`POST /api/logs/events`](api.md#post-apilogsevents) | The browser's own activity reports (track.js), not an action. |
+| [`POST /api/notices/keys/{service}`](api.md#post-apinoticeskeysservice) | Keys are entered in the app, by the person they belong to. |
 | [`POST /api/owner/instances`](api.md#post-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/admins`](api.md#post-apiownerinstancesiidadmins) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |

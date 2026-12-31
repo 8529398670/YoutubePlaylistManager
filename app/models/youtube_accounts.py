@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime , timedelta
 
 from app.core import encryption
-from app.core.db import BUCKET_USERS , BUCKET_YT_ACCOUNTS , BUCKET_YT_CLIENT , BUCKET_YT_STATES , Record , Store
+from app.core.db import BUCKET_NOTICES , BUCKET_USERS , BUCKET_YT_ACCOUNTS , BUCKET_YT_CLIENT , BUCKET_YT_STATES , Record , Store
 from app.models import from_iso , to_iso , utc_now
 from app.models.user_data import register_user_data_not_copied
 
@@ -186,9 +186,10 @@ def sweep( store: Store ) -> int:
     """Drop expired sign-ins under way, and the YouTube data, watch
     history and progress of accounts that no longer exist."""
     from app.library import history , places , suggestions , volumes , watched  # here: they import this module's neighbours
-    from app.lists import schedules , skips
+    from app.lists import schedules , sessions , skips
     from app.lists import store as lists
     from app.mixes import kinds
+    from app.models import notices
 
     now = utc_now()
     removed = store.delete_where( BUCKET_YT_STATES , lambda _ , record: from_iso( record[ "expires_at" ] ) <= now )
@@ -196,5 +197,11 @@ def sweep( store: Store ) -> int:
         if store.get( BUCKET_USERS , account.user_id ) is None:
             disconnect( store , account.user_id )
             removed += 1
+    people = { key for key , _ in store.all( BUCKET_USERS ) }
+    for user_id in { record[ "user_id" ] for _ , record in store.all( BUCKET_NOTICES ) if "user_id" in record } - people:
+        with store.transaction() as tx:
+            notices.forget_tx( tx , user_id )
+            sessions.forget_tx( tx , user_id )
+        removed += 1
     removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + schedules.sweep( store ) + skips.sweep( store ) + kinds.sweep( store ) + volumes.sweep( store )
     return removed

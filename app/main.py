@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app.core import assets , bootstrap , changes , config , config_live , graceful , housekeeping , instances , jobs , language , live_reload , logs , server_lock
+from app.core import assets , bootstrap , changes , config , config_live , graceful , housekeeping , instances , jobs , language , live_reload , logs , notices , server_lock
 from app.core import metrics
 from app.core import sse
 from app.core import webhooks
@@ -121,6 +121,9 @@ def build_app(
     registry.register( keeping.JOB_NAME , keeping.JOB_SECONDS , keeping.job( manager , notifier ) )
     registry.register( mixing.JOB_NAME , mixing.JOB_SECONDS , mixing.job( manager , notifier ) )
     registry.register( edits_job.JOB_NAME , edits_job.JOB_SECONDS , edits_job.job( manager , notifier ) )
+    sender = notices.Sender( manager , settings )
+    sender.registry , sender.language = registry , lang
+    registry.register( notices.JOB_NAME , notices.JOB_SECONDS , sender.run )
     # One live-tail hub per scope, so a page hears only its own log.
     log_hubs = sse.Hubs()
     measured = metrics.Metrics()
@@ -130,7 +133,7 @@ def build_app(
         loop = asyncio.get_running_loop()
         notifier.loop = loop
         logger.on_flushed = lambda scope: _publish_from_thread( loop , log_hubs , scope )
-        dispatcher.loop = loop
+        dispatcher.loop = sender.loop = loop
         logger.start()
         logger.system( logs.LEVEL_INFO , "server started" , { "version": version } )
         if cfg.secret_migrated:
@@ -143,7 +146,7 @@ def build_app(
             # By now requests have finished and streams have ended (serve's
             # on_stop). Jobs next, since they write to the log; the log last.
             watcher.cancel()
-            dispatcher.loop = None
+            dispatcher.loop = sender.loop = None
             await registry.stop()
             notifier.loop = None
             notifier.close()
@@ -186,6 +189,7 @@ def build_app(
     app.state.logs = logger
     app.state.jobs = registry
     app.state.webhooks = dispatcher
+    app.state.notices = sender
     app.state.changes = notifier
     # Devices playing one playlist in step (app/lists/together.py).
     app.state.together = together.Rooms()

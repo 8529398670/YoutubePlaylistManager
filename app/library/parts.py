@@ -21,6 +21,7 @@ so a copy, a move to another instance, and a person's own export and import
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
+- notices: what they are told on their phone, without the keys for it.
 - offers: videos offered from the YouTube homepage, each yes or no, and those
   passed over.
 - playlists and subscriptions: as last synced from YouTube. Sync owns them, so
@@ -32,11 +33,12 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_NOTICES , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , places , player , volumes , watched
-from app.lists import schedules , skips
+from app.lists import schedules , sessions , skips
 from app.lists import store as lists
 from app.mixes import kinds , recipe
+from app.models import notices
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
 from app.models.users import User
 from app.playlists import rules , runs
@@ -569,6 +571,31 @@ def left_managed( tx: Transaction , user: User ) -> None:
     runs.forget_tx( tx , user.id )
 
 
+def export_notices( tx: Transaction , user: User , out: Any ) -> None:
+    """Not the keys: a file is no place for them."""
+    if tx.get( BUCKET_NOTICES , user.id ) is not None:
+        record = notices.of_person_tx( tx , user.id )
+        out.write( { name: record[ name ] for name in ( *notices.KINDS , "wait" ) } )
+
+
+def import_notices( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """The choices already here come first."""
+    report = PartReport()
+    for line in reader:
+        if tx.get( BUCKET_NOTICES , user.id ) is not None:
+            report.skipped += 1
+            continue
+        wait = int( _number( line.get( "wait" ) ) ) or notices.WAIT
+        tx.put( BUCKET_NOTICES , user.id , { **notices.empty( user.id ) , **{ name: line.get( name ) is not False for name in notices.KINDS } , "wait": max( notices.SHORTEST_WAIT , min( notices.LONGEST_WAIT , wait ) ) } )
+        report.copied += 1
+    return report
+
+
+def left_notices( tx: Transaction , user: User ) -> None:
+    notices.forget_tx( tx , user.id )
+    sessions.forget_tx( tx , user.id )
+
+
 def _strings( value: Any ) -> list[ str ]:
     return [ each for each in value if isinstance( each , str ) ] if isinstance( value , list ) else []
 
@@ -621,6 +648,7 @@ register_user_data( "schedules" , _copy_by_export( export_schedules , import_sch
 register_user_data( "skips" , _copy_by_export( export_skips , import_skips ) , export=export_skips , import_=import_skips , left=left_skips , not_mirrored="each account's own" )
 register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , export=export_kinds , import_=import_kinds , left=left_kinds , not_mirrored="each account's own" )
 register_user_data( "volumes" , _copy_by_export( export_volumes , import_volumes ) , export=export_volumes , import_=import_volumes , left=left_volumes , not_mirrored="each account's own" )
+register_user_data( "notices" , _copy_by_export( export_notices , import_notices ) , export=export_notices , import_=import_notices , left=left_notices , not_mirrored="each account's own" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

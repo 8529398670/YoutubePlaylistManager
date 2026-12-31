@@ -137,13 +137,12 @@ def _guarded_dialler( allow_private: bool ) -> Callable[ ... , socket.socket ]:
     return dial
 
 
-def send( hook: models.Webhook , secret: str , delivery: models.Delivery , settings: WebhooksConfig , context: ssl.SSLContext | None = None ) -> tuple[ int , str ]:
-    """One attempt: (status, failure), failure being what to show the owner
-    and empty if it worked. A socket timeout is per read, so a receiver
-    dripping a byte at a time would never trip it; the timer is what makes
-    timeout_seconds the limit on the whole attempt. The reply's body is never
-    read, for the same reason."""
-    parts = urlsplit( hook.url )
+def post( url: str , body: str , headers: dict[ str , str ] , settings: WebhooksConfig , context: ssl.SSLContext | None = None , read: int = 0 ) -> tuple[ int , bytes ]:
+    """One request to an address someone typed: (status, the first read bytes
+    of the reply). Raises OSError or HTTPException. A socket timeout is per
+    read, so a receiver dripping a byte at a time would never trip it; the
+    timer is what makes timeout_seconds the limit on the whole attempt."""
+    parts = urlsplit( url )
     target = ( parts.path or "/" ) + ( f"?{parts.query}" if parts.query else "" )
     timeout = settings.timeout_seconds
     connection: http.client.HTTPConnection
@@ -163,6 +162,18 @@ def send( hook: models.Webhook , secret: str , delivery: models.Delivery , setti
     deadline = threading.Timer( timeout , hang_up )
     deadline.daemon = True
     deadline.start()
+    try:
+        connection.request( "POST" , target , body=body.encode( "utf-8" ) , headers=headers )
+        reply = connection.getresponse()
+        return reply.status , reply.read( read ) if read else b""
+    finally:
+        deadline.cancel()
+        connection.close()
+
+
+def send( hook: models.Webhook , secret: str , delivery: models.Delivery , settings: WebhooksConfig , context: ssl.SSLContext | None = None ) -> tuple[ int , str ]:
+    """One attempt: (status, failure), failure being what to show the owner
+    and empty if it worked. The reply's body is never read."""
     headers = {
         "Content-Type": "application/json" ,
         "User-Agent": "webhooks" ,
@@ -171,13 +182,9 @@ def send( hook: models.Webhook , secret: str , delivery: models.Delivery , setti
         "X-Webhook-Signature": sign( secret , int( time.time() ) , delivery.body ) ,
     }
     try:
-        connection.request( "POST" , target , body=delivery.body.encode( "utf-8" ) , headers=headers )
-        status = connection.getresponse().status
+        status , _ = post( hook.url , delivery.body , headers , settings , context )
     except ( OSError , http.client.HTTPException ) as error:
         return 0 , str( error ) or type( error ).__name__
-    finally:
-        deadline.cancel()
-        connection.close()
     return status , "" if 200 <= status <= 299 else f"status {status}"
 
 
@@ -197,7 +204,39 @@ def _attempt( store: Store , cfg: Config , hook: models.Webhook | None , deliver
     return status , failure , True
 
 
-class Dispatcher:
+class Nudger:
+    """Something with an outbox that a job empties, which can ask for a run of
+    that job at once, from any thread."""
+
+    job_name = ""
+
+    def __init__( self , manager: instances.Manager , settings: Holder ) -> None:
+        self.instances = manager
+        self.settings = settings
+        # Set by main: the registry to nudge, and the loop it lives on while
+        # the server runs. Without them events wait for the next tick.
+        self.registry: jobs.Registry | None = None
+        self.loop: asyncio.AbstractEventLoop | None = None
+
+    def nudge( self ) -> None:
+        """Ask for a run now. A run already going leaves this to the next one;
+        a loop already closed means the server is on its way out."""
+        if self.loop is None or self.registry is None:
+            return
+        try:
+            self.loop.call_soon_threadsafe( self._run_now )
+        except RuntimeError:
+            pass
+
+    def _run_now( self ) -> None:
+        try:
+            if self.registry is not None:
+                self.registry.run_now( self.job_name )
+        except ( jobs.JobRunningError , jobs.UnknownJobError ):
+            pass
+
+
+class Dispatcher( Nudger ):
     """The outbox's two ends. emit is synchronous and writes to the database,
     so a handler calls it from its worker thread (a plain-function @route
     handler runs in one), or through await run(...), like any other model
@@ -208,13 +247,7 @@ class Dispatcher:
     to the endpoints of the database it happened in, the one the caller
     passes."""
 
-    def __init__( self , manager: instances.Manager , settings: Holder ) -> None:
-        self.instances = manager
-        self.settings = settings
-        # Set by main: the registry to nudge, and the loop it lives on while
-        # the server runs. Without them events wait for the next tick.
-        self.registry: jobs.Registry | None = None
-        self.loop: asyncio.AbstractEventLoop | None = None
+    job_name = JOB_NAME
 
     def emit( self , store: Store , event: str , data: dict[ str , Any ] | None , actor: dict[ str , Any ] | None = None ) -> None:
         """Queue an event for every endpoint that wants it. data is ids and
@@ -242,23 +275,6 @@ class Dispatcher:
         if sent:
             self.nudge()
         return sent
-
-    def nudge( self ) -> None:
-        """Ask for a run now. A run already going leaves this to the next one;
-        a loop already closed means the server is on its way out."""
-        if self.loop is None or self.registry is None:
-            return
-        try:
-            self.loop.call_soon_threadsafe( self._run_now )
-        except RuntimeError:
-            pass
-
-    def _run_now( self ) -> None:
-        try:
-            if self.registry is not None:
-                self.registry.run_now( JOB_NAME )
-        except ( jobs.JobRunningError , jobs.UnknownJobError ):
-            pass
 
     def run( self ) -> tuple[ str , str ]:
         """The job: send what is due and write down how each went. Only

@@ -16,6 +16,7 @@ const PlayerPrefs = {
     fullscreen: [ "on" , "off" ],
     history: [ "on" , "off" ],
     together: [ "on" , "off" ],
+    notices: [ "on" , "off" ],
   },
   mine: {},
   // Done once the server has answered the first time, or could not.

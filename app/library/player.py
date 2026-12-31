@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.db import BUCKET_VOLUMES , Store
+from app.core.db import BUCKET_VOLUMES , Store , Transaction
 from app.library import volumes
 
 # volume: a percentage of the device's own, as text, so that "" is not set.
@@ -20,6 +20,8 @@ from app.library import volumes
 # YouTube may add what plays to its own watch history; this app keeps its own.
 # together: whether devices on the same playlist play in step. Each device can
 # choose for itself, which it remembers and which comes before both.
+# notices: whether the person is told on their phone when a playlist starts,
+# stops or finishes (app/models/notices.py).
 CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "volume": ( "" , *map( str , range( volumes.FULL + 1 ) ) ) ,
     "captions": volumes.CAPTIONS ,
@@ -29,6 +31,7 @@ CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "fullscreen": ( "" , "on" , "off" ) ,
     "history": ( "" , "on" , "off" ) ,
     "together": ( "" , "on" , "off" ) ,
+    "notices": ( "" , "on" , "off" ) ,
 }
 
 
@@ -45,6 +48,10 @@ def merged( old: dict[ str , str ] , changes: dict[ str , str | None ] ) -> dict
 
 def of_person( store: Store , user_id: int ) -> dict[ str , str ]:
     return clean( ( store.get( BUCKET_VOLUMES , user_id ) or {} ).get( "player" ) )
+
+
+def of_person_tx( tx: Transaction , user_id: int ) -> dict[ str , str ]:
+    return clean( ( tx.get( BUCKET_VOLUMES , user_id ) or {} ).get( "player" ) )
 
 
 def put( store: Store , user_id: int , changes: dict[ str , str | None ] ) -> dict[ str , str ]:

@@ -100,6 +100,10 @@
       "route": "POST /api/logs/events"
     },
     {
+      "reason": "Keys are entered in the app, by the person they belong to.",
+      "route": "POST /api/notices/keys/{service}"
+    },
+    {
       "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
       "route": "POST /api/owner/instances"
     },
@@ -2910,6 +2914,18 @@
                       "null"
                     ]
                   },
+                  "notices": {
+                    "description": "Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "together": {
                     "description": "Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on.",
                     "enum": [
@@ -3603,6 +3619,24 @@
       "name": "get_managed",
       "route": "GET /api/playlists/{playlist_id}/managed",
       "title": "A playlist's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your notifications"
+      },
+      "description": "What you are told on your phone when one of your playlists starts, stops or finishes, and which services are set up for it. One playlist is switched on or off in its player settings (notices).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_notifications",
+      "route": "GET /api/notices",
+      "title": "Your notifications"
     },
     {
       "adminOnly": false,
@@ -5442,6 +5476,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Send a test notification"
+      },
+      "description": "Sends one to your own phone now, by each service that is set up.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "send_test_notification",
+      "route": "POST /api/notices/test",
+      "title": "Send a test notification"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Move or copy videos to another playlist"
       },
       "description": "Puts entries in another playlist, or a new one. Each leaves this one only once it is in the other, and none does with keep.",
@@ -5615,6 +5667,55 @@
       "name": "set_managed_rules",
       "route": "POST /api/playlists/{playlist_id}/managed/rules",
       "title": "Change a playlist's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose what you are told"
+      },
+      "description": "What is left out stays as it was.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Told when the last video ended.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "started": {
+            "description": "Told once a playlist has played for 10 seconds.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "stopped": {
+            "description": "Told when nothing has played on any device for the wait. A shorter pause is not told.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "wait": {
+            "description": "In minutes.",
+            "maximum": 120,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_notifications",
+      "route": "POST /api/notices",
+      "title": "Choose what you are told"
     },
     {
       "adminOnly": false,
@@ -5929,6 +6030,18 @@
           },
           "history": {
             "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "description": "Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on.",
             "enum": [
               "",
               "on",

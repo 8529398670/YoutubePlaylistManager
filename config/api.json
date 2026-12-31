@@ -2375,6 +2375,71 @@
         ],
         "type": "object"
       },
+      "NoticeService": {
+        "properties": {
+          "error": {
+            "description": "Why the last one did not arrive. Empty: it did.",
+            "type": "string"
+          },
+          "ready": {
+            "description": "Whether everything is there to send.",
+            "type": "boolean"
+          },
+          "service": {
+            "enum": [
+              "pushover",
+              "ipb"
+            ],
+            "type": "string"
+          },
+          "shared": {
+            "description": "Whether the owner has set an app token for everyone, so your user key is enough.",
+            "type": "boolean"
+          },
+          "token_set": {
+            "description": "Whether an app token of your own is set.",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "An iPB address of your own. Empty: the owner's.",
+            "type": "string"
+          },
+          "user_set": {
+            "description": "Whether your user key is set. It is never shown.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error",
+          "ready",
+          "service",
+          "shared",
+          "token_set",
+          "url",
+          "user_set"
+        ],
+        "type": "object"
+      },
+      "NoticeTried": {
+        "properties": {
+          "error": {
+            "description": "Empty when it was taken.",
+            "type": "string"
+          },
+          "service": {
+            "enum": [
+              "pushover",
+              "ipb"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "service"
+        ],
+        "type": "object"
+      },
       "OwnPlaylist": {
         "properties": {
           "clear_watched": {
@@ -2681,6 +2746,15 @@
           },
           "history": {
             "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "notices": {
+            "description": "Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on.",
             "enum": [
               "",
               "on",
@@ -17498,6 +17572,18 @@
                               "null"
                             ]
                           },
+                          "notices": {
+                            "description": "Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on.",
+                            "enum": [
+                              "",
+                              "on",
+                              "off"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "together": {
                             "description": "Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on.",
                             "enum": [
@@ -20117,6 +20203,395 @@
         ]
       }
     },
+    "/api/notices": {
+      "get": {
+        "description": "What you are told on your phone when one of your playlists starts, stops or finishes, and which services are set up for it. One playlist is switched on or off in its player settings (notices).",
+        "operationId": "get_api_notices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "finished": {
+                      "type": "boolean"
+                    },
+                    "services": {
+                      "items": {
+                        "$ref": "#/components/schemas/NoticeService"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "type": "boolean"
+                    },
+                    "stopped": {
+                      "type": "boolean"
+                    },
+                    "wait": {
+                      "description": "How many minutes nothing has to play before a playlist counts as stopped.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "finished",
+                    "services",
+                    "started",
+                    "stopped",
+                    "wait"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your notifications",
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "post": {
+        "description": "What is left out stays as it was.",
+        "operationId": "post_api_notices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "finished": {
+                    "description": "Told when the last video ended.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "started": {
+                    "description": "Told once a playlist has played for 10 seconds.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "stopped": {
+                    "description": "Told when nothing has played on any device for the wait. A shorter pause is not told.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "wait": {
+                    "description": "In minutes.",
+                    "maximum": 120,
+                    "minimum": 1,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "finished": {
+                      "type": "boolean"
+                    },
+                    "services": {
+                      "items": {
+                        "$ref": "#/components/schemas/NoticeService"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "type": "boolean"
+                    },
+                    "stopped": {
+                      "type": "boolean"
+                    },
+                    "wait": {
+                      "description": "How many minutes nothing has to play before a playlist counts as stopped.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "finished",
+                    "services",
+                    "started",
+                    "stopped",
+                    "wait"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose what you are told",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notices/keys/{service}": {
+      "post": {
+        "description": "They are stored encrypted and never shown again. What is left out stays, and an empty text forgets it. An iPB address of your own needs an app token of your own: the owner's is only ever sent to the owner's address.",
+        "operationId": "post_api_notices_keys_service",
+        "parameters": [
+          {
+            "description": "pushover, or ipb for an iPB server.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pushover",
+                "ipb"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "An app token of your own. Empty: the owner's.",
+                    "pattern": "^([A-Za-z0-9_-]{8,200})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "iPB's address, such as https://ipb.example.com. Not for Pushover.",
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "user": {
+                    "description": "Your user key.",
+                    "pattern": "^([A-Za-z0-9_-]{8,200})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "finished": {
+                      "type": "boolean"
+                    },
+                    "services": {
+                      "items": {
+                        "$ref": "#/components/schemas/NoticeService"
+                      },
+                      "type": "array"
+                    },
+                    "started": {
+                      "type": "boolean"
+                    },
+                    "stopped": {
+                      "type": "boolean"
+                    },
+                    "wait": {
+                      "description": "How many minutes nothing has to play before a playlist counts as stopped.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "finished",
+                    "services",
+                    "started",
+                    "stopped",
+                    "wait"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your keys for a service",
+        "tags": [
+          "Notifications"
+        ],
+        "x-mcp-http": "Keys are entered in the app, by the person they belong to."
+      }
+    },
+    "/api/notices/test": {
+      "post": {
+        "description": "Sends one to your own phone now, by each service that is set up.",
+        "operationId": "post_api_notices_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "sent": {
+                      "description": "One for each service that is set up.",
+                      "items": {
+                        "$ref": "#/components/schemas/NoticeTried"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "sent"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Send a test notification",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/owner/control": {
       "post": {
         "operationId": "post_api_owner_control",
@@ -22145,6 +22620,168 @@
         "x-required-role": "instance_admin"
       },
       "x-feature": "logs"
+    },
+    "/api/owner/notices": {
+      "get": {
+        "description": "Which app tokens everyone, in every instance, can use for their notifications.",
+        "operationId": "get_api_owner_notices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ipb_set": {
+                      "type": "boolean"
+                    },
+                    "ipb_url": {
+                      "type": "string"
+                    },
+                    "pushover_set": {
+                      "description": "Whether a Pushover app token is set for everyone. It is never shown.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ipb_set",
+                    "ipb_url",
+                    "pushover_set"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "App tokens for notifications",
+        "tags": [
+          "Notifications"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/notices/{service}": {
+      "post": {
+        "description": "With it, a person only enters their user key. It is stored encrypted and never shown again. What is left out stays, and an empty text forgets it. An iPB token works only on the server that made it, so iPB needs its address too.",
+        "operationId": "post_api_owner_notices_service",
+        "parameters": [
+          {
+            "description": "pushover, or ipb for an iPB server.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pushover",
+                "ipb"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "The app token.",
+                    "pattern": "^([A-Za-z0-9_-]{8,200})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "iPB's address, such as https://ipb.example.com. Not for Pushover.",
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ipb_set": {
+                      "type": "boolean"
+                    },
+                    "ipb_url": {
+                      "type": "string"
+                    },
+                    "pushover_set": {
+                      "description": "Whether a Pushover app token is set for everyone. It is never shown.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ipb_set",
+                    "ipb_url",
+                    "pushover_set"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set an app token for notifications",
+        "tags": [
+          "Notifications"
+        ],
+        "x-required-role": "owner"
+      }
     },
     "/api/owner/portal": {
       "get": {
@@ -24243,6 +24880,15 @@
                           "minimum": 0,
                           "type": "number"
                         },
+                        "over": {
+                          "description": "Whether that playlist is over with this video.",
+                          "type": "boolean"
+                        },
+                        "playlist": {
+                          "description": "What it plays in: the id of one of your own playlists or schedules, or the id or address of one of your YouTube playlists. Empty: on its own. Notifications of a playlist that starts or stops come from it.",
+                          "maxLength": 200,
+                          "type": "string"
+                        },
                         "run": {
                           "description": "A random name for this playing. Sending the same one again replaces what it said before.",
                           "pattern": "^[A-Za-z0-9-]{8,64}$",
@@ -25405,6 +26051,18 @@
                   },
                   "history": {
                     "description": "off: videos play signed out of YouTube, so its watch history does not get them. The app's own history and places are kept either way. Empty: as usual, which is on.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "notices": {
+                    "description": "Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on.",
                     "enum": [
                       "",
                       "on",
@@ -32308,6 +32966,9 @@
     },
     {
       "name": "Managed playlists"
+    },
+    {
+      "name": "Notifications"
     },
     {
       "name": "Own playlists"

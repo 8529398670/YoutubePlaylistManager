@@ -659,6 +659,7 @@ const Player = {
 
   // Everything was played.
   over() {
+    this.tellOver();
     this.setLocked( false );
     if ( this.driver ) this.driver.pause();
     this.told = "";
@@ -1416,6 +1417,7 @@ const Player = {
       return;
     }
     if ( this.onward( true ) ) return;
+    this.tellOver();
     this.setLocked( false );
     if ( this.list ) this.say( I18n.get( "lists.over" ) );
   },
@@ -1442,10 +1444,26 @@ const Player = {
     const round = ( value ) => Math.round( Math.max( 0 , value ) * 100 ) / 100;
     this.keep( {
       video_id: this.item.id , run: run.id , duration: round( this.driver.length() ) , seconds: round( run.seconds ) , device: this.device() , day: run.day ,
-      title: ( this.item.title || this.driver.title() ).slice( 0 , 300 ) , channel: ( this.item.channel || this.driver.channel() ).slice( 0 , 300 ) , stopped: stopped ,
+      title: ( this.item.title || this.driver.title() ).slice( 0 , 300 ) , playlist: this.playlistId() , over: Boolean( run.over ) , channel: ( this.item.channel || this.driver.channel() ).slice( 0 , 300 ) , stopped: stopped ,
       stretches: run.stretches.map( ( each ) => ( { n: each.n , start: round( each.start ) , end: round( each.end ) , at: round( each.at ) , until: round( each.until ) , meant: each.meant } ) ) ,
     } );
     this.send( stopped );
+  },
+
+  // The playlist or schedule that plays, for the server.
+  playlistId() {
+    if ( this.part ) return this.part.id;
+    return this.address.startsWith( this.YOUTUBES ) ? this.address.slice( this.YOUTUBES.length ) : "";
+  },
+
+  // Nothing comes after this video.
+  tellOver() {
+    const run = this.run;
+    if ( !run ) return;
+    run.over = true;
+    run.told = false;
+    this.report( true );
+    run.over = false;
   },
 
   // What the server has not confirmed: run -> its newest report. Kept per

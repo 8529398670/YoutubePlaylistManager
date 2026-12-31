@@ -93,6 +93,12 @@ BUCKET_SKIPS = "skips"
 BUCKET_KINDS = "kinds"
 # How loud a person set single videos. See app/library/volumes.py.
 BUCKET_VOLUMES = "volumes"
+# What a person is told on their phone and with which keys, the notifications
+# on their way, and the playlists that play now. See app/models/notices.py and
+# app/lists/sessions.py.
+BUCKET_NOTICES = "notices"
+BUCKET_NOTICE_OUTBOX = "notice_outbox"
+BUCKET_PLAYING = "playing"
 # What a person watched, day by day. See app/library/history.py.
 BUCKET_HISTORY = "history"
 # How far each person's history is known to have no gaps.
@@ -140,6 +146,9 @@ BUCKETS = (
     BUCKET_SKIPS ,
     BUCKET_KINDS ,
     BUCKET_VOLUMES ,
+    BUCKET_NOTICES ,
+    BUCKET_NOTICE_OUTBOX ,
+    BUCKET_PLAYING ,
     BUCKET_HISTORY ,
     BUCKET_HISTORY_COMPLETE ,
     BUCKET_HISTORY_HEARD ,

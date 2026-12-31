@@ -475,7 +475,7 @@ const Dom = {
   // close it, so a stray click cannot lose a filled-in form.
   //
   // Each field has name and label, and optionally value, help, required,
-  // placeholder, maxLength, min and max. type is any text-like input type
+  // placeholder, autocomplete, maxLength, min and max. type is any text-like input type
   // ("text" by default, "url", ...), or one of:
   //   "number"   -- answers a number, or null when left blank
   //   "checkbox" -- answers true or false
@@ -589,6 +589,7 @@ const Dom = {
     input.id = id;
     input.required = Boolean( field.required );
     if ( help ) input.setAttribute( "aria-describedby" , help.id );
+    if ( field.autocomplete ) input.autocomplete = field.autocomplete;
     if ( field.placeholder ) input.placeholder = field.placeholder;
     if ( field.maxLength ) input.maxLength = field.maxLength;
     if ( field.min != null ) input.min = field.min;
