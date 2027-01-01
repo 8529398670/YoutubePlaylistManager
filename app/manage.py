@@ -229,7 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument( "--new-key-file" , default="" , help="the new key, for docker/rotate-key.sh; empty means make one" )
     p.add_argument( "--yes" , action="store_true" , help="confirm: everyone has to sign in again" )
 
-    commands.add_parser( "import-ai-keys" , help="take AI keys, as JSON {service: key}, on standard input (scripts/copy_ai_keys.sh)" )
+    commands.add_parser( "import-ai-keys" , help="take AI keys, as JSON {service: key}, on standard input" )
     commands.add_parser( "import-title-keys" , help="take the TMDB and OMDb keys from a MediaTracker config.yaml on standard input" )
 
     commands.add_parser( "paths" , help="where this app keeps its state" )
