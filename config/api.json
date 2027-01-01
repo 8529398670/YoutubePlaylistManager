@@ -4205,7 +4205,7 @@
             "type": "string"
           },
           "title": {
-            "description": "found as one line, such as Dangerous Crossing (1953).",
+            "description": "found as one line, such as 1953 - Dangerous Crossing.",
             "type": "string"
           },
           "video": {
@@ -24367,7 +24367,7 @@
                       "type": "string"
                     },
                     "format": {
-                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
                       "enum": [
                         "year",
                         "plain"
@@ -24560,7 +24560,7 @@
                       "type": "string"
                     },
                     "format": {
-                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
                       "enum": [
                         "year",
                         "plain"
@@ -24729,7 +24729,7 @@
                       "type": "string"
                     },
                     "format": {
-                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
                       "enum": [
                         "year",
                         "plain"

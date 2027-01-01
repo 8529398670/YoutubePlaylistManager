@@ -64,7 +64,7 @@ class TitleRow( Reply ):
     video: Annotated[ Video , Meta( description="As it is shown to you now." ) ]
     status: Annotated[ Literal[ "sure" , "unsure" , "none" , "yours" ] , Meta( description="sure: shown by itself. unsure: found, but not certain enough to show. none: nothing was found yet. yours: you said it yourself." ) ]
     found: Annotated[ RealTitle | None , Meta( description="What the app found, shown or not." ) ]
-    title: Annotated[ str , Meta( description="found as one line, such as Dangerous Crossing (1953)." ) ]
+    title: Annotated[ str , Meta( description="found as one line, such as 1953 - Dangerous Crossing." ) ]
     why: Annotated[ list[ str ] , Meta( description="What agreed: name, near_name, year, cast, director, length, link, episode, or ai when only an AI says so." ) ]
     reason: Annotated[ str , Meta( description="The AI's own explanation, or empty." ) ]
     at: Annotated[ DateTime | None , Meta( description="When it was last looked up." ) ]
@@ -423,7 +423,7 @@ class OwnerTitlesReply( Reply ):
     service: Annotated[ Service , Meta( description="The AI service to ask. Empty: the first with a key." ) ]
     ai_when: Annotated[ Literal[ "all" , "finished" , "off" ] , Meta( description="all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never." ) ]
     instructions: Instructions
-    format: Annotated[ Literal[ "year" , "plain" ] , Meta( description="year: Dangerous Crossing (1953). plain: Dangerous Crossing." ) ]
+    format: Annotated[ Literal[ "year" , "plain" ] , Meta( description="year: 1953 - Dangerous Crossing. plain: Dangerous Crossing." ) ]
     per_day: int
     steps: int
     search_url: str

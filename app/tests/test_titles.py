@@ -92,7 +92,7 @@ class ReadingTests( unittest.TestCase ):
 
 class JudgingTests( unittest.TestCase ):
     def test_a_year_or_a_person_makes_it_sure( self ) -> None:
-        self.assertEqual( find.shown( found( "Hot Saturday 1932 Full Movie" , "" , 73 , HOT ) ) , "Hot Saturday (1932)" )
+        self.assertEqual( find.shown( found( "Hot Saturday 1932 Full Movie" , "" , 73 , HOT ) ) , "1932 - Hot Saturday" )
         self.assertTrue( found( "Hot Saturday 1932 Full Movie" , "" , 20 , HOT ).sure )
         self.assertTrue( found( "Hot Saturday | Cary Grant" , "" , 73 , HOT ).sure )
 
@@ -293,7 +293,7 @@ class JobTests( TitlesTestCase ):
         name = self.playlist( "vvvvvvvvvv1" )
         self.run_job()
         video = self.shown( name )[ "vvvvvvvvvv1" ]
-        self.assertEqual( video[ "title" ] , "Hot Saturday (1932)" )
+        self.assertEqual( video[ "title" ] , "1932 - Hot Saturday" )
         real = video[ "real" ]
         self.assertEqual( ( real[ "youtube_title" ] , real[ "by" ] ) , ( "Hot Saturday 1932 Full Movie" , "text" ) )
         self.assertEqual( real[ "parents_guide" ] , "https://www.imdb.com/title/tt0023028/parentalguide" )
@@ -325,9 +325,9 @@ class JobTests( TitlesTestCase ):
         self.run_job()
         self.assertEqual( self.shown( name )[ "vvvvvvvvvv1" ][ "title" ] , "Hot Saturday" )
         status , reply = self.get( self.client , "/api/titles?show=review" )
-        self.assertEqual( ( status , reply[ "review" ] , reply[ "titles" ][ 0 ][ "title" ] ) , ( 200 , 1 , "Hot Saturday (1932)" ) )
+        self.assertEqual( ( status , reply[ "review" ] , reply[ "titles" ][ 0 ][ "title" ] ) , ( 200 , 1 , "1932 - Hot Saturday" ) )
         status , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="found" )
-        self.assertEqual( ( status , reply[ "title" ][ "status" ] , reply[ "title" ][ "video" ][ "title" ] ) , ( 200 , "yours" , "Hot Saturday (1932)" ) )
+        self.assertEqual( ( status , reply[ "title" ][ "status" ] , reply[ "title" ][ "video" ][ "title" ] ) , ( 200 , "yours" , "1932 - Hot Saturday" ) )
 
     def test_nothing_is_looked_up_twice( self ) -> None:
         self.video( "vvvvvvvvvv1" , "Something nobody knows" )
@@ -446,20 +446,24 @@ class ByHandTests( TitlesTestCase ):
 
     def test_a_typed_title_gets_its_official_name( self ) -> None:
         status , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="hot saturday" )
-        self.assertEqual( ( status , reply[ "title" ][ "video" ][ "title" ] , reply[ "choices" ] ) , ( 200 , "Hot Saturday (1932)" , [] ) )
+        self.assertEqual( ( status , reply[ "title" ][ "video" ][ "title" ] , reply[ "choices" ] ) , ( 200 , "1932 - Hot Saturday" , [] ) )
         self.assertEqual( reply[ "title" ][ "video" ][ "real" ][ "by" ] , "you" )
         self.run_job()
         self.assertTrue( self.shown( self.name )[ "vvvvvvvvvv1" ][ "real" ][ "apple_tv" ] )
-        self.assertEqual( self.shown( self.name )[ "vvvvvvvvvv1" ][ "title" ] , "Hot Saturday (1932)" )
+        self.assertEqual( self.shown( self.name )[ "vvvvvvvvvv1" ][ "title" ] , "1932 - Hot Saturday" )
 
     def test_several_films_of_one_name( self ) -> None:
         _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="Holiday" )
         self.assertEqual( { each[ "year" ] for each in reply[ "choices" ] } , { 1930 , 1938 } )
         self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "A tale of love" )
         _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="tt0030241" )
-        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "Holiday (1938)" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "1938 - Holiday" )
         _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="Holiday 1930" )
-        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "Holiday (1930)" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "1930 - Holiday" )
+        _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="1938 - Holiday" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "1938 - Holiday" )
+        _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="Holiday - 1930" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "1930 - Holiday" )
 
     def test_one_film_is_asked_about_when_a_database_was_down( self ) -> None:
         databases = FakeDatabases( HOT )
@@ -492,7 +496,7 @@ class ByHandTests( TitlesTestCase ):
         self.send( self.client , "/api/titles/vvvvvvvvvv2" , use="youtube" )
         self.assertEqual( self.shown( name )[ "vvvvvvvvvv2" ][ "title" ] , "Hot Saturday 1932 Full Movie" )
         self.send( self.client , "/api/titles/vvvvvvvvvv2" , use="app" )
-        self.assertEqual( self.shown( name )[ "vvvvvvvvvv2" ][ "title" ] , "Hot Saturday (1932)" )
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv2" ][ "title" ] , "1932 - Hot Saturday" )
 
     def test_it_is_only_for_that_person( self ) -> None:
         self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="hot saturday" )

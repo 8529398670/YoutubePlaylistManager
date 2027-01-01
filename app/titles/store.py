@@ -220,13 +220,13 @@ def sweep( store: Store ) -> int:
 
 
 def text_of( record: Mapping[ str , Any ] , style: str = "year" ) -> str:
-    """A record as one line: "Dangerous Crossing (1953)", or
+    """A record as one line: "1953 - Dangerous Crossing", or
     "Show S3 E14 – Episode name"."""
     name = str( record.get( "name" ) or "" )
     if record.get( "season" ) or record.get( "number" ):
         episode = record.get( "episode_name" )
         return f"{name} S{record.get( 'season' ) or 0} E{record.get( 'number' ) or 0}" + ( f" – {episode}" if episode else "" )
-    return name + ( f" ({record[ 'year' ]})" if style == "year" and record.get( "year" ) and record.get( "kind" ) != "show" else "" )
+    return ( f"{record[ 'year' ]} - " if style == "year" and record.get( "year" ) and record.get( "kind" ) != "show" else "" ) + name
 
 
 def shown_for( store: Store , user_id: int , videos: Iterable[ str ] , playlist: str = "" ) -> dict[ str , Record ]:

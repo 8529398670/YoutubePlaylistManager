@@ -11,7 +11,8 @@ from app.titles.lookup import EPISODE , SHOW , Databases , Film
 
 MOST = 8
 IDENT = re.compile( r"\btt\d{7,10}\b" )
-YEAR_AFTER = re.compile( r"^(.+?)[\s,]*[(\[]?\b((?:18|19|20)\d\d)\b[)\]]?\s*$" )
+YEAR_FIRST = re.compile( r"^((?:18|19|20)\d\d)\s+[-–—]\s+(.+)$" )
+YEAR_AFTER = re.compile( r"^(.+?)(?:\s+[-–—]\s+|[\s,]*)[(\[]?\b((?:18|19|20)\d\d)\b[)\]]?\s*$" )
 
 
 @dataclass
@@ -49,8 +50,10 @@ def look( text: str , databases: Databases ) -> Looked:
                 return Looked( record_of( found.show , found.season , found.number , found.name ) )
     # "Holiday 1938" is a film and its year, but "1917" and "Blade Runner
     # 2049" are names, so the whole is looked for first.
-    parted = YEAR_AFTER.match( text )
-    for name , year in [ ( text , 0 ) ] + ( [ ( parted.group( 1 ) , int( parted.group( 2 ) ) ) ] if parted else [] ):
+    # "1938 - Holiday" is how the app itself writes one.
+    first , after = YEAR_FIRST.match( text ) , YEAR_AFTER.match( text )
+    parted = ( [ ( first.group( 2 ) , int( first.group( 1 ) ) ) ] if first else [] ) + ( [ ( after.group( 1 ) , int( after.group( 2 ) ) ) ] if after else [] )
+    for name , year in [ ( text , 0 ) , *parted ]:
         films: dict[ str , Film ] = {}
         trouble: list[ str ] = []
         for film in databases.search( name , year , "" , trouble ) + databases.encyclopedia( name , year , trouble ):

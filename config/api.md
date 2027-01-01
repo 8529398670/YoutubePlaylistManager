@@ -8101,7 +8101,7 @@ The AI services, film databases and other settings for finding real titles, for 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
 | `per_day` | integer | yes |  |  |
@@ -8141,7 +8141,7 @@ What is left out stays.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
 | `per_day` | integer | yes |  |  |
@@ -8182,7 +8182,7 @@ It is stored encrypted and never shown again.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
 | `per_day` | integer | yes |  |  |
@@ -10253,7 +10253,7 @@ One of these:
 | `found` | [`RealTitle`](#realtitle) or null | yes |  | What the app found, shown or not. |
 | `reason` | string | yes |  | The AI's own explanation, or empty. |
 | `status` | string | yes | one of `sure`, `unsure`, `none`, `yours` | sure: shown by itself. unsure: found, but not certain enough to show. none: nothing was found yet. yours: you said it yourself. |
-| `title` | string | yes |  | found as one line, such as Dangerous Crossing (1953). |
+| `title` | string | yes |  | found as one line, such as 1953 - Dangerous Crossing. |
 | `video` | [`Video`](#video) | yes |  | As it is shown to you now. |
 | `why` | array of string | yes |  | What agreed: name, near_name, year, cast, director, length, link, episode, or ai when only an AI says so. |
 

@@ -33,7 +33,7 @@ const Titles = {
     return lines.join( " " );
   },
 
-  // A title with its year: Name (1953).
+  // A title with its year: 1953 - Name.
   nameYear( name , year ) {
     return year ? Managed.words( "titles.name_year" , { name: name , year: year } ) : name;
   },

@@ -198,13 +198,13 @@ def find( title: str , description: str , seconds: int , databases: Databases , 
 
 
 def shown( answer: Answer ) -> str:
-    """The clean title: "Dangerous Crossing (1953)", or
+    """The clean title: "1953 - Dangerous Crossing", or
     "Show S3 E14 – Episode name"."""
     if answer.film is None:
         return ""
     if answer.season or answer.number:
         return f"{answer.film.name} S{answer.season} E{answer.number}" + ( f" – {answer.episode_name}" if answer.episode_name else "" )
-    return answer.film.name + ( f" ({answer.film.year})" if answer.film.year and answer.film.kind != SHOW else "" )
+    return ( f"{answer.film.year} - " if answer.film.year and answer.film.kind != SHOW else "" ) + answer.film.name
 
 
 __all__ = [ "Answer" , "Match" , "find" , "judge" , "shown" , "MOVIE" , "SHOW" , "EPISODE" ]
