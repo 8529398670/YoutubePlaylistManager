@@ -73,6 +73,9 @@ class Reading:
     imdb_ids: list[ str ] = field( default_factory=list )
     # (season, number), and what the episode's show may be called.
     episode: tuple[ int , int ] | None = None
+    # What stands before the episode's numbers, folded: its show, as a rule.
+    # The episode's own name comes after them.
+    before: str = ""
     # Everything, folded, to look for people in.
     text: str = ""
 
@@ -217,6 +220,7 @@ def read( title: str , description: str ) -> Reading:
         source = title if EPISODE.search( title ) else body
         around = EPISODE.search( source )
         if around:
+            reading.before = names.fold( title if source is not title else source[ :around.start() ] )
             for piece in ( source[ :around.start() ] , source[ around.end(): ] ):
                 for part in re.split( r"[\n|]|\s[-–—]\s" , piece )[ -3: ] if piece is not None else []:
                     pile.add( part , PART )

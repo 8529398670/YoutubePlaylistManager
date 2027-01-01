@@ -32,7 +32,7 @@ TOPIC = "titles"
 RUN_SECONDS = 45.0
 # Changing how names are read or judged gives every video that is not sure
 # another go.
-RULES = 1
+RULES = 2
 # How long to wait after a database could not be asked, times the tries so far.
 RETRY = timedelta( hours=1 )
 MOST_TRIES = 6
@@ -84,6 +84,12 @@ def film_fields( answer: find.Answer ) -> Record:
         "name": film.name , "year": film.year , "kind": { SHOW: "show" , EPISODE: "episode" }.get( film.kind , "movie" ) , "imdb_id": film.imdb_id , "wiki": film.ref if film.source == "wikipedia" else "" ,
         "season": answer.season , "number": answer.number , "episode_name": answer.episode_name ,
     }
+
+
+def outdated( record: Record ) -> bool:
+    """Whether an older version's rules gave this answer and it is worth
+    another look: one that is not sure, or an episode read from the text."""
+    return record[ "rules" ] != RULES and ( record[ "status" ] != store.SURE or ( record[ "by" ] == "text" and bool( record[ "season" ] or record[ "number" ] ) ) )
 
 
 def keyed( held: Record ) -> list[ str ]:
@@ -154,7 +160,7 @@ class Finder:
         record. Stops at the first sure answer."""
         title , description , seconds = row[ "title" ] or "" , row[ "description" ] or "" , int( row[ "duration" ] or 0 )
         seal = store.print_of( title , description )
-        fresh = before is None or before[ "print" ] != seal or ( before[ "rules" ] != RULES and before[ "status" ] != store.SURE )
+        fresh = before is None or before[ "print" ] != seal or outdated( before )
         record: Record = dict( before ) if before is not None and not fresh else {
             "video": row[ "id" ] , "print": seal , "rules": RULES , "status": store.NONE , "by": "" , "why": [] , "reason": "" , "read_comments": False , "asked_ai": False , "databases": [] , "tries": 0 , "next_at": "" , "apple": "" , "asked_apple": False , **film_fields( find.Answer() ) ,
         }
@@ -219,11 +225,13 @@ class Finder:
         """Whether there is a step to take for a video now."""
         if record is None or record[ "print" ] != store.print_of( row[ "title" ] or "" , row[ "description" ] or "" ):
             return True
+        if outdated( record ):
+            return True
         if record[ "status" ] == store.SURE:
             return False
         if record[ "next_at" ]:
             return ( from_iso( record[ "next_at" ] ) or utc_now() ) <= utc_now()
-        return record[ "rules" ] != RULES or bool( set( keyed( held ) ) - set( record[ "databases" ] ) ) or ( bool( held[ "youtube_key" ] ) and not record[ "read_comments" ] ) or ( may_ask_ai and not record[ "asked_ai" ] )
+        return bool( set( keyed( held ) ) - set( record[ "databases" ] ) ) or ( bool( held[ "youtube_key" ] ) and not record[ "read_comments" ] ) or ( may_ask_ai and not record[ "asked_ai" ] )
 
     def run_instance( self , db: Store , until: float ) -> int:
         """How many videos were looked at."""

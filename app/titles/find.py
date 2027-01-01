@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass , field
 
 from app.titles import clean , names
-from app.titles.lookup import EPISODE , MOVIE , SHOW , Databases , Film
+from app.titles.lookup import EPISODE , MOVIE , SHOW , Databases , Episode , Film
 
 # How many names are looked up for one video before giving up, and how far the
 # best has to be ahead of a different film.
@@ -110,21 +110,31 @@ def _same_film( one: Film , two: Film ) -> bool:
 
 def _episode( databases: Databases , reading: clean.Reading , answer: Answer ) -> bool:
     """A TV episode that says its season and number. The show has to exist and
-    have that episode; its name in the text makes it sure, and so does the
-    show's name standing in the YouTube title or a label."""
+    have that episode. An episode's own name can be the name of another show,
+    so the one whose episode name is in the text wins, and is sure. Without
+    that, the only show found is sure if it stands before the numbers."""
     if reading.episode is None:
         return False
     season , number = reading.episode
+    shows: dict[ str , Episode ] = {}
     for guess in reading.guesses[ :NAMES_TRIED ]:
         found = databases.episode( guess.name , season , number , answer.trouble )
-        if found is None:
-            continue
-        named = len( names.words( found.name ) ) > 0 and f" {names.fold( found.name )} " in f" {reading.text} "
-        answer.film , answer.season , answer.number , answer.episode_name = found.show , season , number , found.name
-        answer.sure = named or guess.weight >= clean.PART
-        answer.why = [ "name" , "episode" ]
-        return True
-    return False
+        if found is not None:
+            shows.setdefault( names.key( found.show.name ) , found )
+    if not shows:
+        return False
+
+    def named( found: Episode ) -> bool:
+        return len( names.words( found.name ) ) > 0 and f" {names.fold( found.name )} " in f" {reading.text} "
+
+    def leads( found: Episode ) -> bool:
+        return f" {names.fold( found.show.name )} " in f" {reading.before} "
+
+    best = max( shows.values() , key=lambda found: ( named( found ) , leads( found ) ) )
+    answer.film , answer.season , answer.number , answer.episode_name = best.show , season , number , best.name
+    answer.sure = sum( map( named , shows.values() ) ) == 1 or ( len( shows ) == 1 and leads( best ) )
+    answer.why = [ "name" , "episode" ]
+    return True
 
 
 def find( title: str , description: str , seconds: int , databases: Databases , more: list[ clean.Guess ] | None = None ) -> Answer:

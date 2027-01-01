@@ -125,6 +125,15 @@ class JudgingTests( unittest.TestCase ):
         answer = found( "Petticoat Junction S3 E14 The Good Luck Ring" , "" , 25 , episodes=( episode , ) )
         self.assertEqual( ( find.shown( answer ) , answer.sure ) , ( "Petticoat Junction S3 E14 – The Good Luck Ring" , True ) )
 
+    def test_an_episode_named_like_another_show( self ) -> None:
+        other = Film( "Coming of Age" , 1988 , "show" )
+        princess = Episode( Film( "The Elephant Princess" , 2008 , "show" ) , 1 , 1 , "Coming of Age" )
+        title = "The Elephant Princess, Season 1 Episode 1 - Coming of Age (full episode)"
+        answer = found( title , "" , 25 , episodes=( Episode( other , 1 , 1 , "Pilot Light" ) , princess ) )
+        self.assertEqual( ( find.shown( answer ) , answer.sure ) , ( "The Elephant Princess S1 E1 – Coming of Age" , True ) )
+        self.assertFalse( found( title , "" , 25 , episodes=( Episode( other , 1 , 1 , "Pilot Light" ) , ) ).sure )
+        self.assertTrue( found( "The Elephant Princess | S1E1" , "" , 25 , episodes=( princess , ) ).sure )
+
     def test_a_show_without_its_episode_is_not_sure( self ) -> None:
         self.assertFalse( found( "Petticoat Junction (1963)" , "" , 25 , SHOW_FILM ).sure )
 
@@ -348,6 +357,14 @@ class JobTests( TitlesTestCase ):
         store.save_found( self.store , { **record , "next_at": to_iso( utc_now() ) } )
         self.run_job()
         self.assertEqual( store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "status" ] , "sure" )
+
+    def test_which_answers_of_older_rules_are_looked_at_again( self ) -> None:
+        film = { "rules": 0 , "status": "sure" , "by": "text" , "season": 0 , "number": 0 }
+        self.assertFalse( job.outdated( film ) )
+        self.assertTrue( job.outdated( { **film , "status": "unsure" } ) )
+        self.assertTrue( job.outdated( { **film , "season": 1 , "number": 1 } ) )
+        self.assertFalse( job.outdated( { **film , "season": 1 , "number": 1 , "by": "ai" } ) )
+        self.assertFalse( job.outdated( { **film , "status": "unsure" , "rules": job.RULES } ) )
 
     def test_a_new_film_database_gives_the_unsure_another_go( self ) -> None:
         self.databases.films = ( replace( HOT , minutes=0 ) , )
