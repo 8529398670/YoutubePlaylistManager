@@ -137,9 +137,10 @@ def _episode( databases: Databases , reading: clean.Reading , answer: Answer ) -
     return True
 
 
-def find( title: str , description: str , seconds: int , databases: Databases , more: list[ clean.Guess ] | None = None ) -> Answer:
+def find( title: str , description: str , seconds: int , databases: Databases , more: list[ clean.Guess ] | None = None , only: clean.Guess | None = None ) -> Answer:
     """What a video is, from its own words. more has names from elsewhere: a
-    comment, or the AI."""
+    comment, or the AI. With only, no other film than the one of that name and
+    year can be the answer."""
     reading = clean.read( title , description )
     if more:
         reading.guesses = more + reading.guesses
@@ -151,7 +152,15 @@ def find( title: str , description: str , seconds: int , databases: Databases , 
     person = star.group( 1 ) if star else ""
     matches: list[ Match ] = []
 
+    def meant( film: Film ) -> bool:
+        if only is None:
+            return True
+        alike = any( names.alike( name , only.name ) for name in ( film.name , *film.other_names ) )
+        return alike and ( not only.year or not film.year or abs( film.year - only.year ) <= 1 )
+
     def consider( film: Film , guess: clean.Guess ) -> None:
+        if not meant( film ):
+            return
         match = judge( film , guess , reading , minutes )
         if match is None:
             return
@@ -161,6 +170,8 @@ def find( title: str , description: str , seconds: int , databases: Databases , 
                 match = judge( fuller , guess , reading , minutes ) or match
         for at , held in enumerate( matches ):
             if _same_film( held.film , match.film ):
+                # Named by the AI and also the whole YouTube title.
+                match.own = held.own = any( each.own and each.weight >= clean.WHOLE for each in ( held , match ) ) or ( held.own and match.own )
                 if match.score > held.score:
                     matches[ at ] = match
                 return
@@ -168,7 +179,7 @@ def find( title: str , description: str , seconds: int , databases: Databases , 
 
     for ident in reading.imdb_ids[ :3 ]:
         film = databases.by_id( ident )
-        if film is not None:
+        if film is not None and meant( film ):
             linked = judge( film , clean.Guess( film.name , clean.LABELLED ) , reading , minutes )
             if linked is not None and f" {names.fold( film.name )} " in f" {reading.text} ":
                 linked.sure = True

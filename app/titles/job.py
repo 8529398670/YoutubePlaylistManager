@@ -32,7 +32,7 @@ TOPIC = "titles"
 RUN_SECONDS = 45.0
 # Changing how names are read or judged gives every video that is not sure
 # another go.
-RULES = 2
+RULES = 3
 # How long to wait after a database could not be asked, times the tries so far.
 RETRY = timedelta( hours=1 )
 MOST_TRIES = 6
@@ -88,8 +88,8 @@ def film_fields( answer: find.Answer ) -> Record:
 
 def outdated( record: Record ) -> bool:
     """Whether an older version's rules gave this answer and it is worth
-    another look: one that is not sure, or an episode read from the text."""
-    return record[ "rules" ] != RULES and ( record[ "status" ] != store.SURE or ( record[ "by" ] == "text" and bool( record[ "season" ] or record[ "number" ] ) ) )
+    another look: one that is not sure, or an episode read from the text, or a film the AI named."""
+    return record[ "rules" ] != RULES and ( record[ "status" ] != store.SURE or record[ "by" ] == ( "text" if record[ "season" ] or record[ "number" ] else "ai" ) )
 
 
 def keyed( held: Record ) -> list[ str ]:
@@ -205,9 +205,9 @@ class Finder:
             if found is not None:
                 named = bool( found.name ) and f" {clean.names.fold( found.name )} " in f" {clean.read( title , description ).text} "
                 return find.Answer( found.show , named , [ "name" , "episode" ] , told.season , told.episode , found.name )
-        answer = find.find( title , description , seconds , databases , [ told.guess() ] )
+        answer = find.find( title , description , seconds , databases , [ told.guess() ] , told.guess() )
         if answer.film is not None and clean.names.alike( answer.film.name , told.show or told.title ):
-            answer.sure = answer.sure and told.confident
+            answer.sure = answer.sure and told.confident and bool( told.show or told.year )
             return answer
         film = find.Film( told.show or told.title , 0 if told.show else told.year , SHOW if told.show else find.MOVIE , "ai" )
         return find.Answer( film , False , [ "ai" ] , told.season , told.episode , told.title if told.show else "" )

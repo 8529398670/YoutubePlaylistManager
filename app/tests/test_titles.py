@@ -364,6 +364,7 @@ class JobTests( TitlesTestCase ):
         self.assertTrue( job.outdated( { **film , "status": "unsure" } ) )
         self.assertTrue( job.outdated( { **film , "season": 1 , "number": 1 } ) )
         self.assertFalse( job.outdated( { **film , "season": 1 , "number": 1 , "by": "ai" } ) )
+        self.assertTrue( job.outdated( { **film , "by": "ai" } ) )
         self.assertFalse( job.outdated( { **film , "status": "unsure" , "rules": job.RULES } ) )
 
     def test_a_new_film_database_gives_the_unsure_another_go( self ) -> None:
@@ -410,6 +411,16 @@ class AskingTests( TitlesTestCase ):
     def status( self , video: str = "vvvvvvvvvv1" ) -> tuple[ str , str ]:
         record = store.found_for( self.store , [ video ] )[ video ]
         return record[ "status" ] , record[ "name" ]
+
+    def test_another_film_of_the_name_is_not_taken( self ) -> None:
+        early , late = Film( "Jungle Book" , 1942 , imdb_id="tt0034928" , minutes=104 ) , Film( "The Jungle Book" , 2016 , imdb_id="tt3040964" , minutes=106 )
+        for films , told , wanted in (
+            ( ( early , late ) , 1942 , ( "sure" , 1942 ) ) , ( ( late , ) , 1942 , ( "unsure" , 1942 ) ) , ( ( late , ) , 0 , ( "unsure" , 2016 ) ) ,
+        ):
+            self.databases.films = films
+            self.told = agent.Said( "Jungle Book" , told , confident=True )
+            answer = self.app.state.titles._checked( self.told , "Jungle Book" , "" , 105 * 60 , self.databases )
+            self.assertEqual( ( "sure" if answer.sure else "unsure" , answer.film.year ) , wanted )
 
     def test_it_is_asked_only_when_the_rest_is_not_enough( self ) -> None:
         self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" )
