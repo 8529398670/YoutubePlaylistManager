@@ -578,9 +578,12 @@ def left_managed( tx: Transaction , user: User ) -> None:
 
 
 def export_titles( tx: Transaction , user: User , out: Any ) -> None:
+    """Not the keys: a file is no place for them."""
     record = titles.person_tx( tx , user.id )
     if record[ "instructions" ]:
         out.write( { "instructions": record[ "instructions" ] } )
+    if record[ "settings" ]:
+        out.write( { "settings": record[ "settings" ] } )
     names = { each.id: each.name for each in lists.mine_tx( tx , user.id ) }
     for playlist , mode in sorted( record[ "modes" ].items() ):
         out.write( { "list": names[ playlist ] , "mode": mode } if playlist in names else { "playlist": playlist , "mode": mode } )
@@ -618,6 +621,11 @@ def import_titles( tx: Transaction , user: User , reader: Iterable[ dict[ str , 
             taken = not record[ "instructions" ]
             if taken:
                 record[ "instructions" ] = _text( line[ "instructions" ] , 4000 )
+        elif "settings" in line:
+            given = line[ "settings" ] if isinstance( line[ "settings" ] , dict ) else {}
+            fresh = { name: given[ name ] for name in titles.PERSONAL if name in given and name not in record[ "settings" ] and titles.is_good( name , given[ name ] ) }
+            taken = bool( fresh )
+            record[ "settings" ] = { **record[ "settings" ] , **fresh }
         elif "mode" in line:
             playlist = known.get( _text( line.get( "list" ) ) , "" ) if "list" in line else _text( line.get( "playlist" ) , 64 )
             taken = line[ "mode" ] in ( titles.MODE_ALL , titles.MODE_OFF ) and bool( PLAYLIST_ID.match( playlist ) ) and playlist not in modes

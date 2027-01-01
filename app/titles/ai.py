@@ -22,11 +22,17 @@ GEMINI = "gemini"
 MUSE = "muse"
 SERVICES = ( CLAUDE , OPENAI , GEMINI , MUSE )
 
-# What a service uses until the owner picks another model.
+# What a service uses while its own list of models is not known (models.py).
 MODELS = { CLAUDE: "claude-opus-5-6" , OPENAI: "gpt-6.2-sol" , GEMINI: "gemini-3.8-flash" , MUSE: "muse-spark-1.3" }
 
 TIMEOUT_SECONDS = 180.0
+TIMEOUT_HARD = 420.0
+# Thinking counts as part of the answer, so harder thinking gets more room.
 MOST_TOKENS = 8000
+MOST_TOKENS_HARD = 32000
+# How hard a model is told to think, where it can be told. "": as it likes.
+EFFORTS = ( "none" , "minimal" , "low" , "medium" , "high" , "xhigh" , "max" )
+HARD = ( "high" , "xhigh" , "max" )
 MODEL_NAME = re.compile( r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$" )
 
 
@@ -85,9 +91,9 @@ def _reason( data: bytes ) -> str:
     return re.sub( r"\s+" , " " , str( message or "" ) )[ :200 ]
 
 
-def _send( method: str , url: str , headers: dict[ str , str ] , body: dict[ str , Any ] | None , key: str ) -> Any:
+def _send( method: str , url: str , headers: dict[ str , str ] , body: dict[ str , Any ] | None , key: str , timeout: float = TIMEOUT_SECONDS ) -> Any:
     try:
-        status , _ , data = net.request( method , url , { "Content-Type": "application/json" , "Accept": "application/json" , **headers } , json.dumps( body ).encode() if body is not None else None , timeout=TIMEOUT_SECONDS )
+        status , _ , data = net.request( method , url , { "Content-Type": "application/json" , "Accept": "application/json" , **headers } , json.dumps( body ).encode() if body is not None else None , timeout=timeout )
     except net.NetError as error:
         raise AiError( f"no reply: {error}" , waits=True ) from None
     if not 200 <= status <= 299:
@@ -111,11 +117,14 @@ def _object( value: Any ) -> dict[ str , Any ]:
 class _Talk:
     """One conversation with one service."""
 
-    def __init__( self , key: str , model: str , system: str , first: str , tools: list[ Tool ] ) -> None:
+    def __init__( self , key: str , model: str , system: str , first: str , tools: list[ Tool ] , effort: str = "" , length: int = 0 ) -> None:
         self.key = key
         self.model = model
         self.system = system
         self.tools = tools
+        self.effort = effort
+        self.length = length or ( MOST_TOKENS_HARD if effort in HARD else MOST_TOKENS )
+        self.timeout = TIMEOUT_HARD if effort in HARD else TIMEOUT_SECONDS
         self.history: list[ Any ] = [ self.said( first ) ]
 
     def said( self , text: str ) -> Any:
@@ -140,13 +149,15 @@ class _Claude( _Talk ):
     def turn( self ) -> Turn:
         headers = self.headers( self.key )
         body: dict[ str , Any ] = {
-            "model": self.model , "max_tokens": MOST_TOKENS , "system": self.system , "messages": self.history , "cache_control": { "type": "ephemeral" } ,
+            "model": self.model , "max_tokens": self.length , "system": self.system , "messages": self.history , "cache_control": { "type": "ephemeral" } ,
             "tools": [ { "name": tool.name , "description": tool.about , "input_schema": tool.takes } for tool in self.tools ] ,
         }
+        if self.effort:
+            body[ "output_config" ] = { "effort": self.effort }
         if self.FALLS_BACK.match( self.model ):
             headers[ "anthropic-beta" ] = "server-side-fallback-2026-07-01"
             body[ "fallbacks" ] = "default"
-        reply = _send( "POST" , f"{self.BASE}/messages" , headers , body , self.key )
+        reply = _send( "POST" , f"{self.BASE}/messages" , headers , body , self.key , self.timeout )
         stopped , parts = reply.get( "stop_reason" ) , reply.get( "content" ) or []
         if stopped == "refusal":
             raise AiError( "the model declined to answer" )
@@ -175,9 +186,10 @@ class _OpenAi( _Talk ):
         # Nothing is kept at the service, so its reasoning comes back sealed
         # and is sent along with the next question.
         reply = _send( "POST" , f"{self.BASE}/responses" , self.headers( self.key ) , {
-            "model": self.model , "instructions": self.system , "input": self.history , "max_output_tokens": MOST_TOKENS , "store": False , "include": [ "reasoning.encrypted_content" ] ,
+            "model": self.model , "instructions": self.system , "input": self.history , "max_output_tokens": self.length , "store": False , "include": [ "reasoning.encrypted_content" ] ,
             "tools": [ { "type": "function" , "name": tool.name , "description": tool.about , "parameters": tool.takes , "strict": True } for tool in self.tools ] ,
-        } , self.key )
+            **( { "reasoning": { "effort": self.effort } } if self.effort else {} ) ,
+        } , self.key , self.timeout )
         if reply.get( "status" ) in ( "incomplete" , "failed" , "cancelled" ):
             why = ( reply.get( "incomplete_details" ) or {} ).get( "reason" ) or reply.get( "status" )
             raise AiError( f"the answer was cut off ({why})" )
@@ -215,9 +227,9 @@ class _Gemini( _Talk ):
 
     def turn( self ) -> Turn:
         reply = _send( "POST" , f"{self.BASE}/models/{quote( self.model , safe='' )}:generateContent" , self.headers( self.key ) , {
-            "systemInstruction": { "parts": [ { "text": self.system } ] } , "contents": self.history , "generationConfig": { "maxOutputTokens": MOST_TOKENS } ,
+            "systemInstruction": { "parts": [ { "text": self.system } ] } , "contents": self.history , "generationConfig": { "maxOutputTokens": self.length , **( { "thinkingConfig": { "thinkingLevel": self.effort.upper() } } if self.effort else {} ) } ,
             "tools": [ { "functionDeclarations": [ { "name": tool.name , "description": tool.about , "parameters": self.schema( tool.takes ) } for tool in self.tools ] } ] ,
-        } , self.key )
+        } , self.key , self.timeout )
         first = ( reply.get( "candidates" ) or [ {} ] )[ 0 ]
         content = first.get( "content" ) or {}
         parts = content.get( "parts" ) or []
@@ -236,15 +248,18 @@ class _Gemini( _Talk ):
 TALKS: dict[ str , type[ Any ] ] = { CLAUDE: _Claude , OPENAI: _OpenAi , GEMINI: _Gemini , MUSE: _Muse }
 
 
-def models( service: str , key: str ) -> list[ str ]:
-    """The models a key may use, from the service itself. Free to ask, so it
-    is also how a key is tested."""
+def listing( service: str , key: str ) -> list[ Any ]:
+    """Every model a key may use, as the service describes them. Free to ask."""
     talk = TALKS[ service ]
     more = { GEMINI: "?pageSize=1000" , CLAUDE: "?limit=1000" }.get( service , "" )
     reply = _send( "GET" , f"{talk.BASE}/models{more}" , talk.headers( key ) , None , key )
-    if service == GEMINI:
-        return sorted( str( row.get( "name" ) or "" ).removeprefix( "models/" ) for row in reply.get( "models" ) or [] if "generateContent" in ( row.get( "supportedGenerationMethods" ) or [] ) )
-    return sorted( str( row.get( "id" ) or "" ) for row in reply.get( "data" ) or [] if row.get( "id" ) )
+    return list( reply.get( "models" if service == GEMINI else "data" ) or [] )
+
+
+def try_out( service: str , key: str , model: str , effort: str = "" , length: int = 0 ) -> None:
+    """One small question with a tool to use, or AiError with what is wrong."""
+    done = Tool( "done" , "Say that you are ready." , { "type": "object" , "properties": { "ready": { "type": "boolean" , "description": "Whether you are ready" } } , "required": [ "ready" ] , "additionalProperties": False } )
+    TALKS[ service ]( key , model , "You are being tested." , "Use the done tool once." , [ done ] , effort , length ).turn()
 
 
 @dataclass
@@ -256,13 +271,23 @@ class Outcome:
     spent: Spent = field( default_factory=Spent )
 
 
-def run( service: str , key: str , model: str , system: str , first: str , tools: dict[ str , tuple[ Tool , Callable[ [ dict[ str , Any ] ] , str ] ] ] , last: Tool , steps: int ) -> Outcome:
+def run( service: str , key: str , model: str , system: str , first: str , tools: dict[ str , tuple[ Tool , Callable[ [ dict[ str , Any ] ] , str ] ] ] , last: Tool , steps: int , effort: str = "" , length: int = 0 ) -> Outcome:
     """Let a model use the tools until it uses the last one, at most steps
     times round. The turn before the end tells it to answer now."""
-    talk = TALKS[ service ]( key , model or MODELS[ service ] , system , first , [ tool for tool , _ in tools.values() ] + [ last ] )
+    def start( effort: str ) -> Any:
+        return TALKS[ service ]( key , model or MODELS[ service ] , system , first , [ tool for tool , _ in tools.values() ] + [ last ] , effort , length )
+
+    talk = start( effort )
     outcome = Outcome()
     for left in range( steps - 1 , -1 , -1 ):
-        turn: Turn = talk.turn()
+        try:
+            turn: Turn = talk.turn()
+        except AiError as error:
+            # Another model may not take this effort. It can still think as it likes.
+            if error.status != 400 or not effort or outcome.spent.turns:
+                raise
+            talk = start( "" )
+            turn = talk.turn()
         outcome.spent.read += turn.read
         outcome.spent.wrote += turn.wrote
         outcome.spent.turns += 1

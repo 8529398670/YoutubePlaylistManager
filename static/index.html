@@ -934,7 +934,7 @@
         <section class="view view-wide" data-view="titles" data-path="/titles" id="titles-panel" hidden>
           <h2 class="view-title" data-i18n="titles.heading"></h2>
           <p class="view-description" data-i18n="titles.description"></p>
-          <p id="titles-setup-row" class="mb-3" hidden><button type="button" id="titles-setup-button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-key" aria-hidden="true"></i> <span data-i18n="titles.setup_button"></span></button></p>
+          <p class="mb-3"><a href="/titles/settings" class="btn btn-outline-secondary btn-sm"><i class="bi bi-key" aria-hidden="true"></i> <span data-i18n="titles.setup_button"></span></a></p>
           <section class="card">
             <div class="card-body">
               <div id="titles-tabs" class="btn-group" role="group" data-i18n-attr="aria-label:titles.tabs_label"></div>
@@ -951,6 +951,77 @@
                   <tbody></tbody>
                 </table>
               </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- What a person has in place of the owner's keys and settings. See js/titles_setup.js. -->
+        <section class="view" data-view="titles-settings" data-path="/titles/settings" data-nav-as="titles" id="titles-mine-panel" hidden>
+          <h2 class="view-title" data-i18n="titles.mine_heading"></h2>
+          <p class="view-description" data-i18n="titles.mine_description"></p>
+          <p id="titles-mine-asks" role="status"></p>
+          <p id="titles-to-owner" hidden><button type="button" id="titles-to-owner-button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-people" aria-hidden="true"></i> <span data-i18n="titles.to_owner_button"></span></button></p>
+
+          <section class="card" data-no-track>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.ai_heading"></h3>
+              <p data-i18n="titles.mine_ai_description"></p>
+              <div id="titles-mine-services"></div>
+              <form id="titles-mine-form" autocomplete="off" data-write>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label for="titles-mine-service" class="form-label" data-i18n="titles.service_label"></label>
+                    <select id="titles-mine-service" class="form-select">
+                      <option value="" data-i18n="titles.service_first"></option>
+                      <option value="claude" data-i18n="titles.name_claude"></option>
+                      <option value="openai" data-i18n="titles.name_openai"></option>
+                      <option value="gemini" data-i18n="titles.name_gemini"></option>
+                      <option value="muse" data-i18n="titles.name_muse"></option>
+                    </select>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="titles-mine-ai_when" class="form-label" data-i18n="titles.when_label"></label>
+                    <select id="titles-mine-ai_when" class="form-select">
+                      <option value="all" data-i18n="titles.when_all"></option>
+                      <option value="finished" data-i18n="titles.when_finished"></option>
+                      <option value="off" data-i18n="titles.when_off"></option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label for="titles-mine-format" class="form-label" data-i18n="titles.format_label"></label>
+                    <select id="titles-mine-format" class="form-select">
+                      <option value="year" data-i18n="titles.format_year"></option>
+                      <option value="plain" data-i18n="titles.format_plain"></option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label for="titles-mine-instructions" class="form-label" data-i18n="titles.instructions_label"></label>
+                    <textarea id="titles-mine-instructions" class="form-control" rows="4" maxlength="4000" aria-describedby="titles-mine-instructions-help"></textarea>
+                    <div id="titles-mine-instructions-help" class="form-text" data-i18n="titles.instructions_help"></div>
+                  </div>
+                </div>
+                <div id="titles-mine-paid" class="row g-3 mt-0" hidden>
+                  <div class="col-sm-6">
+                    <label for="titles-mine-per_day" class="form-label" data-i18n="titles.per_day_label"></label>
+                    <input id="titles-mine-per_day" class="form-control" type="number" min="0" max="5000" step="1"  aria-describedby="titles-mine-used" />
+                    <div id="titles-mine-used" class="form-text"></div>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="titles-mine-steps" class="form-label" data-i18n="titles.steps_label"></label>
+                    <input id="titles-mine-steps" class="form-control" type="number" min="2" max="20" step="1"  aria-describedby="titles-mine-steps-help" />
+                    <div id="titles-mine-steps-help" class="form-text" data-i18n="titles.steps_help"></div>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3" data-i18n="ui.save"></button>
+              </form>
+            </div>
+          </section>
+
+          <section class="card" data-no-track>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.helpers_heading"></h3>
+              <p data-i18n="titles.mine_helpers_description"></p>
+              <div id="titles-mine-helpers"></div>
             </div>
           </section>
         </section>
@@ -1352,18 +1423,12 @@
             </div>
           </section>
 
-          <!-- The person's words for the AI that finds real titles. See js/titles_account.js. -->
+          <!-- The way to the settings for real titles. See js/titles_account.js. -->
           <section class="card" id="titles-card" data-path="/account/real-titles" data-no-track hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="titles.account_heading"></h3>
               <p class="text-body-secondary" data-i18n="titles.account_description"></p>
-              <p id="titles-no-ai" class="small text-body-secondary" data-i18n="titles.no_ai" hidden></p>
-              <div class="mb-3" data-write>
-                <label for="titles-instructions" class="form-label" data-i18n="titles.instructions_label"></label>
-                <textarea id="titles-instructions" class="form-control" rows="4" maxlength="4000" aria-describedby="titles-instructions-help"></textarea>
-                <div id="titles-instructions-help" class="form-text" data-i18n="titles.instructions_help"></div>
-              </div>
-              <button id="titles-instructions-save" type="button" class="btn btn-primary" data-write data-i18n="ui.save"></button>
+              <a href="/titles/settings" class="btn btn-outline-secondary" data-i18n="titles.setup_button"></a>
             </div>
           </section>
 
@@ -2355,15 +2420,16 @@
           </section>
         </section>
 
-        <section class="view" data-view="titles-setup" data-path="/owner/titles" id="titles-setup-panel" hidden>
+        <section class="view" data-view="titles-setup" data-path="/owner/titles" id="titles-owner-panel" hidden>
           <h2 class="view-title" data-i18n="titles.owner_heading"></h2>
           <p class="view-description" data-i18n="titles.owner_description"></p>
+          <p class="small text-body-secondary" data-i18n="titles.kept"></p>
 
           <section class="card" data-no-track>
             <div class="card-body">
               <h3 class="card-title" data-i18n="titles.ai_heading"></h3>
               <p data-i18n="titles.ai_description"></p>
-              <div id="titles-ai-services"></div>
+              <div id="titles-owner-services"></div>
               <form id="titles-owner-form" autocomplete="off" data-write>
                 <div class="row g-3">
                   <div class="col-sm-6">
@@ -2416,7 +2482,7 @@
             <div class="card-body">
               <h3 class="card-title" data-i18n="titles.helpers_heading"></h3>
               <p data-i18n="titles.helpers_description"></p>
-              <div id="titles-helpers"></div>
+              <div id="titles-owner-helpers"></div>
             </div>
           </section>
         </section>

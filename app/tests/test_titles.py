@@ -14,7 +14,7 @@ from unittest import mock
 
 from app import manage
 from app.core import encryption
-from app.core.db import BUCKET_MEDIA_OUTBOX , BUCKET_MEDIA_TRACKERS , BUCKET_TITLE_SETTINGS
+from app.core.db import BUCKET_MEDIA_OUTBOX , BUCKET_MEDIA_TRACKERS , BUCKET_TITLE_PEOPLE , BUCKET_TITLE_SETTINGS
 from app.library import parts , watched
 from app.library.catalog import Catalog
 from app.lists import store as lists
@@ -22,7 +22,7 @@ from app.models import to_iso , users , utc_now
 from app.models.sealed import SEALED_FIELDS , rekey_record
 from app.models.user_data import CopyOptions , IDMap
 from app.tests.route_support import RoutesTestCase
-from app.titles import agent , ai , apple_tv , by_hand , clean , comments , find , job , lookup , media_tracker , net , store
+from app.titles import agent , ai , apple_tv , by_hand , clean , comments , find , job , lookup , media_tracker , models , net , setup , store
 from app.titles.lookup import EPISODE , MOVIE , SHOW , Databases , Episode , Film
 
 HOT = Film( "Hot Saturday" , 1932 , MOVIE , "imdb" , "tt0023028" , ( "Cary Grant" , "Nancy Carroll" ) , minutes=73 )
@@ -207,6 +207,66 @@ class AiTests( unittest.TestCase ):
         self.assertEqual( raised.exception.status , 401 )
 
 
+    def test_how_hard_it_thinks( self ) -> None:
+        sent: list[ dict[ str , Any ] ] = []
+
+        def request( method: str , url: str , headers: Any = None , body: bytes | None = None , timeout: float = 0 , allow_private: bool = False ) -> Any:
+            sent.append( json.loads( body or b"{}" ) )
+            return 400 , {} , b'{"error":{"message":"no such effort"}}'
+
+        with mock.patch.object( net , "request" , request ):
+            for service in ai.SERVICES:
+                with self.assertRaises( ai.AiError ):
+                    ai.run( service , "k" , "m" , "s" , "f" , {} , agent.ANSWER , 3 , "high" , 0 )
+        # Each was asked again without it, as another model may not take it.
+        self.assertEqual( len( sent ) , 8 )
+        self.assertEqual( ( sent[ 0 ][ "output_config" ] , sent[ 0 ][ "max_tokens" ] , "output_config" in sent[ 1 ] , sent[ 1 ][ "max_tokens" ] ) , ( { "effort": "high" } , 32000 , False , 8000 ) )
+        self.assertEqual( ( sent[ 2 ][ "reasoning" ] , "reasoning" in sent[ 3 ] , sent[ 6 ][ "reasoning" ] ) , ( { "effort": "high" } , False , { "effort": "high" } ) )
+        self.assertEqual( ( sent[ 4 ][ "generationConfig" ][ "thinkingConfig" ] , sent[ 5 ][ "generationConfig" ] ) , ( { "thinkingLevel": "HIGH" } , { "maxOutputTokens": 8000 } ) )
+
+
+class ModelTests( unittest.TestCase ):
+    """What a service lists, and what is made of it."""
+
+    def test_only_what_can_look_up_a_title( self ) -> None:
+        rows = [ { "id": name , "created": made } for name , made in (
+            ( "gpt-live-1.2" , 9 ) , ( "gpt-6.3-astra" , 8 ) , ( "gpt-6.2-sol-healthcare" , 7 ) , ( "gpt-6.2-sol" , 6 ) , ( "gpt-image-2.6-flare" , 5 ) , ( "gpt-6-luna" , 4 ) , ( "gpt-5.5" , 3 ) ,
+            ( "gpt-5.5-2026-04-23" , 3 ) , ( "gpt-4o" , 2 ) , ( "text-embedding-3-large" , 1 ) , ( "whisper-1" , 1 ) , ( "chat-latest" , 1 ) ) ]
+        found = models.read( ai.OPENAI , rows )
+        self.assertEqual( [ each[ "id" ] for each in found ] , [ "gpt-6.3-astra" , "gpt-6.2-sol" , "gpt-6-luna" , "gpt-5.5" ] )
+        self.assertEqual( [ each[ "efforts" ][ 0 ] for each in found ] , [ "low" , "low" , "none" , "low" ] )
+
+    def test_geminis( self ) -> None:
+        rows = [ { "name": "models/" + name , "displayName": name , "thinking": thinks , "supportedGenerationMethods": [ way ] } for name , thinks , way in (
+            ( "gemini-3.8-flash" , True , "generateContent" ) , ( "gemini-3.10-flash" , True , "generateContent" ) , ( "gemini-4-neon" , True , "generateContent" ) , ( "gemini-3.8-flash-tts" , None , "generateContent" ) ,
+            ( "gemini-4-live" , True , "bidiGenerateContent" ) , ( "gemini-nano-banana-3" , True , "generateContent" ) , ( "gemma-4-31b-it" , True , "generateContent" ) , ( "gemini-flash-latest" , True , "generateContent" ) ) ]
+        found = models.read( ai.GEMINI , rows )
+        self.assertEqual( [ each[ "id" ] for each in found ] , [ "gemini-4-neon" , "gemini-3.10-flash" , "gemini-3.8-flash" ] )
+        self.assertEqual( models.automatic( ai.GEMINI , { "list": found } ) , "gemini-3.10-flash" )
+        self.assertEqual( models.automatic( ai.GEMINI , { "list": found , "bad": [ "gemini-3.10-flash" ] } ) , "gemini-3.8-flash" )
+
+    def test_claudes( self ) -> None:
+        can = { "effort": { "supported": True , "low": { "supported": True } , "max": { "supported": True } , "xhigh": { "supported": False } } }
+        found = models.read( ai.CLAUDE , [ { "id": "claude-opus-5-6" , "display_name": "Claude Opus 5.6" , "created_at": "2026-12-01T00:00:00Z" , "capabilities": can } , { "id": "claude-opus-4-20250514" , "created_at": "2025-05-14T00:00:00Z" , "capabilities": { "effort": { "supported": False } } } ] )
+        self.assertEqual( [ each[ "efforts" ] for each in found ] , [ [ "low" , "max" ] , [] ] )
+        self.assertEqual( models.automatic( ai.CLAUDE , { "list": found } ) , "claude-opus-5-6" )
+
+    def test_a_service_that_is_down_keeps_its_list( self ) -> None:
+        before = { "list": [ { "id": "muse-spark-1.4" , "label": "m" , "efforts": [] } ] , "at": "2026-01-01T00:00:00Z" }
+        with mock.patch.object( ai , "listing" , side_effect=ai.AiError( "no reply" ) ):
+            after = models.fetch( ai.MUSE , "k" , before )
+        self.assertEqual( ( after[ "list" ] , after[ "error" ] , models.automatic( ai.MUSE , after ) , models.is_due( after ) ) , ( before[ "list" ] , "no reply" , "muse-spark-1.4" , False ) )
+        self.assertTrue( models.is_due( None ) )
+
+    def test_a_refused_key_rests_nobody_elses( self ) -> None:
+        with mock.patch.object( net , "request" , lambda *_ , **__: ( 401 , {} , b"{}" ) ) , mock.patch.object( net , "BREAKER" , net.Breaker() ) , mock.patch.object( net , "PACE" ):
+            for _ in range( 4 ):
+                with self.assertRaises( net.NetError ):
+                    net.get_json( "https://api.example.com/x?api_key=bad" )
+            self.assertTrue( net.BREAKER.is_open( net.whose( "https://api.example.com/y?api_key=bad" , None ) ) )
+            self.assertFalse( net.BREAKER.is_open( net.whose( "https://api.example.com/y?api_key=good" , None ) ) )
+
+
 class Tracker:
     """A MediaTracker: a library, one person's states, and its API's shapes."""
 
@@ -268,8 +328,10 @@ class TitlesTestCase( RoutesTestCase ):
         self.finder: job.Finder = self.app.state.titles
         self.user = users.create_user( self.store , "Ada" , users.ROLE_USER )
         self.client = self.sign_in( self.user.id )
+        # What each AI service says it has. Nothing is asked for real.
+        self.listed: dict[ str , list[ Any ] ] = {}
         self.databases = FakeDatabases( HOT , HOLIDAY_1930 , HOLIDAY_1938 , LEISURE )
-        for patch in ( mock.patch.object( self.finder , "databases" , lambda: self.databases ) , mock.patch.object( apple_tv , "lookup" , lambda ids: { ident: apple_tv.Places( "movie/umc.cmc.abcdefghij1234567890" , "Hot_Saturday" ) for ident in ids } ) ):
+        for patch in ( mock.patch.object( self.finder , "databases" , lambda _: self.databases ) , mock.patch.object( ai , "listing" , lambda service , key: self.listed.get( service , [] ) ) , mock.patch.object( apple_tv , "lookup" , lambda ids: { ident: apple_tv.Places( "movie/umc.cmc.abcdefghij1234567890" , "Hot_Saturday" ) for ident in ids } ) ):
             patch.start()
             self.addCleanup( patch.stop )
 
@@ -393,7 +455,7 @@ class JobTests( TitlesTestCase ):
         self.assertEqual( ( record[ "status" ] , record[ "name" ] , record[ "by" ] ) , ( "sure" , "Ladies of Leisure" , "comments" ) )
 
 
-class AskingTests( TitlesTestCase ):
+class AskedTestCase( TitlesTestCase ):
     def setUp( self ) -> None:
         super().setUp()
         store.set_settings( self.control , {} , { "claude": "k" } )
@@ -412,6 +474,8 @@ class AskingTests( TitlesTestCase ):
         record = store.found_for( self.store , [ video ] )[ video ]
         return record[ "status" ] , record[ "name" ]
 
+
+class AskingTests( AskedTestCase ):
     def test_another_film_of_the_name_is_not_taken( self ) -> None:
         early , late = Film( "Jungle Book" , 1942 , imdb_id="tt0034928" , minutes=104 ) , Film( "The Jungle Book" , 2016 , imdb_id="tt3040964" , minutes=106 )
         for films , told , wanted in (
@@ -475,6 +539,128 @@ class AskingTests( TitlesTestCase ):
         self.playlist( "vvvvvvvvvv1" )
         self.run_job()
         self.assertEqual( self.asked[ 0 ].instructions , "Owner words.\nMy words." )
+
+
+class OwnSettingsTests( AskedTestCase ):
+    """A person has the owner's keys and settings until they set their own."""
+
+    def own( self , **values: Any ) -> dict[ str , Any ]:
+        status , reply = self.send( self.client , "/api/title-settings" , **values )
+        self.assertEqual( status , 200 , reply )
+        return reply
+
+    def own_key( self , name: str , **values: Any ) -> dict[ str , Any ]:
+        status , reply = self.send( self.client , f"/api/title-settings/keys/{name}" , **values )
+        self.assertEqual( status , 200 , reply )
+        return { each[ "name" ]: each for each in reply[ "keys" ] }[ name ]
+
+    def mine( self ) -> setup.Setup:
+        return setup.of_person( self.control , self.store , self.user.id )
+
+    def test_everything_is_the_owners_at_first( self ) -> None:
+        store.set_settings( self.control , { "claude_model": "claude-opus-9" , "claude_effort": "low" , "steps": 5 } , {} )
+        found = self.get( self.client , "/api/title-settings" )[ 1 ]
+        self.assertEqual( ( found[ "own" ] , found[ "asks" ] , found[ "own_ai_key" ] , found[ "settings" ][ "steps" ] ) , ( [] , "claude" , False , 5 ) )
+        claude = found[ "keys" ][ 0 ]
+        self.assertEqual( ( claude[ "is_set" ] , claude[ "shared" ] , claude[ "asks_model" ] , claude[ "model" ] ) , ( False , True , "claude-opus-9" , None ) )
+        helper = self.mine().helper( [] )
+        self.assertEqual( ( helper.key , helper.model , helper.effort , helper.steps ) , ( "k" , "claude-opus-9" , "low" , 5 ) )
+
+    def test_the_owners_key_is_asked_the_owners_way( self ) -> None:
+        self.own( steps=20 , per_day=5000 )
+        self.own_key( "claude" , model="claude-fable-5-2" , effort="max" , length=64000 )
+        helper = self.mine().helper( [] )
+        self.assertEqual( ( helper.key , helper.model , helper.effort , helper.length , helper.steps ) , ( "k" , ai.MODELS[ "claude" ] , "" , 0 , 8 ) )
+
+    def test_an_own_key_and_back( self ) -> None:
+        self.listed[ "openai" ] = [ { "id": "gpt-7-sol" , "created": 2 } , { "id": "gpt-7-astra" , "created": 3 } ]
+        store.set_settings( self.control , { "openai_effort": "low" } , { "openai": "owners" } )
+        row = self.own_key( "openai" , key="my-key" )
+        self.assertEqual( ( row[ "is_set" ] , row[ "asks_model" ] , [ each[ "id" ] for each in row[ "models" ] ] ) , ( True , "gpt-7-sol" , [ "gpt-7-astra" , "gpt-7-sol" ] ) )
+        self.assertNotIn( "my-key" , json.dumps( self.get( self.client , "/api/title-settings" )[ 1 ] ) + json.dumps( self.store.get( BUCKET_TITLE_PEOPLE , self.user.id ) ) )
+        helper = self.mine().helper( [] )
+        self.assertEqual( ( helper.service , helper.key , helper.model , helper.effort ) , ( "openai" , "my-key" , "gpt-7-sol" , "low" ) )
+        self.assertEqual( self.own_key( "openai" , model="gpt-7-astra" , effort="" )[ "effort" ] , "" )
+        helper = self.mine().helper( [] )
+        self.assertEqual( ( helper.model , helper.effort ) , ( "gpt-7-astra" , "" ) )
+        self.assertEqual( self.own( inherit=[ "openai_model" , "openai_effort" ] )[ "own" ] , [] )
+        self.own_key( "openai" , key="" )
+        helper = self.mine().helper( [] )
+        self.assertEqual( ( helper.service , helper.key ) , ( "claude" , "k" ) )
+
+    def test_an_own_key_has_its_own_limit_and_hears_only_its_owner( self ) -> None:
+        bob = users.create_user( self.store , "Bob" , users.ROLE_USER )
+        store.set_instructions( self.store , bob.id , "Bob's words." )
+        store.set_settings( self.control , { "per_day": 0 , "instructions": "Owner words." } , {} )
+        self.own( per_day=1 , instructions="My words." )
+        self.own_key( "claude" , key="my-key" )
+        self.video( "vvvvvvvvvv1" , "One tale" )
+        self.video( "vvvvvvvvvv2" , "Another tale" )
+        self.playlist( "vvvvvvvvvv1" , "vvvvvvvvvv2" )
+        with mock.patch.object( job , "wanted" , lambda _: { video: job.Want( video , { self.user.id , bob.id } ) for video in ( "vvvvvvvvvv1" , "vvvvvvvvvv2" ) } ):
+            self.run_job()
+            self.run_job()
+        self.assertEqual( [ ( each.key , each.instructions ) for each in self.asked ] , [ ( "my-key" , "Owner words.\nMy words." ) ] )
+        self.assertEqual( ( store.used_today( self.control )[ "lookups" ] , store.used_today( self.store , self.user.id )[ "lookups" ] ) , ( 0 , 1 ) )
+
+    def test_nobodys_key_is_used_for_anothers_video( self ) -> None:
+        store.set_settings( self.control , {} , { "claude": "" } )
+        bob = users.create_user( self.store , "Bob" , users.ROLE_USER )
+        store.set_personal( self.store , bob.id , {} , (), { "claude": "bobs" } )
+        self.video( "vvvvvvvvvv1" , "One tale" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.asked , [] )
+
+    def test_off_for_one_person( self ) -> None:
+        self.assertFalse( self.own( ai_when="off" )[ "ai" ] )
+        self.video( "vvvvvvvvvv1" , "One tale" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.asked , [] )
+
+    def test_the_title_format_is_ones_own( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        name = self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv1" ][ "title" ] , "1932 - Hot Saturday" )
+        self.own( format="plain" )
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv1" ][ "title" ] , "Hot Saturday" )
+
+    def test_a_model_picked_by_itself_that_fails_is_passed_over( self ) -> None:
+        self.listed[ "claude" ] = [ { "id": "claude-opus-7" } , { "id": "claude-opus-6" } ]
+        asked: list[ str ] = []
+
+        def ask( helper: agent.Helper , *_: Any ) -> agent.Said:
+            asked.append( helper.model )
+            if helper.model == "claude-opus-7":
+                raise ai.AiError( "status 400" , 400 )
+            return self.told
+
+        self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" )
+        self.playlist( "vvvvvvvvvv1" )
+        with mock.patch.object( agent , "ask" , ask ):
+            self.run_job()
+            self.run_job()
+        self.assertEqual( asked , [ "claude-opus-7" , "claude-opus-6" ] )
+
+    def test_what_cannot_be_set( self ) -> None:
+        for values in ( { "per_day": 9999 } , { "steps": 1 } , { "service": "other" } , { "inherit": [ "claude_key" ] } ):
+            self.assertEqual( self.send( self.client , "/api/title-settings" , **values )[ 0 ] , 400 , values )
+        for values in ( { "length": 5 } , { "effort": "huge" } , { "model": "a b" } ):
+            self.assertEqual( self.send( self.client , "/api/title-settings/keys/claude" , **values )[ 0 ] , 400 , values )
+
+    def test_settings_travel_without_the_keys( self ) -> None:
+        self.own( steps=4 )
+        self.own_key( "claude" , key="my-key" , effort="high" )
+        lines: list[ dict[ str , Any ] ] = []
+        with self.store.reading() as tx:
+            parts.export_titles( tx , self.user , mock.Mock( write=lines.append ) )
+        self.assertEqual( lines , [ { "settings": { "steps": 4 , "claude_effort": "high" } } ] )
+        bob = users.create_user( self.store , "Bob" , users.ROLE_USER )
+        with self.store.transaction() as tx:
+            parts.import_titles( tx , bob , [ { "settings": { "steps": 4 , "claude_effort": "huge" , "claude_key": "x" } } ] , mock.Mock() , mock.Mock() )
+        self.assertEqual( store.person( self.store , bob.id )[ "settings" ] , { "steps": 4 } )
 
 
 class ByHandTests( TitlesTestCase ):
@@ -668,6 +854,7 @@ class OwnerTests( TitlesTestCase ):
         self.assertNotIn( "claude-key" , json.dumps( record ) )
         self.assertEqual( store.key_of( self.control , "claude" ) , "claude-key" )
         self.assertEqual( set( SEALED_FIELDS[ BUCKET_TITLE_SETTINGS ] ) , { name + "_key" for name in store.KEYS } )
+        self.assertEqual( SEALED_FIELDS[ BUCKET_TITLE_PEOPLE ] , SEALED_FIELDS[ BUCKET_TITLE_SETTINGS ] )
         new = "ab" * 32
         rekey_record( self.control.root , new )( BUCKET_TITLE_SETTINGS , record )
         self.assertEqual( encryption.xchacha_decrypt_string( encryption.subkey( new , encryption.PURPOSE_TITLES ) , record[ "tmdb_key" ] ) , "tmdb-key" )

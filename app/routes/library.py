@@ -19,6 +19,7 @@ from app.library.catalog import Catalog , Filter
 from app.lists import store as lists
 from app.models import to_iso
 from app.playlists import rules
+from app.titles import setup
 from app.titles import store as titles
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
 
@@ -105,7 +106,7 @@ def with_real_titles[ Row: Any ]( request: Request , videos: Iterable[ Row ] , p
     held = { video.id: video for video in videos }
     found = titles.shown_for( get_store( request ) , actor_from( request ).user.id , held , playlist )
     if found:
-        style = titles.settings( manager_from( request ).control )[ "format" ]
+        style = setup.of_person( manager_from( request ).control , get_store( request ) , actor_from( request ).user.id ).value( "format" )
         for video , record in found.items():
             held[ video ] = msgspec.structs.replace( held[ video ] , title=titles.text_of( record , style ) , real=real_title( record , held[ video ].title ) )
     return held

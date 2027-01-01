@@ -132,6 +132,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`queue_playlists`](#queue_playlists) | [`POST /api/play/{name}/queue`](api.md#post-apiplaynamequeue) | any key | Queue whole playlists |
 | [`rate_videos`](#rate_videos) | [`POST /api/youtube/rate`](api.md#post-apiyoutuberate) | any key | Like or dislike videos |
 | [`refresh_managed`](#refresh_managed) | [`POST /api/playlists/{playlist_id}/managed/refresh`](api.md#post-apiplaylistsplaylist_idmanagedrefresh) | any key | Refresh a playlist now |
+| [`refresh_title_models`](#refresh_title_models) | [`POST /api/title-settings/keys/{name}/models`](api.md#post-apititle-settingskeysnamemodels) | any key | List an AI service's models again |
 | [`remove_from_own_playlist`](#remove_from_own_playlist) | [`POST /api/lists/{name}/items/remove`](api.md#post-apilistsnameitemsremove) | any key | Remove videos from a playlist of your own |
 | [`remove_from_playlist`](#remove_from_playlist) | [`POST /api/playlists/{playlist_id}/videos/remove`](api.md#post-apiplaylistsplaylist_idvideosremove) | any key | Remove videos from a playlist |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
@@ -157,7 +158,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
 | [`set_title`](#set_title) | [`POST /api/titles/{video_id}`](api.md#post-apititlesvideo_id) | any key | Say what a video's title is |
-| [`set_title_settings`](#set_title_settings) | [`POST /api/title-settings`](api.md#post-apititle-settings) | any key | Set your words for the AI |
+| [`set_title_settings`](#set_title_settings) | [`POST /api/title-settings`](api.md#post-apititle-settings) | any key | Change your settings for real titles |
 | [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
 | [`set_video_volume`](#set_video_volume) | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) | any key | Set the sound and captions of a video |
 | [`set_videos_sound`](#set_videos_sound) | [`POST /api/volumes`](api.md#post-apivolumes) | any key | Set the sound and captions of many videos |
@@ -168,6 +169,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`subscribe`](#subscribe) | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) | any key | Subscribe to channels |
 | [`sync_own_playlist`](#sync_own_playlist) | [`POST /api/lists/{name}/sync`](api.md#post-apilistsnamesync) | any key | Sync a playlist with YouTube now |
 | [`test_media_tracker`](#test_media_tracker) | [`POST /api/media-tracker/test`](api.md#post-apimedia-trackertest) | any key | Test your MediaTracker |
+| [`test_title_key`](#test_title_key) | [`POST /api/title-settings/keys/{name}/test`](api.md#post-apititle-settingskeysnametest) | any key | Test your own key for real titles |
 | [`tidy_playlist`](#tidy_playlist) | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) | any key | Clean up a playlist |
 | [`undelete_own_playlist`](#undelete_own_playlist) | [`POST /api/lists/{name}/undelete`](api.md#post-apilistsnameundelete) | any key | Bring back a deleted playlist |
 | [`undelete_schedule`](#undelete_schedule) | [`POST /api/schedules/{name}/undelete`](api.md#post-apischedulesnameundelete) | any key | Bring back a deleted schedule |
@@ -1497,7 +1499,7 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 
 ## find_title
 
-Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
+Takes every step again, with the AI if one is set up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
 
 |  |  |
 |---|---|
@@ -1722,7 +1724,7 @@ What the app found for one video, and why it thinks so.
 
 ## get_title_settings
 
-Your words for the AI, and which playlists show real titles for every video or for none.
+Your words for the AI, your own settings and keys, what you have from the owner, and which playlists show real titles for every video or for none. Keys are never shown.
 
 |  |  |
 |---|---|
@@ -2357,6 +2359,22 @@ Starts a refresh in the background instead of waiting for its time. It still kee
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
+## refresh_title_models
+
+Asks the service now, with your own key. It happens every day by itself, and costs nothing.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/title-settings/keys/{name}/models`](api.md#post-apititle-settingskeysnamemodels) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | one of `claude`, `openai`, `gemini`, `muse` |  |
+
 ## remove_from_own_playlist
 
 They keep their history and places, and can be put back with restore.
@@ -2853,7 +2871,7 @@ Only for you, and nothing changes on YouTube. A typed title is looked up, so tha
 
 ## set_title_settings
 
-Read with the owner's own, when the AI looks up a video you have.
+What is left out stays. A setting you never set, or name in inherit, is the owner's. Your words are read with the owner's, when the AI looks up a video you have.
 
 |  |  |
 |---|---|
@@ -2865,7 +2883,13 @@ Read with the owner's own, when the AI looks up a video you have.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `ai_when` | string or null | no | one of `all`, `finished`, `off` |  |
+| `format` | string or null | no | one of `year`, `plain` |  |
+| `inherit` | array of string | no |  | Settings to take from the owner again. |
+| `instructions` | string or null | no | at most 4000 characters | Your own words for the AI. |
+| `per_day` | integer or null | no | 0 to 5000 | The most AI lookups in a day. |
+| `service` | string or null | no | one of ``, `claude`, `openai`, `gemini`, `muse` |  |
+| `steps` | integer or null | no | 2 to 20 | The most times the AI is asked for one video. |
 
 ## set_video_kind
 
@@ -3052,6 +3076,22 @@ Reads one title from its library. Nothing is changed there.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## test_title_key
+
+Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/title-settings/keys/{name}/test`](api.md#post-apititle-settingskeysnametest) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` |  |
 
 ## tidy_playlist
 
@@ -3322,6 +3362,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/suggestions/homepage`](api.md#post-apisuggestionshomepage) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/timezone`](api.md#post-apitimezone) | The web app sends the browser's own time zone. |
+| [`POST /api/title-settings/keys/{name}`](api.md#post-apititle-settingskeysname) | Keys are entered in the app, by the person they belong to. |
 | [`POST /api/watched`](api.md#post-apiwatched) | Sent by the browser extension while a video plays. |
 | [`POST /api/watched/history`](api.md#post-apiwatchedhistory) | Sent by the browser extension, from a page only it can read. |
 | [`POST /api/watched/takeout`](api.md#post-apiwatchedtakeout) | A whole watch history, read from a file by the History screen. |

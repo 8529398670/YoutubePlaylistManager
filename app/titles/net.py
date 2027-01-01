@@ -6,6 +6,7 @@ at the address that is really dialled. Redirects are not followed.
 """
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import socket
@@ -13,7 +14,7 @@ import ssl
 import threading
 import time
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl , urlsplit
 
 from app.core import webhooks
 
@@ -125,6 +126,14 @@ class Addresses:
         return found
 
 
+def whose( url: str , headers: dict[ str , str ] | None ) -> str:
+    """A host and the key a request has, so that one person's refused key does
+    not rest the host for everybody."""
+    asked , sent = dict( parse_qsl( urlsplit( url ).query ) ) , headers or {}
+    key = asked.get( "api_key" ) or asked.get( "apikey" ) or sent.get( "Authorization" ) or sent.get( "X-Goog-Api-Key" ) or ""
+    return ( urlsplit( url ).hostname or "" ) + ( " " + hashlib.blake2b( key.encode() , digest_size=8 ).hexdigest() if key else "" )
+
+
 PACE = Pace()
 ADDRESSES = Addresses()
 BREAKER = Breaker()
@@ -172,8 +181,8 @@ def request( method: str , url: str , headers: dict[ str , str ] | None = None ,
 def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: float = TIMEOUT_SECONDS , tries: int = 2 ) -> Any:
     """The JSON at an address, or NetError. Never names the address in the
     error, since a database's key can be part of it."""
-    host = urlsplit( url ).hostname or ""
-    if BREAKER.is_open( host ):
+    host , rests = urlsplit( url ).hostname or "" , whose( url , headers )
+    if BREAKER.is_open( rests ):
         raise NetError( f"{host} is resting after failures" )
     for left in range( tries - 1 , -1 , -1 ):
         PACE.wait( host )
@@ -182,7 +191,7 @@ def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: flo
         except NetError:
             if left:
                 continue
-            BREAKER.record( host , False )
+            BREAKER.record( rests , False )
             raise
         if status in ( 429 , 502 , 503 ) and left:
             try:
@@ -192,17 +201,17 @@ def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: flo
             PACE.refused( host , after )
             continue
         if status == 404:
-            BREAKER.record( host , True )
+            BREAKER.record( rests , True )
             raise NetError( f"{host} has no such page" , 404 , data[ :2000 ] )
         if not 200 <= status <= 299:
-            BREAKER.record( host , False )
+            BREAKER.record( rests , False )
             raise NetError( f"{host} answered {status}" , status , data[ :2000 ] )
         try:
             answer = json.loads( data )
         except ValueError:
-            BREAKER.record( host , False )
+            BREAKER.record( rests , False )
             raise NetError( f"{host} answered with something that is not JSON" , status ) from None
         PACE.went_well( host )
-        BREAKER.record( host , True )
+        BREAKER.record( rests , True )
         return answer
     raise NetError( f"{host} gave no answer" )

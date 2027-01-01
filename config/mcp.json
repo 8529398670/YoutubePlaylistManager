@@ -148,6 +148,10 @@
       "route": "POST /api/timezone"
     },
     {
+      "reason": "Keys are entered in the app, by the person they belong to.",
+      "route": "POST /api/title-settings/keys/{name}"
+    },
+    {
       "reason": "Sent by the browser extension while a video plays.",
       "route": "POST /api/watched"
     },
@@ -3527,7 +3531,7 @@
         "readOnlyHint": false,
         "title": "Look a video's title up again"
       },
-      "description": "Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
+      "description": "Takes every step again, with the AI if one is set up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3898,7 +3902,7 @@
         "readOnlyHint": true,
         "title": "Your settings for real titles"
       },
-      "description": "Your words for the AI, and which playlists show real titles for every video or for none.",
+      "description": "Your words for the AI, your own settings and keys, what you have from the owner, and which playlists show real titles for every video or for none. Keys are never shown.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -5219,6 +5223,37 @@
       "name": "refresh_managed",
       "route": "POST /api/playlists/{playlist_id}/managed/refresh",
       "title": "Refresh a playlist now"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "List an AI service's models again"
+      },
+      "description": "Asks the service now, with your own key. It happens every day by itself, and costs nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "claude",
+              "openai",
+              "gemini",
+              "muse"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "refresh_title_models",
+      "route": "POST /api/title-settings/keys/{name}/models",
+      "title": "List an AI service's models again"
     },
     {
       "adminOnly": false,
@@ -6647,26 +6682,105 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
-        "title": "Set your words for the AI"
+        "title": "Change your settings for real titles"
       },
-      "description": "Read with the owner's own, when the AI looks up a video you have.",
+      "description": "What is left out stays. A setting you never set, or name in inherit, is the owner's. Your words are read with the owner's, when the AI looks up a video you have.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "ai_when": {
+            "enum": [
+              "all",
+              "finished",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "year",
+              "plain"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inherit": {
+            "description": "Settings to take from the owner again.",
+            "items": {
+              "enum": [
+                "ai_when",
+                "claude_effort",
+                "claude_length",
+                "claude_model",
+                "format",
+                "gemini_effort",
+                "gemini_length",
+                "gemini_model",
+                "muse_effort",
+                "muse_length",
+                "muse_model",
+                "openai_effort",
+                "openai_length",
+                "openai_model",
+                "per_day",
+                "service",
+                "steps"
+              ],
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "instructions": {
             "description": "Your own words for the AI.",
             "maxLength": 4000,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "per_day": {
+            "description": "The most AI lookups in a day.",
+            "maximum": 5000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "service": {
+            "enum": [
+              "",
+              "claude",
+              "openai",
+              "gemini",
+              "muse"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "description": "The most times the AI is asked for one video.",
+            "maximum": 20,
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
-        "required": [
-          "instructions"
-        ],
         "type": "object"
       },
       "name": "set_title_settings",
       "route": "POST /api/title-settings",
-      "title": "Set your words for the AI"
+      "title": "Change your settings for real titles"
     },
     {
       "adminOnly": false,
@@ -7164,6 +7278,41 @@
       "name": "test_media_tracker",
       "route": "POST /api/media-tracker/test",
       "title": "Test your MediaTracker"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Test your own key for real titles"
+      },
+      "description": "Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "claude",
+              "openai",
+              "gemini",
+              "muse",
+              "tmdb",
+              "omdb",
+              "youtube",
+              "search"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "test_title_key",
+      "route": "POST /api/title-settings/keys/{name}/test",
+      "title": "Test your own key for real titles"
     },
     {
       "adminOnly": false,

@@ -4,10 +4,13 @@
   own database, since it is the same for everybody. It says nothing about who
   has the video.
 - What a person said: titles they typed, playlists where they want them on
-  every video or on none, and words of their own for the AI.
-- The owner's settings and keys, for every instance, and how many AI lookups
-  were made each day: in control.db. A key is sealed on its own
-  (sealed.SEALED_FIELDS) and never answered.
+  every video or on none, words of their own for the AI, and the settings and
+  keys they have in place of the owner's (setup.py puts the two together).
+- The owner's settings and keys, for every instance, in control.db.
+- How many AI lookups were made each day: on the owner's keys in control.db,
+  and on a person's own in their instance's.
+
+A key is sealed on its own (sealed.SEALED_FIELDS) and never answered.
 """
 from __future__ import annotations
 
@@ -39,8 +42,16 @@ AI_WHEN = ( AI_ALL , AI_FINISHED , AI_OFF )
 FORMATS = ( "year" , "plain" )
 SETTINGS: dict[ str , Any ] = {
     "service": "" , "ai_when": AI_ALL , "instructions": "" , "format": "year" , "per_day": 50 , "steps": 8 , "search_url": "" ,
-    **{ service + "_model": "" for service in ai.SERVICES } , "failed": {} ,
+    **{ service + "_model": "" for service in ai.SERVICES } , **{ service + "_effort": "" for service in ai.SERVICES } , **{ service + "_length": 0 for service in ai.SERVICES } ,
+    # By service: why a key last failed, and the models it has (models.py).
+    "failed": {} , "models": {} ,
 }
+# What a person can have in place of the owner's.
+PERSONAL = tuple( name for name in SETTINGS if name not in ( "instructions" , "search_url" , "failed" , "models" ) )
+MOST_PER_DAY = 5000
+STEPS = ( 2 , 20 )
+# The longest answer that can be asked for, in tokens. 0: by how hard it thinks.
+LENGTHS = ( 1000 , 64000 )
 MOST_OWN = 5000
 KEEP_USE = timedelta( days=60 )
 
@@ -73,8 +84,31 @@ def set_settings( control: Store , plain: Mapping[ str , Any ] , keys: Mapping[ 
         for name , value in keys.items():
             if value is not None and name in KEYS:
                 record[ name + "_key" ] = _seal( control , value )
-                record[ "failed" ] = { each: why for each , why in ( record.get( "failed" ) or {} ).items() if each != name }
+                _forget_notes( record , name )
         tx.put( BUCKET_TITLE_SETTINGS , OWNER , record )
+
+
+def _forget_notes( record: Record , name: str ) -> None:
+    """A new key has its own models, and has not failed yet."""
+    for notes in ( "failed" , "models" ):
+        record[ notes ] = { each: kept for each , kept in ( record.get( notes ) or {} ).items() if each != name }
+
+
+def is_good( name: str , value: Any ) -> bool:
+    """Whether a setting of PERSONAL can have this value."""
+    if name == "service":
+        return value == "" or value in ai.SERVICES
+    if name in ( "ai_when" , "format" ):
+        return value in ( AI_WHEN if name == "ai_when" else FORMATS )
+    if name.endswith( "_model" ):
+        return value == "" or ( isinstance( value , str ) and bool( ai.MODEL_NAME.match( value ) ) )
+    if name.endswith( "_effort" ):
+        return value == "" or value in ai.EFFORTS
+    if not isinstance( value , int ) or isinstance( value , bool ):
+        return False
+    if name.endswith( "_length" ):
+        return value == 0 or LENGTHS[ 0 ] <= value <= LENGTHS[ 1 ]
+    return 0 <= value <= MOST_PER_DAY if name == "per_day" else STEPS[ 0 ] <= value <= STEPS[ 1 ]
 
 
 def key_of( control: Store , name: str ) -> str:
@@ -88,40 +122,57 @@ def service_of( found: Mapping[ str , Any ] ) -> str:
     return next( ( service for service in ai.SERVICES if found[ service + "_key" ] ) , "" )
 
 
-def note_failure( control: Store , name: str , why: str ) -> None:
-    """Why a service last did not work, for the owner to see. "": it did."""
-    if ( settings( control )[ "failed" ] or {} ).get( name , "" ) == why:
+def note( db: Store , who: int , kind: str , name: str , value: Any ) -> None:
+    """Note something about a key: kind is failed or models. who is the
+    person whose key it is, or 0 for the owner's, which are in control.db."""
+    bucket , key = ( BUCKET_TITLE_PEOPLE , who ) if who else ( BUCKET_TITLE_SETTINGS , OWNER )
+    held = db.get( bucket , key )
+    if held is None or ( held.get( kind ) or {} ).get( name , "" ) == value:
         return
-    with control.transaction() as tx:
-        record = tx.get( BUCKET_TITLE_SETTINGS , OWNER )
+    with db.transaction() as tx:
+        record = tx.get( bucket , key )
         if record is not None:
-            record[ "failed" ] = { **( record.get( "failed" ) or {} ) , name: why }
-            tx.put( BUCKET_TITLE_SETTINGS , OWNER , record )
+            record[ kind ] = { **( record.get( kind ) or {} ) , name: value }
+            tx.put( bucket , key , record )
 
 
-def used_today( control: Store ) -> Record:
-    return { "lookups": 0 , "read": 0 , "wrote": 0 , **( control.get( BUCKET_TITLE_USE , utc_now().strftime( "%Y-%m-%d" ) ) or {} ) }
+def note_failure( db: Store , name: str , why: str , who: int = 0 ) -> None:
+    """Why a key last did not work, for whose it is to see. "": it did."""
+    note( db , who , "failed" , name , why )
 
 
-def take_lookup( control: Store , per_day: int ) -> bool:
+def _use_key( who: int , day: str ) -> str:
+    return f"{who}:{day}" if who else day
+
+
+def _use( found: Record | None , day: str ) -> Record:
+    return { "day": day , "lookups": 0 , "read": 0 , "wrote": 0 , **( found or {} ) }
+
+
+def used_today( db: Store , who: int = 0 ) -> Record:
+    today = utc_now().strftime( "%Y-%m-%d" )
+    return _use( db.get( BUCKET_TITLE_USE , _use_key( who , today ) ) , today )
+
+
+def take_lookup( db: Store , per_day: int , who: int = 0 ) -> bool:
     """Count one AI lookup against today, or False when today's are used up.
     Counted before it is made, so a crash cannot make it free."""
     today = utc_now().strftime( "%Y-%m-%d" )
-    with control.transaction() as tx:
-        record = { "day": today , "lookups": 0 , "read": 0 , "wrote": 0 , **( tx.get( BUCKET_TITLE_USE , today ) or {} ) }
+    with db.transaction() as tx:
+        record = _use( tx.get( BUCKET_TITLE_USE , _use_key( who , today ) ) , today )
         if record[ "lookups" ] >= per_day:
             return False
-        tx.put( BUCKET_TITLE_USE , today , { **record , "lookups": record[ "lookups" ] + 1 } )
+        tx.put( BUCKET_TITLE_USE , _use_key( who , today ) , { **record , "lookups": record[ "lookups" ] + 1 } )
         oldest = ( utc_now() - KEEP_USE ).strftime( "%Y-%m-%d" )
-        tx.delete_where( BUCKET_TITLE_USE , lambda key , _: str( key ) < oldest )
+        tx.delete_where( BUCKET_TITLE_USE , lambda key , record: str( record.get( "day" ) or key ) < oldest )
     return True
 
 
-def note_tokens( control: Store , read: int , wrote: int ) -> None:
+def note_tokens( db: Store , read: int , wrote: int , who: int = 0 ) -> None:
     today = utc_now().strftime( "%Y-%m-%d" )
-    with control.transaction() as tx:
-        record = { "day": today , "lookups": 0 , "read": 0 , "wrote": 0 , **( tx.get( BUCKET_TITLE_USE , today ) or {} ) }
-        tx.put( BUCKET_TITLE_USE , today , { **record , "read": record[ "read" ] + read , "wrote": record[ "wrote" ] + wrote } )
+    with db.transaction() as tx:
+        record = _use( tx.get( BUCKET_TITLE_USE , _use_key( who , today ) ) , today )
+        tx.put( BUCKET_TITLE_USE , _use_key( who , today ) , { **record , "read": record[ "read" ] + read , "wrote": record[ "wrote" ] + wrote } )
 
 
 # -- what the app found -------------------------------------------------------
@@ -146,7 +197,7 @@ def save_found( store: Store , record: Record ) -> None:
 
 
 def empty( user_id: int ) -> Record:
-    return { "user_id": user_id , "modes": {} , "own": {} , "instructions": "" }
+    return { "user_id": user_id , "modes": {} , "own": {} , "instructions": "" , "settings": {} , "search_url": "" , "failed": {} , "models": {} , **{ name + "_key": "" for name in KEYS } }
 
 
 def person_tx( tx: Transaction , user_id: int ) -> Record:
@@ -168,6 +219,23 @@ def set_mode( store: Store , user_id: int , playlist: str , mode: str ) -> None:
 def set_instructions( store: Store , user_id: int , text: str ) -> None:
     with store.transaction() as tx:
         tx.put( BUCKET_TITLE_PEOPLE , user_id , { **person_tx( tx , user_id ) , "instructions": text } )
+
+
+def set_personal( store: Store , user_id: int , changed: Mapping[ str , Any ] , inherit: Iterable[ str ] = () , keys: Mapping[ str , str | None ] | None = None , search_url: str | None = None ) -> None:
+    """A person's own settings and keys. Those to inherit are the owner's
+    again. None leaves a key as it is, and "" forgets it."""
+    with store.transaction() as tx:
+        record = person_tx( tx , user_id )
+        settings = { name: value for name , value in record[ "settings" ].items() if name not in set( inherit ) }
+        settings.update( { name: value for name , value in changed.items() if name in PERSONAL and value is not None } )
+        record[ "settings" ] = settings
+        for name , value in ( keys or {} ).items():
+            if value is not None and name in KEYS:
+                record[ name + "_key" ] = _seal( store , value )
+                _forget_notes( record , name )
+        if search_url is not None:
+            record[ "search_url" ] = search_url
+        tx.put( BUCKET_TITLE_PEOPLE , user_id , record )
 
 
 def set_own( store: Store , user_id: int , video: str , said: Record | None ) -> None:
@@ -207,6 +275,7 @@ def place_own( store: Store , places: dict[ str , tuple[ str , str ] ] ) -> None
 
 def forget_tx( tx: Transaction , user_id: int ) -> None:
     tx.delete( BUCKET_TITLE_PEOPLE , user_id )
+    tx.delete_where( BUCKET_TITLE_USE , lambda key , _: str( key ).startswith( f"{user_id}:" ) )
 
 
 def sweep( store: Store ) -> int:

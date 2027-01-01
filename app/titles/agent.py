@@ -55,6 +55,8 @@ class Helper:
     steps: int = 8
     search_url: str = ""
     search_key: str = ""
+    effort: str = ""
+    length: int = 0
 
 
 @dataclass
@@ -104,8 +106,8 @@ def ask( helper: Helper , databases: Databases , title: str , description: str ,
     tools = { LOOK_UP.name: ( LOOK_UP , lambda given: look_up( databases , str( given.get( "name" ) or "" )[ :120 ] , _number( given.get( "year" ) ) ) ) }
     if helper.search_url and helper.search_key:
         tools[ SEARCH.name ] = ( SEARCH , lambda given: search_web( helper.search_url , helper.search_key , str( given.get( "words" ) or "" ) ) )
-    system = SYSTEM + ( f"\n\nThe owner of this app adds:\n{helper.instructions}" if helper.instructions.strip() else "" )
-    outcome = ai.run( helper.service , helper.key , helper.model , system , first , tools , ANSWER , helper.steps )
+    system = SYSTEM + ( f"\n\nThe people who use this app add:\n{helper.instructions}" if helper.instructions.strip() else "" )
+    outcome = ai.run( helper.service , helper.key , helper.model , system , first , tools , ANSWER , helper.steps , helper.effort , helper.length )
     given = outcome.given or {}
     return Said(
         str( given.get( "title" ) or "" ).strip()[ :200 ] , _number( given.get( "year" ) ) , str( given.get( "show" ) or "" ).strip()[ :200 ] , _number( given.get( "season" ) ) , _number( given.get( "episode" ) ) ,

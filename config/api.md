@@ -8076,9 +8076,13 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 | GET | [`/api/owner/titles`](#get-apiownertitles) | Settings for real titles | browser session only, the owner |
 | POST | [`/api/owner/titles`](#post-apiownertitles) | Change the settings for real titles | browser session only, the owner |
 | POST | [`/api/owner/titles/keys/{name}`](#post-apiownertitleskeysname) | Set a key for real titles | browser session only, the owner |
+| POST | [`/api/owner/titles/keys/{name}/models`](#post-apiownertitleskeysnamemodels) | List an AI service's models | browser session only, the owner |
 | POST | [`/api/owner/titles/keys/{name}/test`](#post-apiownertitleskeysnametest) | Test a key for real titles | browser session only, the owner |
 | GET | [`/api/title-settings`](#get-apititle-settings) | Your settings for real titles | browser session or API key, anyone signed in |
-| POST | [`/api/title-settings`](#post-apititle-settings) | Set your words for the AI | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings`](#post-apititle-settings) | Change your settings for real titles | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings/keys/{name}`](#post-apititle-settingskeysname) | Set your own key for real titles | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings/keys/{name}/models`](#post-apititle-settingskeysnamemodels) | List an AI service's models again | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings/keys/{name}/test`](#post-apititle-settingskeysnametest) | Test your own key for real titles | browser session or API key, anyone signed in |
 | POST | [`/api/title-settings/playlists/{playlist}`](#post-apititle-settingsplaylistsplaylist) | Set real titles for a playlist | browser session or API key, anyone signed in |
 | GET | [`/api/titles`](#get-apititles) | List real titles | browser session or API key, anyone signed in |
 | GET | [`/api/titles/{video_id}`](#get-apititlesvideo_id) | Show a video's real title | browser session or API key, anyone signed in |
@@ -8089,7 +8093,7 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 
 Settings for real titles
 
-The AI services, film databases and other settings for finding real titles, for every instance. Keys are never shown.
+The AI services, film databases and other settings for finding real titles, for every instance. A person has them until they set their own. Keys are never shown.
 
 |  |  |
 |---|---|
@@ -8100,14 +8104,10 @@ The AI services, film databases and other settings for finding real titles, for 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
-| `per_day` | integer | yes |  |  |
 | `search_url` | string | yes |  |  |
-| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
-| `steps` | integer | yes |  |  |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  |  |
 | `tokens_read` | integer | yes |  |  |
 | `tokens_written` | integer | yes |  |  |
 | `used_today` | integer | yes |  | AI lookups made today. |
@@ -8140,14 +8140,10 @@ What is left out stays.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
-| `per_day` | integer | yes |  |  |
 | `search_url` | string | yes |  |  |
-| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
-| `steps` | integer | yes |  |  |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  |  |
 | `tokens_read` | integer | yes |  |  |
 | `tokens_written` | integer | yes |  |  |
 | `used_today` | integer | yes |  | AI lookups made today. |
@@ -8156,7 +8152,7 @@ What is left out stays.
 
 Set a key for real titles
 
-It is stored encrypted and never shown again.
+It is stored encrypted and never shown again. With a key for an AI service its models are listed at once.
 
 |  |  |
 |---|---|
@@ -8174,21 +8170,54 @@ It is stored encrypted and never shown again.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `effort` | string or null | no | one of ``, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | How hard it thinks. Empty: as the model usually does. |
 | `key` | string or null | no |  | Empty forgets it. |
-| `model` | string or null | no |  |  |
+| `length` | integer or null | no | 0 to 64000 | The longest answer, in tokens, thinking included: 1000-64000. 0: by how hard it thinks. |
+| `model` | string or null | no |  | The model to ask. Empty: the newest of the usual family. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
-| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 | `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
-| `per_day` | integer | yes |  |  |
 | `search_url` | string | yes |  |  |
-| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
-| `steps` | integer | yes |  |  |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  |  |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today. |
+
+### POST /api/owner/titles/keys/{name}/models
+
+List an AI service's models
+
+Asks the service now. It happens every day by itself, and costs nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse` |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `search_url` | string | yes |  |  |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  |  |
 | `tokens_read` | integer | yes |  |  |
 | `tokens_written` | integer | yes |  |  |
 | `used_today` | integer | yes |  | AI lookups made today. |
@@ -8197,7 +8226,7 @@ It is stored encrypted and never shown again.
 
 Test a key for real titles
 
-Makes one small request with it. For an AI service it lists the models, which costs nothing.
+Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.
 
 |  |  |
 |---|---|
@@ -8221,13 +8250,12 @@ Makes one small request with it. For an AI service it lists the models, which co
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `error` | string | yes |  | Empty when it works. |
-| `models` | array of string | yes |  | For an AI service, the models the key can use. |
 
 ### GET /api/title-settings
 
 Your settings for real titles
 
-Your words for the AI, and which playlists show real titles for every video or for none.
+Your words for the AI, your own settings and keys, what you have from the owner, and which playlists show real titles for every video or for none. Keys are never shown.
 
 |  |  |
 |---|---|
@@ -8240,14 +8268,24 @@ Your words for the AI, and which playlists show real titles for every video or f
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `asks` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service that is asked for you. Empty: none. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `own` | array of string | yes |  | The settings you have set yourself. The rest are the owner's, and change with them. |
+| `own_ai_key` | boolean | yes |  | Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do. |
+| `owners` | [`TitleSettings`](#titlesettings) | yes |  | As the owner has them. |
 | `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+| `search_url` | string | yes |  | The address of your own WebScraper. |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  | As they are for you: your own, and the owner's for the rest. |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today with your own key. |
 
 ### POST /api/title-settings
 
-Set your words for the AI
+Change your settings for real titles
 
-Read with the owner's own, when the AI looks up a video you have.
+What is left out stays. A setting you never set, or name in inherit, is the owner's. Your words are read with the owner's, when the AI looks up a video you have.
 
 |  |  |
 |---|---|
@@ -8259,16 +8297,151 @@ Read with the owner's own, when the AI looks up a video you have.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `ai_when` | string or null | no | one of `all`, `finished`, `off` |  |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `format` | string or null | no | one of `year`, `plain` |  |
+| `inherit` | array of string | no |  | Settings to take from the owner again. |
+| `instructions` | string or null | no | at most 4000 characters | Your own words for the AI. |
+| `per_day` | integer or null | no | 0 to 5000 | The most AI lookups in a day. |
+| `service` | string or null | no | one of ``, `claude`, `openai`, `gemini`, `muse` |  |
+| `steps` | integer or null | no | 2 to 20 | The most times the AI is asked for one video. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `asks` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service that is asked for you. Empty: none. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `own` | array of string | yes |  | The settings you have set yourself. The rest are the owner's, and change with them. |
+| `own_ai_key` | boolean | yes |  | Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do. |
+| `owners` | [`TitleSettings`](#titlesettings) | yes |  | As the owner has them. |
 | `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+| `search_url` | string | yes |  | The address of your own WebScraper. |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  | As they are for you: your own, and the owner's for the rest. |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today with your own key. |
+
+### POST /api/title-settings/keys/{name}
+
+Set your own key for real titles
+
+Used in place of the owner's, for videos you have. It is stored encrypted and never shown again. With a key for an AI service its models are listed at once.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Keys are entered in the app, by the person they belong to. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` | claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `effort` | string or null | no | one of ``, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | How hard it thinks. Empty: as the model usually does. |
+| `key` | string or null | no |  | Empty forgets it, and the owner's is used again. |
+| `length` | integer or null | no | 0 to 64000 | The longest answer, in tokens, thinking included: 1000-64000. 0: by how hard it thinks. |
+| `model` | string or null | no |  | The model to ask. Empty: the newest of the usual family. |
+| `url` | string or null | no | at most 500 characters | For search: the address of your WebScraper. Another address forgets its key. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `asks` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service that is asked for you. Empty: none. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `own` | array of string | yes |  | The settings you have set yourself. The rest are the owner's, and change with them. |
+| `own_ai_key` | boolean | yes |  | Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do. |
+| `owners` | [`TitleSettings`](#titlesettings) | yes |  | As the owner has them. |
+| `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+| `search_url` | string | yes |  | The address of your own WebScraper. |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  | As they are for you: your own, and the owner's for the rest. |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today with your own key. |
+
+### POST /api/title-settings/keys/{name}/models
+
+List an AI service's models again
+
+Asks the service now, with your own key. It happens every day by itself, and costs nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`refresh_title_models`](mcp.md#refresh_title_models) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse` |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `asks` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service that is asked for you. Empty: none. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `own` | array of string | yes |  | The settings you have set yourself. The rest are the owner's, and change with them. |
+| `own_ai_key` | boolean | yes |  | Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do. |
+| `owners` | [`TitleSettings`](#titlesettings) | yes |  | As the owner has them. |
+| `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+| `search_url` | string | yes |  | The address of your own WebScraper. |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  | As they are for you: your own, and the owner's for the rest. |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today with your own key. |
+
+### POST /api/title-settings/keys/{name}/test
+
+Test your own key for real titles
+
+Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`test_title_key`](mcp.md#test_title_key) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Empty when it works. |
 
 ### POST /api/title-settings/playlists/{playlist}
 
@@ -8300,8 +8473,18 @@ Whether a playlist shows real titles for its films and TV, for every video, or n
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `asks` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service that is asked for you. Empty: none. |
 | `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `own` | array of string | yes |  | The settings you have set yourself. The rest are the owner's, and change with them. |
+| `own_ai_key` | boolean | yes |  | Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do. |
+| `owners` | [`TitleSettings`](#titlesettings) | yes |  | As the owner has them. |
 | `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+| `search_url` | string | yes |  | The address of your own WebScraper. |
+| `settings` | [`TitleSettings`](#titlesettings) | yes |  | As they are for you: your own, and the owner's for the rest. |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today with your own key. |
 
 ### GET /api/titles
 
@@ -8395,7 +8578,7 @@ Only for you, and nothing changes on YouTube. A typed title is looked up, so tha
 
 Look a video's title up again
 
-Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
+Takes every step again, with the AI if one is set up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
 
 |  |  |
 |---|---|
@@ -10239,11 +10422,26 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `error` | string | yes |  | Why it last did not work. Empty: it did. |
-| `is_set` | boolean | yes |  |  |
-| `model` | string | yes |  | For an AI service, the model to ask. Empty: the usual one. |
+| `asks_model` | string | yes |  | The model that is asked now. |
+| `effort` | string or null | yes | one of ``, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | How hard it thinks. Empty: as the model usually does. Null: as the owner has it. |
+| `error` | string | yes |  | Why your key last did not work. Empty: it did. |
+| `is_set` | boolean | yes |  | Whether you have set a key here. It is never shown. |
+| `length` | integer or null | yes |  | The longest answer, in tokens. 0: by how hard it thinks. Null: as the owner has it. |
+| `model` | string or null | yes |  | For an AI service, the model that is set. Empty: the newest of the usual family. Null: as the owner has it. |
+| `models` | array of [`TitleModel`](#titlemodel) | yes |  | The models the service says it has, newest first, without those that cannot look up a title. |
+| `models_at` | string (date-time) or null | yes |  | When the service was last asked for them. It is asked every day. |
+| `models_error` | string | yes |  |  |
 | `name` | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` |  |
-| `usual_model` | string | yes |  |  |
+| `newest_model` | string | yes |  | The model an empty model stands for. |
+| `shared` | boolean | yes |  | Whether the owner's key is used, as you have none of your own. |
+
+### TitleModel
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `efforts` | array of string | yes |  | How hard it can be told to think. |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
 
 ### TitleRow
 
@@ -10256,6 +10454,16 @@ One of these:
 | `title` | string | yes |  | found as one line, such as 1953 - Dangerous Crossing. |
 | `video` | [`Video`](#video) | yes |  | As it is shown to you now. |
 | `why` | array of string | yes |  | What agreed: name, near_name, year, cast, director, length, link, episode, or ai when only an AI says so. |
+
+### TitleSettings
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos watched to the end. off: never. |
+| `format` | string | yes | one of `year`, `plain` | year: 1953 - Dangerous Crossing. plain: Dangerous Crossing. |
+| `per_day` | integer | yes |  |  |
+| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
+| `steps` | integer | yes |  |  |
 
 ### Together
 

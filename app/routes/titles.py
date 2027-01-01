@@ -21,12 +21,24 @@ from app.routes.library import RealTitle , Video , real_title , video_row , with
 from app.routes.logs import audit
 from app.titles import ai , by_hand , lookup , media_tracker , net , store
 from app.titles import job as title_job
+from app.titles import models as model_lists
+from app.titles import setup as setups
 
 TAG = "Real titles"
 TRACKER_TAG = "MediaTracker"
 
 VideoPath = Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{1,20}$" , description="The video's id." , extra={ "error": "video_id is not a video id" } ) ]
 Mode = Annotated[ Literal[ "" , "all" , "off" ] , Meta( description="Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed." ) ]
+KeyName = Literal[ "claude" , "openai" , "gemini" , "muse" , "tmdb" , "omdb" , "youtube" , "search" ]
+Service = Literal[ "" , "claude" , "openai" , "gemini" , "muse" ]
+AiService = Literal[ "claude" , "openai" , "gemini" , "muse" ]
+AiWhen = Literal[ "all" , "finished" , "off" ]
+Format = Literal[ "year" , "plain" ]
+Effort = Literal[ "" , "none" , "minimal" , "low" , "medium" , "high" , "xhigh" , "max" ]
+PerDay = Annotated[ int , Meta( ge=0 , le=5000 , description="The most AI lookups in a day." , extra={ "error": "lookups per day are 0-5000" } ) ]
+Steps = Annotated[ int , Meta( ge=2 , le=20 , description="The most times the AI is asked for one video." , extra={ "error": "steps are 2-20" } ) ]
+ModelName = Annotated[ str , Meta( pattern=r"^(?:[A-Za-z0-9][A-Za-z0-9._:/-]{0,99})?$" , description="The model to ask. Empty: the newest of the usual family." , extra={ "error": "that is not a model's name" } ) ]
+Length = Annotated[ int , Meta( ge=0 , le=64000 , description="The longest answer, in tokens, thinking included: 1000-64000. 0: by how hard it thinks." , extra={ "error": "the longest answer is 1000-64000 tokens, or 0" } ) ]
 Instructions = Annotated[ str , Meta( max_length=4000 , description="Your own words for the AI." ) ]
 SecretText = Annotated[ str , Meta( pattern=r"^[!-~]{0,400}$" , extra={ "error": "a key is at most 400 characters, without spaces" } ) ]
 Address = Annotated[ str , Meta( max_length=500 ) ]
@@ -34,6 +46,10 @@ Address = Annotated[ str , Meta( max_length=500 ) ]
 
 def _me( request: Request ) -> int:
     return actor_from( request ).user.id
+
+
+def _setup( request: Request ) -> setups.Setup:
+    return setups.of_person( manager_from( request ).control , get_store( request ) , _me( request ) )
 
 
 def _finder( request: Request ) -> title_job.Finder:
@@ -86,7 +102,7 @@ def _rows( request: Request , videos: list[ str ] , records: dict[ str , Any ] ,
     db , user_id = get_store( request ) , _me( request )
     known , seen = Catalog( db ).videos( videos ) , watched.of_videos( db , user_id , videos )
     shown = with_real_titles( request , [ video_row( known[ video ] , seen.get( video ) ) for video in videos if video in known ] )
-    style = store.settings( manager_from( request ).control )[ "format" ]
+    style = _setup( request ).value( "format" )
     out = []
     for video in videos:
         if video not in known:
@@ -184,7 +200,7 @@ def set_title( request: Request , body: SetTitle ) -> SetTitleReply:
         text = " ".join( body.title.split() )
         if not text:
             raise Refused( 400 , "type a title" )
-        looked = by_hand.Looked( by_hand.typed( text ) ) if body.exact else by_hand.look( text , _finder( request ).databases() )
+        looked = by_hand.Looked( by_hand.typed( text ) ) if body.exact else by_hand.look( text , _finder( request ).databases( _setup( request ) ) )
         # One without an IMDb id cannot be picked, as it has nothing to be told by.
         choices = [ Choice( name=each[ "name" ] , year=each[ "year" ] , kind=each[ "kind" ] , imdb_id=each[ "imdb_id" ] ) for each in looked.choices if each[ "imdb_id" ] ]
         if choices:
@@ -205,7 +221,7 @@ class FindTitle( RequestType ):
 
 @route(
     "POST /api/titles/{video_id}/find" , summary="Look a video's title up again" ,
-    tag=TAG , errors=( 404 , ) , description="Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use." ,
+    tag=TAG , errors=( 404 , ) , description="Takes every step again, with the AI if one is set up and today's lookups are not used up. It can take a minute. A title of your own stays in use." ,
     mcp="find_title" ,
 )
 def find_title( request: Request , body: FindTitle ) -> TitleRow:
@@ -213,9 +229,9 @@ def find_title( request: Request , body: FindTitle ) -> TitleRow:
     row = Catalog( db ).videos( [ body.video_id ] ).get( body.video_id )
     if row is None:
         raise Refused( 404 , "no such video" )
-    held = store.settings( finder.control )
+    setup = _setup( request )
     before = store.found_for( db , [ body.video_id ] ).get( body.video_id )
-    found = finder.look( held , row , None , True , store.person( db , _me( request ) )[ "instructions" ] )
+    found = finder.look( setup , row , None , True , [ setup.instructions ] )
     if before is None or found[ "status" ] == store.SURE or before[ "status" ] != store.SURE:
         store.save_found( db , found )
         _changed( request )
@@ -231,23 +247,97 @@ class PlaylistMode( Reply ):
     mode: Mode
 
 
+class ModelRow( Reply ):
+    api_name: ClassVar[ str ] = "TitleModel"
+    id: str
+    label: str
+    efforts: Annotated[ list[ Effort ] , Meta( description="How hard it can be told to think." ) ]
+
+
+class KeyState( Reply ):
+    """A service and how it is asked."""
+
+    api_name: ClassVar[ str ] = "TitleKey"
+    name: KeyName
+    is_set: Annotated[ bool , Meta( description="Whether you have set a key here. It is never shown." ) ]
+    shared: Annotated[ bool , Meta( description="Whether the owner's key is used, as you have none of your own." ) ]
+    error: Annotated[ str , Meta( description="Why your key last did not work. Empty: it did." ) ]
+    model: Annotated[ str | None , Meta( description="For an AI service, the model that is set. Empty: the newest of the usual family. Null: as the owner has it." ) ]
+    effort: Annotated[ Effort | None , Meta( description="How hard it thinks. Empty: as the model usually does. Null: as the owner has it." ) ]
+    length: Annotated[ int | None , Meta( description="The longest answer, in tokens. 0: by how hard it thinks. Null: as the owner has it." ) ]
+    asks_model: Annotated[ str , Meta( description="The model that is asked now." ) ]
+    newest_model: Annotated[ str , Meta( description="The model an empty model stands for." ) ]
+    models: Annotated[ list[ ModelRow ] , Meta( description="The models the service says it has, newest first, without those that cannot look up a title." ) ]
+    models_at: Annotated[ DateTime | None , Meta( description="When the service was last asked for them. It is asked every day." ) ]
+    models_error: str
+
+
+def _keys( setup: setups.Setup ) -> list[ KeyState ]:
+    out = []
+    for name in store.KEYS:
+        mine = setup.is_own( name ) if setup.who else setup.has( name )
+        notes = setup.mine if setup.who else setup.owners
+        row: dict[ str , Any ] = dict.fromkeys( ( "model" , "effort" , "length" , "models_at" ) )
+        row.update( asks_model="" , newest_model="" , models=[] , models_error="" )
+        if name in ai.SERVICES:
+            listed = setup.listed( name )
+            row.update( { part: setup.mine[ "settings" ].get( f"{name}_{part}" ) if setup.who else setup.owners[ f"{name}_{part}" ] for part in ( "model" , "effort" , "length" ) } )
+            row.update(
+                asks_model=setup.model( name ) if setup.has( name ) else "" , newest_model=model_lists.automatic( name , listed ) ,
+                models=[ ModelRow( **each ) for each in listed.get( "list" ) or [] ] if mine else [] , models_at=listed.get( "at" ) or None if mine else None , models_error=listed.get( "error" ) or "" if mine else "" ,
+            )
+        out.append( KeyState( name=name , is_set=mine , shared=not mine and setup.has( name ) , error=( notes[ "failed" ] or {} ).get( name , "" ) if mine else "" , **row ) )  # type: ignore[arg-type]
+    return out
+
+
+class TitleSettings( Reply ):
+    """The settings that are not about one service."""
+
+    api_name: ClassVar[ str ] = "TitleSettings"
+    service: Annotated[ Service , Meta( description="The AI service to ask. Empty: the first with a key." ) ]
+    ai_when: Annotated[ AiWhen , Meta( description="all: for every video the free checks cannot tell. finished: only for videos watched to the end. off: never." ) ]
+    format: Annotated[ Format , Meta( description="year: 1953 - Dangerous Crossing. plain: Dangerous Crossing." ) ]
+    per_day: int
+    steps: int
+
+
+GENERAL = ( "service" , "ai_when" , "format" , "per_day" , "steps" )
+Inheritable = Literal[
+    "service" , "ai_when" , "format" , "per_day" , "steps" , "claude_model" , "claude_effort" , "claude_length" , "openai_model" , "openai_effort" , "openai_length" ,
+    "gemini_model" , "gemini_effort" , "gemini_length" , "muse_model" , "muse_effort" , "muse_length" ,
+]
+
+
 class TitleChoices( Reply ):
     instructions: Instructions
     playlists: Annotated[ list[ PlaylistMode ] , Meta( description="Those that differ from the usual, films and TV." ) ]
     ai: Annotated[ bool , Meta( description="Whether an AI helps with what the free checks cannot tell." ) ]
+    asks: Annotated[ Service , Meta( description="The AI service that is asked for you. Empty: none." ) ]
+    settings: Annotated[ TitleSettings , Meta( description="As they are for you: your own, and the owner's for the rest." ) ]
+    owners: Annotated[ TitleSettings , Meta( description="As the owner has them." ) ]
+    own: Annotated[ list[ Inheritable ] , Meta( description="The settings you have set yourself. The rest are the owner's, and change with them." ) ]
+    own_ai_key: Annotated[ bool , Meta( description="Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do." ) ]
+    keys: list[ KeyState ]
+    search_url: Annotated[ str , Meta( description="The address of your own WebScraper." ) ]
+    used_today: Annotated[ int , Meta( description="AI lookups made today with your own key." ) ]
+    tokens_read: int
+    tokens_written: int
 
 
 def _choices( request: Request ) -> TitleChoices:
-    mine , held = store.person( get_store( request ) , _me( request ) ) , store.settings( manager_from( request ).control )
+    setup = _setup( request )
+    used = store.used_today( setup.db , setup.who )
     return TitleChoices(
-        instructions=mine[ "instructions" ] , playlists=[ PlaylistMode( playlist=playlist , mode=mode ) for playlist , mode in mine[ "modes" ].items() ] ,
-        ai=bool( store.service_of( held ) ) and held[ "ai_when" ] != store.AI_OFF ,
+        instructions=setup.instructions , playlists=[ PlaylistMode( playlist=playlist , mode=mode ) for playlist , mode in setup.mine[ "modes" ].items() ] ,
+        ai=setup.asks , asks=setup.service if setup.asks else "" , settings=TitleSettings( **{ name: setup.value( name ) for name in GENERAL } ) , owners=TitleSettings( **{ name: setup.owners[ name ] for name in GENERAL } ) ,  # type: ignore[arg-type]
+        own=sorted( setup.mine[ "settings" ] ) , own_ai_key=bool( setup.service ) and setup.is_own( setup.service ) , keys=_keys( setup ) , search_url=setup.mine[ "search_url" ] ,
+        used_today=used[ "lookups" ] , tokens_read=used[ "read" ] , tokens_written=used[ "wrote" ] ,
     )
 
 
 @route(
     "GET /api/title-settings" , summary="Your settings for real titles" ,
-    tag=TAG , description="Your words for the AI, and which playlists show real titles for every video or for none." ,
+    tag=TAG , description="Your words for the AI, your own settings and keys, what you have from the owner, and which playlists show real titles for every video or for none. Keys are never shown." ,
     mcp="get_title_settings" , read_only=True ,
 )
 def get_title_settings( request: Request ) -> TitleChoices:
@@ -255,16 +345,97 @@ def get_title_settings( request: Request ) -> TitleChoices:
 
 
 class SetTitleSettings( RequestType , kw_only=True ):
-    instructions: Instructions
+    instructions: Instructions | None = None
+    service: Service | None = None
+    ai_when: AiWhen | None = None
+    format: Format | None = None
+    per_day: PerDay | None = None
+    steps: Steps | None = None
+    inherit: Annotated[ list[ Inheritable ] , Meta( max_length=20 , description="Settings to take from the owner again." ) ] = []
 
 
 @route(
-    "POST /api/title-settings" , summary="Set your words for the AI" ,
-    tag=TAG , description="Read with the owner's own, when the AI looks up a video you have." ,
+    "POST /api/title-settings" , summary="Change your settings for real titles" ,
+    tag=TAG , description="What is left out stays. A setting you never set, or name in inherit, is the owner's. Your words are read with the owner's, when the AI looks up a video you have." ,
     mcp="set_title_settings" ,
 )
 def set_title_settings( request: Request , body: SetTitleSettings ) -> TitleChoices:
-    store.set_instructions( get_store( request ) , _me( request ) , body.instructions.strip() )
+    db , user_id = get_store( request ) , _me( request )
+    if body.instructions is not None:
+        store.set_instructions( db , user_id , body.instructions.strip() )
+    changed = { name: getattr( body , name ) for name in GENERAL if getattr( body , name ) is not None }
+    if changed or body.inherit:
+        store.set_personal( db , user_id , changed , body.inherit )
+        _changed( request )
+    return _choices( request )
+
+
+class SetTitleKey( RequestType , kw_only=True ):
+    name: Annotated[ KeyName , PATH , Meta( description="claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper." ) ]
+    key: Annotated[ SecretText | None , Meta( description="Empty forgets it, and the owner's is used again." ) ] = None
+    url: Annotated[ Address | None , Meta( description="For search: the address of your WebScraper. Another address forgets its key." ) ] = None
+    model: ModelName | None = None
+    effort: Annotated[ Effort | None , Meta( description="How hard it thinks. Empty: as the model usually does." ) ] = None
+    length: Length | None = None
+
+
+def _service_settings( name: str , body: Any ) -> dict[ str , Any ]:
+    """A service's own settings out of a request, checked."""
+    if name not in ai.SERVICES:
+        return {}
+    changed = { f"{name}_{part}": getattr( body , part ) for part in ( "model" , "effort" , "length" ) if getattr( body , part ) is not None }
+    if not all( store.is_good( each , value ) for each , value in changed.items() ):
+        raise Refused( 400 , "the longest answer is 1000-64000 tokens, or 0" )
+    return changed
+
+
+@route(
+    "POST /api/title-settings/keys/{name}" , summary="Set your own key for real titles" ,
+    tag=TAG , errors=( 400 , ) , description="Used in place of the owner's, for videos you have. It is stored encrypted and never shown again. With a key for an AI service its models are listed at once." ,
+    mcp_http="Keys are entered in the app, by the person they belong to." ,
+)
+def set_title_key( request: Request , body: SetTitleKey ) -> TitleChoices:
+    db , before = get_store( request ) , _setup( request )
+    url = _address( request , body.url ) if body.name == "search" else None
+    moved = url is not None and url != before.mine[ "search_url" ] and before.is_own( "search" )
+    store.set_personal( db , before.who , _service_settings( body.name , body ) , (), { body.name: body.key if body.key is not None or not moved else "" } , url )
+    if body.key and body.name in ai.SERVICES:
+        setups.refresh( _setup( request ) , body.name )
+    return _choices( request )
+
+
+class OneTitleKey( RequestType ):
+    name: Annotated[ KeyName , PATH ]
+
+
+class OneAiKey( RequestType ):
+    name: Annotated[ AiService , PATH ]
+
+
+class TestKeyReply( Reply ):
+    error: Annotated[ str , Meta( description="Empty when it works." ) ]
+
+
+@route(
+    "POST /api/title-settings/keys/{name}/test" , summary="Test your own key for real titles" ,
+    tag=TAG , description="Makes one small request with it. An AI service is asked one short question, with the model and settings that are set." ,
+    mcp="test_title_key" ,
+)
+def test_title_key( request: Request , body: OneTitleKey ) -> TestKeyReply:
+    setup = _setup( request )
+    return _test( setup , body.name ) if setup.is_own( body.name ) else TestKeyReply( error="no key is set" )
+
+
+@route(
+    "POST /api/title-settings/keys/{name}/models" , summary="List an AI service's models again" ,
+    tag=TAG , errors=( 400 , ) , description="Asks the service now, with your own key. It happens every day by itself, and costs nothing." ,
+    mcp="refresh_title_models" ,
+)
+def refresh_title_models( request: Request , body: OneAiKey ) -> TitleChoices:
+    setup = _setup( request )
+    if not setup.is_own( body.name ):
+        raise Refused( 400 , "no key is set" )
+    setups.refresh( setup , body.name )
     return _choices( request )
 
 
@@ -406,26 +577,9 @@ def retry_media_tracker( request: Request , body: TrackerVideo ) -> TrackerReply
 
 # -- the owner's --------------------------------------------------------------
 
-KeyName = Literal[ "claude" , "openai" , "gemini" , "muse" , "tmdb" , "omdb" , "youtube" , "search" ]
-Service = Literal[ "" , "claude" , "openai" , "gemini" , "muse" ]
-
-
-class KeyState( Reply ):
-    api_name: ClassVar[ str ] = "TitleKey"
-    name: KeyName
-    is_set: bool
-    model: Annotated[ str , Meta( description="For an AI service, the model to ask. Empty: the usual one." ) ]
-    usual_model: str
-    error: Annotated[ str , Meta( description="Why it last did not work. Empty: it did." ) ]
-
-
 class OwnerTitlesReply( Reply ):
-    service: Annotated[ Service , Meta( description="The AI service to ask. Empty: the first with a key." ) ]
-    ai_when: Annotated[ Literal[ "all" , "finished" , "off" ] , Meta( description="all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never." ) ]
+    settings: TitleSettings
     instructions: Instructions
-    format: Annotated[ Literal[ "year" , "plain" ] , Meta( description="year: 1953 - Dangerous Crossing. plain: Dangerous Crossing." ) ]
-    per_day: int
-    steps: int
     search_url: str
     keys: list[ KeyState ]
     used_today: Annotated[ int , Meta( description="AI lookups made today." ) ]
@@ -435,10 +589,9 @@ class OwnerTitlesReply( Reply ):
 
 def _owners( request: Request ) -> OwnerTitlesReply:
     control = manager_from( request ).control
-    held , used = store.settings( control ) , store.used_today( control )
+    setup , used = setups.of_owner( control ) , store.used_today( control )
     return OwnerTitlesReply(
-        **{ name: held[ name ] for name in ( "service" , "ai_when" , "instructions" , "format" , "per_day" , "steps" , "search_url" ) } ,
-        keys=[ KeyState( name=name , is_set=bool( held[ name + "_key" ] ) , model=held.get( name + "_model" , "" ) , usual_model=ai.MODELS.get( name , "" ) , error=( held[ "failed" ] or {} ).get( name , "" ) ) for name in store.KEYS ] ,  # type: ignore[arg-type]
+        settings=TitleSettings( **{ name: setup.owners[ name ] for name in GENERAL } ) , instructions=setup.owners[ "instructions" ] , search_url=setup.owners[ "search_url" ] , keys=_keys( setup ) ,  # type: ignore[arg-type]
         used_today=used[ "lookups" ] , tokens_read=used[ "read" ] , tokens_written=used[ "wrote" ] ,
     )
 
@@ -446,7 +599,7 @@ def _owners( request: Request ) -> OwnerTitlesReply:
 @route(
     "GET /api/owner/titles" , summary="Settings for real titles" ,
     tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] ,
-    description="The AI services, film databases and other settings for finding real titles, for every instance. Keys are never shown." ,
+    description="The AI services, film databases and other settings for finding real titles, for every instance. A person has them until they set their own. Keys are never shown." ,
 )
 def get_owner_titles( request: Request ) -> OwnerTitlesReply:
     return _owners( request )
@@ -454,11 +607,11 @@ def get_owner_titles( request: Request ) -> OwnerTitlesReply:
 
 class SetOwnerTitles( RequestType , kw_only=True ):
     service: Service | None = None
-    ai_when: Literal[ "all" , "finished" , "off" ] | None = None
+    ai_when: AiWhen | None = None
     instructions: Instructions | None = None
-    format: Literal[ "year" , "plain" ] | None = None
-    per_day: Annotated[ int , Meta( ge=0 , le=5000 , description="The most AI lookups in a day." , extra={ "error": "lookups per day are 0-5000" } ) ] | None = None
-    steps: Annotated[ int , Meta( ge=2 , le=20 , description="The most times the AI is asked for one video." , extra={ "error": "steps are 2-20" } ) ] | None = None
+    format: Format | None = None
+    per_day: PerDay | None = None
+    steps: Steps | None = None
     search_url: Annotated[ Address | None , Meta( description="The address of a WebScraper, for the AI to search the web with." ) ] = None
 
 
@@ -480,49 +633,56 @@ def set_owner_titles( request: Request , body: SetOwnerTitles ) -> OwnerTitlesRe
 class SetOwnerKey( RequestType , kw_only=True ):
     name: Annotated[ KeyName , PATH , Meta( description="claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper." ) ]
     key: Annotated[ SecretText | None , Meta( description="Empty forgets it." ) ] = None
-    model: Annotated[ str , Meta( pattern=r"^[A-Za-z0-9._:/-]{0,100}$" , extra={ "error": "that is not a model's name" } ) ] | None = None
+    model: ModelName | None = None
+    effort: Annotated[ Effort | None , Meta( description="How hard it thinks. Empty: as the model usually does." ) ] = None
+    length: Length | None = None
 
 
 @route(
     "POST /api/owner/titles/keys/{name}" , summary="Set a key for real titles" ,
-    tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] , description="It is stored encrypted and never shown again." ,
+    tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] , errors=( 400 , ) , description="It is stored encrypted and never shown again. With a key for an AI service its models are listed at once." ,
 )
 def set_owner_title_key( request: Request , body: SetOwnerKey ) -> OwnerTitlesReply:
-    store.set_settings( manager_from( request ).control , { body.name + "_model": body.model } , { body.name: body.key } )
+    control = manager_from( request ).control
+    store.set_settings( control , _service_settings( body.name , body ) , { body.name: body.key } )
     audit( request , KIND_ADMIN , "real title key set" , { "name": body.name } )
+    if body.key and body.name in ai.SERVICES:
+        setups.refresh( setups.of_owner( control ) , body.name )
     return _owners( request )
-
-
-class TestOwnerKey( RequestType ):
-    name: Annotated[ KeyName , PATH ]
-
-
-class TestKeyReply( Reply ):
-    error: Annotated[ str , Meta( description="Empty when it works." ) ]
-    models: Annotated[ list[ str ] , Meta( description="For an AI service, the models the key can use." ) ]
 
 
 @route(
     "POST /api/owner/titles/keys/{name}/test" , summary="Test a key for real titles" ,
-    tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] , description="Makes one small request with it. For an AI service it lists the models, which costs nothing." ,
+    tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] , description="Makes one small request with it. An AI service is asked one short question, with the model and settings that are set." ,
 )
-def test_owner_title_key( request: Request , body: TestOwnerKey ) -> TestKeyReply:
-    control = manager_from( request ).control
-    held = store.settings( control )
-    key = store.unseal( control , held[ body.name + "_key" ] )
-    if not key:
-        return TestKeyReply( error="no key is set" , models=[] )
-    found: list[ str ] = []
+def test_owner_title_key( request: Request , body: OneTitleKey ) -> TestKeyReply:
+    setup = setups.of_owner( manager_from( request ).control )
+    return _test( setup , body.name ) if setup.has( body.name ) else TestKeyReply( error="no key is set" )
+
+
+@route(
+    "POST /api/owner/titles/keys/{name}/models" , summary="List an AI service's models" ,
+    tag=TAG , role=OWNER , access=SESSION_ONLY , use=[ RequireControl ] , errors=( 400 , ) , description="Asks the service now. It happens every day by itself, and costs nothing." ,
+)
+def refresh_owner_title_models( request: Request , body: OneAiKey ) -> OwnerTitlesReply:
+    setup = setups.of_owner( manager_from( request ).control )
+    if not setup.has( body.name ):
+        raise Refused( 400 , "no key is set" )
+    setups.refresh( setup , body.name )
+    return _owners( request )
+
+
+def _test( setup: setups.Setup , name: str ) -> TestKeyReply:
     error = ""
     try:
-        if body.name in ai.SERVICES:
-            found = ai.models( body.name , key )
+        if name in ai.SERVICES:
+            ai.try_out( name , setup.key( name ) , setup.model( name ) , setup.paid( name , name + "_effort" ) , setup.paid( name , name + "_length" ) )
         else:
-            _try_key( body.name , key , held[ "search_url" ] )
+            _try_key( name , setup.key( name ) , setup.search_url )
     except ( ai.AiError , net.NetError , ValueError , KeyError , TypeError ) as problem:
         error = str( problem ) or type( problem ).__name__
-    store.note_failure( control , body.name , error )
-    return TestKeyReply( error=error , models=found )
+    setup.failed( name , error )
+    return TestKeyReply( error=error )
 
 
 def _try_key( name: str , key: str , search_url: str ) -> None:

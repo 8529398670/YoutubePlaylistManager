@@ -1,5 +1,5 @@
-// Two cards on the Account screen: the person's own words for the AI that
-// looks up real titles, and their MediaTracker, where the films and TV
+// Two cards on the Account screen: the way to the settings for real titles
+// (titles_setup.js), and the person's MediaTracker, where the films and TV
 // episodes they finish here are marked watched (app/titles/media_tracker.py).
 //
 // A key is typed here once. The server keeps it encrypted and never sends it
@@ -14,41 +14,13 @@ const TitlesAccount = {
     if ( me.scope === "c" || me.viewing ) return;
     Dom.show( Dom.get( "titles-card" ) , true );
     Dom.show( Dom.get( "tracker-card" ) , true );
-    Dom.onPress( Dom.get( "titles-instructions-save" ) , () => this.saveInstructions() );
     Dom.onPress( Dom.get( "tracker-save" ) , () => this.saveTracker() );
     Dom.onPress( Dom.get( "tracker-forget" ) , () => this.forgetKey() );
     Dom.onPress( Dom.get( "tracker-test" ) , () => this.test() );
     Dom.get( "tracker-on" ).addEventListener( "change" , ( event ) => this.changeTracker( { on: event.target.checked } ) );
-    window.addEventListener( "nav" , () => { if ( Nav.current() === "account" ) this.refresh(); } );
+    window.addEventListener( "nav" , () => { if ( Nav.current() === "account" ) this.refreshTracker(); } );
     Changes.watch( Titles.TOPIC , { screen: "account" , refresh: () => this.refreshTracker() } );
-    return Nav.current() === "account" ? this.refresh() : undefined;
-  },
-
-  refresh() {
-    return Promise.all( [ this.refreshInstructions() , this.refreshTracker() ] );
-  },
-
-  // ---- Your words for the AI ----
-
-  async refreshInstructions() {
-    try {
-      const found = await Api.titleSettings();
-      const box = Dom.get( "titles-instructions" );
-      if ( document.activeElement !== box ) box.value = found.instructions;
-      Dom.show( Dom.get( "titles-no-ai" ) , !found.ai );
-    } catch ( error ) {
-      App.showError( Dom.worded( error ) );
-    }
-  },
-
-  async saveInstructions() {
-    try {
-      await Api.setTitleSettings( Dom.get( "titles-instructions" ).value.trim() );
-      Dom.toast( I18n.get( "ui.saved" ) , "ok" );
-    } catch ( error ) {
-      App.showError( Dom.worded( error ) );
-    }
-    await this.refreshInstructions();
+    return Nav.current() === "account" ? this.refreshTracker() : undefined;
   },
 
   // ---- MediaTracker ----

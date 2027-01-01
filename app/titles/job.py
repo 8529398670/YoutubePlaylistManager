@@ -16,13 +16,14 @@ from typing import Any
 from app.core import instances , jobs
 from app.core.changes import Notifier
 from app.core.config_live import Holder
-from app.core.db import Record , Store
+from app.core.db import BUCKET_TITLE_PEOPLE , Record , Store
 from app.library import owned , watched
 from app.library.catalog import Catalog
 from app.lists import store as lists
 from app.mixes import kinds
 from app.models import from_iso , to_iso , users , utc_now
 from app.titles import agent , ai , apple_tv , clean , comments , find , media_tracker , net , store
+from app.titles import setup as setups
 from app.titles.lookup import EPISODE , SHOW , Databases
 
 JOB_NAME = "titles"
@@ -39,6 +40,8 @@ RULES = 3
 SOON = timedelta( minutes=10 )
 RETRY = timedelta( hours=1 )
 MOST_TRIES = 6
+# How many pairs of database keys have their answers remembered.
+MOST_DATABASES = 20
 # Seconds until Wikidata is asked again: after an answer, and after a refusal.
 APPLE_EVERY = 90.0
 APPLE_WAIT = 1200.0
@@ -95,12 +98,6 @@ def outdated( record: Record ) -> bool:
     return record[ "rules" ] != RULES and ( record[ "status" ] != store.SURE or record[ "by" ] == ( "text" if record[ "season" ] or record[ "number" ] else "ai" ) )
 
 
-def keyed( held: Record ) -> list[ str ]:
-    """The film databases that have a key. One more gives every video that is
-    not sure another go."""
-    return [ name for name in ( "tmdb" , "omdb" ) if held[ name + "_key" ] ]
-
-
 class Finder:
     """app.state.titles. The databases' answers are remembered between runs,
     and shared with a person who looks a title up by hand."""
@@ -110,8 +107,7 @@ class Finder:
         self.settings = settings
         self.notifier = notifier
         self.registry: jobs.Registry | None = None
-        self._databases: Databases | None = None
-        self._made_of: tuple[ str , str ] = ( "" , "" )
+        self._databases: dict[ tuple[ str , str ] , Databases ] = {}
         self._lock = threading.Lock()
         # Wikidata refuses who asks too often: not before this moment again.
         self._apple_after = 0.0
@@ -120,31 +116,23 @@ class Finder:
     def control( self ) -> Store:
         return self.instances.control
 
-    def databases( self ) -> Databases:
-        held = store.settings( self.control )
-        sealed = ( held[ "tmdb_key" ] , held[ "omdb_key" ] )
+    def databases( self , setup: setups.Setup ) -> Databases:
+        """The film databases, asked with the keys in force. Nearly everybody
+        has the owner's, and so shares what was answered."""
+        keys = ( setup.key( "tmdb" ) , setup.key( "omdb" ) )
         with self._lock:
-            if self._databases is None or sealed != self._made_of:
-                self._databases = Databases( store.unseal( self.control , sealed[ 0 ] ) , store.unseal( self.control , sealed[ 1 ] ) )
-                self._made_of = sealed
-            return self._databases
-
-    def helper( self , held: Record , extra: str = "" ) -> agent.Helper | None:
-        service = store.service_of( held )
-        if not service or held[ "ai_when" ] == store.AI_OFF:
-            return None
-        said = "\n".join( part for part in ( held[ "instructions" ] , extra ) if part.strip() )
-        return agent.Helper(
-            service , store.unseal( self.control , held[ service + "_key" ] ) , held[ service + "_model" ] , said , held[ "steps" ] ,
-            held[ "search_url" ] , store.unseal( self.control , held[ "search_key" ] ) ,
-        )
+            if keys not in self._databases:
+                if len( self._databases ) >= MOST_DATABASES:
+                    self._databases.clear()
+                self._databases[ keys ] = Databases( *keys )
+            return self._databases[ keys ]
 
     # -- one video ------------------------------------------------------------
 
-    def _comments( self , held: Record , record: Record ) -> list[ str ]:
+    def _comments( self , setup: setups.Setup , record: Record ) -> list[ str ]:
         """The comments, asked for once, or [] when there is no key. The
         record keeps that they were read, not what they said."""
-        key = store.unseal( self.control , held[ "youtube_key" ] )
+        key = setup.key( "youtube" )
         if not key:
             return []
         try:
@@ -152,13 +140,13 @@ class Finder:
         except comments.NoComments:
             said = []
         except net.NetError as error:
-            store.note_failure( self.control , "youtube" , str( error ) )
+            setup.failed( "youtube" , str( error ) )
             return []
-        store.note_failure( self.control , "youtube" , "" )
+        setup.failed( "youtube" , "" )
         record[ "read_comments" ] = True
         return said
 
-    def look( self , held: Record , row: dict[ str , Any ] , before: Record | None , may_ask_ai: bool , extra: str = "" ) -> Record:
+    def look( self , setup: setups.Setup , row: dict[ str , Any ] , before: Record | None , may_ask_ai: bool , words: list[ str ] | None = None ) -> Record:
         """Take the steps that are left for one video, and answer its new
         record. Stops at the first sure answer."""
         title , description , seconds = row[ "title" ] or "" , row[ "description" ] or "" , int( row[ "duration" ] or 0 )
@@ -167,34 +155,36 @@ class Finder:
         record: Record = dict( before ) if before is not None and not fresh else {
             "video": row[ "id" ] , "print": seal , "rules": RULES , "status": store.NONE , "by": "" , "why": [] , "reason": "" , "read_comments": False , "asked_ai": False , "databases": [] , "tries": 0 , "next_at": "" , "apple": "" , "asked_apple": False , **film_fields( find.Answer() ) ,
         }
-        databases = self.databases()
+        databases = self.databases( setup )
 
         def take( answer: find.Answer , by: str , reason: str = "" ) -> None:
             if answer.film is not None and ( answer.sure or record[ "status" ] == store.NONE or by == "ai" ):
                 record.update( film_fields( answer ) , status=store.SURE if answer.sure else store.UNSURE , by=by , why=answer.why , reason=reason )
 
-        if fresh or record[ "next_at" ] or ( record[ "status" ] != store.SURE and set( keyed( held ) ) - set( record[ "databases" ] ) ):
+        if fresh or record[ "next_at" ] or ( record[ "status" ] != store.SURE and set( setup.databases ) - set( record[ "databases" ] ) ):
             answer = find.find( title , description , seconds , databases )
             take( answer , "text" )
             # A database that was down may still know.
             waits = bool( answer.trouble ) and not answer.sure and record[ "tries" ] < MOST_TRIES
-            record.update( databases=keyed( held ) , tries=record[ "tries" ] + 1 if waits else 0 , next_at=to_iso( utc_now() + ( record[ "tries" ] * RETRY if record[ "tries" ] else SOON ) ) if waits else "" )
+            record.update( databases=sorted( { *record[ "databases" ] , *setup.databases } ) , tries=record[ "tries" ] + 1 if waits else 0 , next_at=to_iso( utc_now() + ( record[ "tries" ] * RETRY if record[ "tries" ] else SOON ) ) if waits else "" )
         said: list[ str ] = []
         if record[ "status" ] != store.SURE and not record[ "read_comments" ]:
-            said = self._comments( held , record )
+            said = self._comments( setup , record )
             guesses = comments.guesses( said )
             if guesses:
                 take( find.find( title , description , seconds , databases , guesses ) , "comments" )
-        helper = self.helper( held , extra ) if record[ "status" ] != store.SURE and not record[ "asked_ai" ] and ( not record[ "next_at" ] or record[ "tries" ] > 1 ) and may_ask_ai else None
-        if helper is not None and store.take_lookup( self.control , held[ "per_day" ] ):
+        helper = setup.helper( words or [] ) if record[ "status" ] != store.SURE and not record[ "asked_ai" ] and ( not record[ "next_at" ] or record[ "tries" ] > 1 ) and may_ask_ai else None
+        if helper is not None and setup.take_lookup():
             try:
                 told = agent.ask( helper , databases , title , description , row.get( "channel_title" ) or "" , seconds , said )
             except ai.AiError as error:
-                store.note_failure( self.control , helper.service , str( error ) )
+                setup.failed( helper.service , str( error ) )
+                if error.status in ( 400 , 404 ):
+                    setup.pass_over( helper.service , helper.model )
                 record[ "asked_ai" ] = not error.waits and error.status == 0
             else:
-                store.note_failure( self.control , helper.service , "" )
-                store.note_tokens( self.control , told.spent.read , told.spent.wrote )
+                setup.failed( helper.service , "" )
+                setup.note_tokens( told.spent )
                 record[ "asked_ai" ] = True
                 if told.title or told.show:
                     take( self._checked( told , title , description , seconds , databases ) , "ai" , told.reason )
@@ -215,16 +205,29 @@ class Finder:
         film = find.Film( told.show or told.title , 0 if told.show else told.year , SHOW if told.show else find.MOVIE , "ai" )
         return find.Answer( film , False , [ "ai" ] , told.season , told.episode , told.title if told.show else "" )
 
+    def _refresh_models( self , db: Store ) -> None:
+        """The lists of people's own AI keys that are a day old."""
+        for user_id in [ key for key , record in db.all( BUCKET_TITLE_PEOPLE ) if any( record.get( service + "_key" ) for service in ai.SERVICES ) ]:
+            setups.refresh_due( setups.of_person( self.control , db , user_id ) )
+
     # -- a run ----------------------------------------------------------------
 
-    def _finished( self , db: Store , want: Want ) -> bool:
-        for user_id in want.people:
-            progress = watched.of_videos( db , user_id , [ want.video ] ).get( want.video )
-            if progress is not None and ( progress.percent or 0 ) >= media_tracker.FINISHED_PERCENT:
-                return True
-        return False
+    def _finished( self , db: Store , user_id: int , video: str ) -> bool:
+        progress = watched.of_videos( db , user_id , [ video ] ).get( video )
+        return progress is not None and ( progress.percent or 0 ) >= media_tracker.FINISHED_PERCENT
 
-    def _left( self , held: Record , row: dict[ str , Any ] , record: Record | None , may_ask_ai: bool ) -> bool:
+    def _pick( self , db: Store , want: Want , people: dict[ int , setups.Setup ] , asking: set[ int ] ) -> tuple[ setups.Setup , bool ]:
+        """Whose settings a video is looked up with, of the people who have
+        it, and whether the AI may be asked. What is found is for all of them.
+        Somebody with an AI key of their own comes first, as it is their
+        video too; nobody's key is used for a video they do not have."""
+        mine = [ people[ user_id ] for user_id in sorted( want.people ) ]
+        for setup in sorted( ( each for each in mine if each.who in asking ) , key=lambda each: not each.payer( each.service ) ):
+            if setup.value( "ai_when" ) == store.AI_ALL or self._finished( db , setup.who , want.video ):
+                return setup , True
+        return max( mine , key=lambda each: len( each.databases ) + each.has( "youtube" ) ) , False
+
+    def _left( self , setup: setups.Setup , row: dict[ str , Any ] , record: Record | None , may_ask_ai: bool ) -> bool:
         """Whether there is a step to take for a video now."""
         if record is None or record[ "print" ] != store.print_of( row[ "title" ] or "" , row[ "description" ] or "" ):
             return True
@@ -234,15 +237,15 @@ class Finder:
             return False
         if record[ "next_at" ]:
             return ( from_iso( record[ "next_at" ] ) or utc_now() ) <= utc_now()
-        return bool( set( keyed( held ) ) - set( record[ "databases" ] ) ) or ( bool( held[ "youtube_key" ] ) and not record[ "read_comments" ] ) or ( may_ask_ai and not record[ "asked_ai" ] )
+        return bool( set( setup.databases ) - set( record[ "databases" ] ) ) or ( setup.has( "youtube" ) and not record[ "read_comments" ] ) or ( may_ask_ai and not record[ "asked_ai" ] )
 
     def run_instance( self , db: Store , until: float ) -> int:
         """How many videos were looked at."""
-        held = store.settings( self.control )
         wants = wanted( db )
+        people = { user_id: setups.of_person( self.control , db , user_id ) for user_id in set().union( *( want.people for want in wants.values() ) ) }
         rows = Catalog( db ).videos( wants )
         records = store.found_for( db , wants )
-        ai_on = bool( store.service_of( held ) ) and held[ "ai_when" ] != store.AI_OFF and store.used_today( self.control )[ "lookups" ] < held[ "per_day" ]
+        asking = { user_id for user_id , setup in people.items() if setup.asks and setup.has_room() }
         count = 0
         # What was never looked at comes before another step for the rest.
         for video in sorted( rows , key=lambda video: ( video in records , video ) ):
@@ -252,11 +255,13 @@ class Finder:
             # Nothing to go by until YouTube's details are in.
             if row[ "duration" ] is None or not row[ "title" ]:
                 continue
-            may = ai_on and ( held[ "ai_when" ] == store.AI_ALL or self._finished( db , want ) )
-            if not self._left( held , row , records.get( video ) , may ):
+            setup , may = self._pick( db , want , people , asking )
+            if not self._left( setup , row , records.get( video ) , may ):
                 continue
-            extra = "\n".join( filter( None , ( store.person( db , user_id )[ "instructions" ] for user_id in sorted( want.people ) ) ) )
-            store.save_found( db , self.look( held , row , records.get( video ) , may , extra ) )
+            # What people wrote goes only to an account they use themselves.
+            payer = setup.payer( setup.service ) if may else 0
+            words = [ people[ user_id ].instructions for user_id in sorted( want.people ) if may and people[ user_id ].payer( people[ user_id ].service ) == payer ]
+            store.save_found( db , self.look( setup , row , records.get( video ) , may , words ) )
             count += 1
         return count + self._apple( db , store.found_for( db , wants ) )
 
@@ -287,10 +292,12 @@ class Finder:
     def run( self ) -> tuple[ str , str ]:
         looked = sent = 0
         until = time.monotonic() + RUN_SECONDS
+        setups.refresh_due( setups.of_owner( self.control ) )
         private = self.settings.get().webhooks.allow_private_targets
 
         def visit( instance: instances.Instance , db: Store ) -> None:
             nonlocal looked , sent
+            self._refresh_models( db )
             count = self.run_instance( db , until )
             told = media_tracker.send_due( db , private )
             looked , sent = looked + count , sent + told

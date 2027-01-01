@@ -4132,15 +4132,65 @@
       },
       "TitleKey": {
         "properties": {
+          "asks_model": {
+            "description": "The model that is asked now.",
+            "type": "string"
+          },
+          "effort": {
+            "description": "How hard it thinks. Empty: as the model usually does. Null: as the owner has it.",
+            "enum": [
+              "",
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "error": {
-            "description": "Why it last did not work. Empty: it did.",
+            "description": "Why your key last did not work. Empty: it did.",
             "type": "string"
           },
           "is_set": {
+            "description": "Whether you have set a key here. It is never shown.",
             "type": "boolean"
           },
+          "length": {
+            "description": "The longest answer, in tokens. 0: by how hard it thinks. Null: as the owner has it.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "model": {
-            "description": "For an AI service, the model to ask. Empty: the usual one.",
+            "description": "For an AI service, the model that is set. Empty: the newest of the usual family. Null: as the owner has it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "description": "The models the service says it has, newest first, without those that cannot look up a title.",
+            "items": {
+              "$ref": "#/components/schemas/TitleModel"
+            },
+            "type": "array"
+          },
+          "models_at": {
+            "description": "When the service was last asked for them. It is asked every day.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models_error": {
             "type": "string"
           },
           "name": {
@@ -4156,16 +4206,61 @@
             ],
             "type": "string"
           },
-          "usual_model": {
+          "newest_model": {
+            "description": "The model an empty model stands for.",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Whether the owner's key is used, as you have none of your own.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "asks_model",
+          "effort",
+          "error",
+          "is_set",
+          "length",
+          "model",
+          "models",
+          "models_at",
+          "models_error",
+          "name",
+          "newest_model",
+          "shared"
+        ],
+        "type": "object"
+      },
+      "TitleModel": {
+        "properties": {
+          "efforts": {
+            "description": "How hard it can be told to think.",
+            "items": {
+              "enum": [
+                "",
+                "high",
+                "low",
+                "max",
+                "medium",
+                "minimal",
+                "none",
+                "xhigh"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
             "type": "string"
           }
         },
         "required": [
-          "error",
-          "is_set",
-          "model",
-          "name",
-          "usual_model"
+          "efforts",
+          "id",
+          "label"
         ],
         "type": "object"
       },
@@ -4228,6 +4323,52 @@
           "title",
           "video",
           "why"
+        ],
+        "type": "object"
+      },
+      "TitleSettings": {
+        "properties": {
+          "ai_when": {
+            "description": "all: for every video the free checks cannot tell. finished: only for videos watched to the end. off: never.",
+            "enum": [
+              "all",
+              "finished",
+              "off"
+            ],
+            "type": "string"
+          },
+          "format": {
+            "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
+            "enum": [
+              "year",
+              "plain"
+            ],
+            "type": "string"
+          },
+          "per_day": {
+            "type": "integer"
+          },
+          "service": {
+            "description": "The AI service to ask. Empty: the first with a key.",
+            "enum": [
+              "",
+              "claude",
+              "openai",
+              "gemini",
+              "muse"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ai_when",
+          "format",
+          "per_day",
+          "service",
+          "steps"
         ],
         "type": "object"
       },
@@ -24349,7 +24490,7 @@
     },
     "/api/owner/titles": {
       "get": {
-        "description": "The AI services, film databases and other settings for finding real titles, for every instance. Keys are never shown.",
+        "description": "The AI services, film databases and other settings for finding real titles, for every instance. A person has them until they set their own. Keys are never shown.",
         "operationId": "get_api_owner_titles",
         "responses": {
           "200": {
@@ -24357,23 +24498,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "ai_when": {
-                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
-                      "enum": [
-                        "all",
-                        "finished",
-                        "off"
-                      ],
-                      "type": "string"
-                    },
-                    "format": {
-                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
-                      "enum": [
-                        "year",
-                        "plain"
-                      ],
-                      "type": "string"
-                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
@@ -24385,25 +24509,11 @@
                       },
                       "type": "array"
                     },
-                    "per_day": {
-                      "type": "integer"
-                    },
                     "search_url": {
                       "type": "string"
                     },
-                    "service": {
-                      "description": "The AI service to ask. Empty: the first with a key.",
-                      "enum": [
-                        "",
-                        "claude",
-                        "openai",
-                        "gemini",
-                        "muse"
-                      ],
-                      "type": "string"
-                    },
-                    "steps": {
-                      "type": "integer"
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings"
                     },
                     "tokens_read": {
                       "type": "integer"
@@ -24417,14 +24527,10 @@
                     }
                   },
                   "required": [
-                    "ai_when",
-                    "format",
                     "instructions",
                     "keys",
-                    "per_day",
                     "search_url",
-                    "service",
-                    "steps",
+                    "settings",
                     "tokens_read",
                     "tokens_written",
                     "used_today"
@@ -24550,23 +24656,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "ai_when": {
-                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
-                      "enum": [
-                        "all",
-                        "finished",
-                        "off"
-                      ],
-                      "type": "string"
-                    },
-                    "format": {
-                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
-                      "enum": [
-                        "year",
-                        "plain"
-                      ],
-                      "type": "string"
-                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
@@ -24578,25 +24667,11 @@
                       },
                       "type": "array"
                     },
-                    "per_day": {
-                      "type": "integer"
-                    },
                     "search_url": {
                       "type": "string"
                     },
-                    "service": {
-                      "description": "The AI service to ask. Empty: the first with a key.",
-                      "enum": [
-                        "",
-                        "claude",
-                        "openai",
-                        "gemini",
-                        "muse"
-                      ],
-                      "type": "string"
-                    },
-                    "steps": {
-                      "type": "integer"
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings"
                     },
                     "tokens_read": {
                       "type": "integer"
@@ -24610,14 +24685,10 @@
                     }
                   },
                   "required": [
-                    "ai_when",
-                    "format",
                     "instructions",
                     "keys",
-                    "per_day",
                     "search_url",
-                    "service",
-                    "steps",
+                    "settings",
                     "tokens_read",
                     "tokens_written",
                     "used_today"
@@ -24658,7 +24729,7 @@
     },
     "/api/owner/titles/keys/{name}": {
       "post": {
-        "description": "It is stored encrypted and never shown again.",
+        "description": "It is stored encrypted and never shown again. With a key for an AI service its models are listed at once.",
         "operationId": "post_api_owner_titles_keys_name",
         "parameters": [
           {
@@ -24691,6 +24762,23 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "effort": {
+                    "description": "How hard it thinks. Empty: as the model usually does.",
+                    "enum": [
+                      "",
+                      "none",
+                      "minimal",
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "key": {
                     "description": "Empty forgets it.",
                     "pattern": "^[!-~]{0,400}$",
@@ -24699,8 +24787,18 @@
                       "null"
                     ]
                   },
+                  "length": {
+                    "description": "The longest answer, in tokens, thinking included: 1000-64000. 0: by how hard it thinks.",
+                    "maximum": 64000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
                   "model": {
-                    "pattern": "^[A-Za-z0-9._:/-]{0,100}$",
+                    "description": "The model to ask. Empty: the newest of the usual family.",
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._:/-]{0,99})?$",
                     "type": [
                       "string",
                       "null"
@@ -24719,23 +24817,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "ai_when": {
-                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
-                      "enum": [
-                        "all",
-                        "finished",
-                        "off"
-                      ],
-                      "type": "string"
-                    },
-                    "format": {
-                      "description": "year: 1953 - Dangerous Crossing. plain: Dangerous Crossing.",
-                      "enum": [
-                        "year",
-                        "plain"
-                      ],
-                      "type": "string"
-                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
@@ -24747,25 +24828,11 @@
                       },
                       "type": "array"
                     },
-                    "per_day": {
-                      "type": "integer"
-                    },
                     "search_url": {
                       "type": "string"
                     },
-                    "service": {
-                      "description": "The AI service to ask. Empty: the first with a key.",
-                      "enum": [
-                        "",
-                        "claude",
-                        "openai",
-                        "gemini",
-                        "muse"
-                      ],
-                      "type": "string"
-                    },
-                    "steps": {
-                      "type": "integer"
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings"
                     },
                     "tokens_read": {
                       "type": "integer"
@@ -24779,14 +24846,10 @@
                     }
                   },
                   "required": [
-                    "ai_when",
-                    "format",
                     "instructions",
                     "keys",
-                    "per_day",
                     "search_url",
-                    "service",
-                    "steps",
+                    "settings",
                     "tokens_read",
                     "tokens_written",
                     "used_today"
@@ -24825,9 +24888,123 @@
         "x-required-role": "owner"
       }
     },
+    "/api/owner/titles/keys/{name}/models": {
+      "post": {
+        "description": "Asks the service now. It happens every day by itself, and costs nothing.",
+        "operationId": "post_api_owner_titles_keys_name_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "search_url": {
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings"
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "instructions",
+                    "keys",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List an AI service's models",
+        "tags": [
+          "Real titles"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/owner/titles/keys/{name}/test": {
       "post": {
-        "description": "Makes one small request with it. For an AI service it lists the models, which costs nothing.",
+        "description": "Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.",
         "operationId": "post_api_owner_titles_keys_name_test",
         "parameters": [
           {
@@ -24875,18 +25052,10 @@
                     "error": {
                       "description": "Empty when it works.",
                       "type": "string"
-                    },
-                    "models": {
-                      "description": "For an AI service, the models the key can use.",
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
                     }
                   },
                   "required": [
-                    "error",
-                    "models"
+                    "error"
                   ],
                   "type": "object"
                 }
@@ -32664,7 +32833,7 @@
     },
     "/api/title-settings": {
       "get": {
-        "description": "Your words for the AI, and which playlists show real titles for every video or for none.",
+        "description": "Your words for the AI, your own settings and keys, what you have from the owner, and which playlists show real titles for every video or for none. Keys are never shown.",
         "operationId": "get_api_title_settings",
         "responses": {
           "200": {
@@ -32676,10 +32845,61 @@
                       "description": "Whether an AI helps with what the free checks cannot tell.",
                       "type": "boolean"
                     },
+                    "asks": {
+                      "description": "The AI service that is asked for you. Empty: none.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
                       "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "own": {
+                      "description": "The settings you have set yourself. The rest are the owner's, and change with them.",
+                      "items": {
+                        "enum": [
+                          "ai_when",
+                          "claude_effort",
+                          "claude_length",
+                          "claude_model",
+                          "format",
+                          "gemini_effort",
+                          "gemini_length",
+                          "gemini_model",
+                          "muse_effort",
+                          "muse_length",
+                          "muse_model",
+                          "openai_effort",
+                          "openai_length",
+                          "openai_model",
+                          "per_day",
+                          "service",
+                          "steps"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "own_ai_key": {
+                      "description": "Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do.",
+                      "type": "boolean"
+                    },
+                    "owners": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As the owner has them."
                     },
                     "playlists": {
                       "description": "Those that differ from the usual, films and TV.",
@@ -32687,12 +32907,40 @@
                         "$ref": "#/components/schemas/PlaylistTitles"
                       },
                       "type": "array"
+                    },
+                    "search_url": {
+                      "description": "The address of your own WebScraper.",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As they are for you: your own, and the owner's for the rest."
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today with your own key.",
+                      "type": "integer"
                     }
                   },
                   "required": [
                     "ai",
+                    "asks",
                     "instructions",
-                    "playlists"
+                    "keys",
+                    "own",
+                    "own_ai_key",
+                    "owners",
+                    "playlists",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
                   ],
                   "type": "object"
                 }
@@ -32724,7 +32972,7 @@
         ]
       },
       "post": {
-        "description": "Read with the owner's own, when the AI looks up a video you have.",
+        "description": "What is left out stays. A setting you never set, or name in inherit, is the owner's. Your words are read with the owner's, when the AI looks up a video you have.",
         "operationId": "post_api_title_settings",
         "requestBody": {
           "content": {
@@ -32732,19 +32980,98 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "ai_when": {
+                    "enum": [
+                      "all",
+                      "finished",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "format": {
+                    "enum": [
+                      "year",
+                      "plain"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "inherit": {
+                    "description": "Settings to take from the owner again.",
+                    "items": {
+                      "enum": [
+                        "ai_when",
+                        "claude_effort",
+                        "claude_length",
+                        "claude_model",
+                        "format",
+                        "gemini_effort",
+                        "gemini_length",
+                        "gemini_model",
+                        "muse_effort",
+                        "muse_length",
+                        "muse_model",
+                        "openai_effort",
+                        "openai_length",
+                        "openai_model",
+                        "per_day",
+                        "service",
+                        "steps"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "instructions": {
                     "description": "Your own words for the AI.",
                     "maxLength": 4000,
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "per_day": {
+                    "description": "The most AI lookups in a day.",
+                    "maximum": 5000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "service": {
+                    "enum": [
+                      "",
+                      "claude",
+                      "openai",
+                      "gemini",
+                      "muse"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "steps": {
+                    "description": "The most times the AI is asked for one video.",
+                    "maximum": 20,
+                    "minimum": 2,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   }
                 },
-                "required": [
-                  "instructions"
-                ],
                 "type": "object"
               }
             }
@@ -32761,10 +33088,61 @@
                       "description": "Whether an AI helps with what the free checks cannot tell.",
                       "type": "boolean"
                     },
+                    "asks": {
+                      "description": "The AI service that is asked for you. Empty: none.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
                       "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "own": {
+                      "description": "The settings you have set yourself. The rest are the owner's, and change with them.",
+                      "items": {
+                        "enum": [
+                          "ai_when",
+                          "claude_effort",
+                          "claude_length",
+                          "claude_model",
+                          "format",
+                          "gemini_effort",
+                          "gemini_length",
+                          "gemini_model",
+                          "muse_effort",
+                          "muse_length",
+                          "muse_model",
+                          "openai_effort",
+                          "openai_length",
+                          "openai_model",
+                          "per_day",
+                          "service",
+                          "steps"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "own_ai_key": {
+                      "description": "Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do.",
+                      "type": "boolean"
+                    },
+                    "owners": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As the owner has them."
                     },
                     "playlists": {
                       "description": "Those that differ from the usual, films and TV.",
@@ -32772,12 +33150,40 @@
                         "$ref": "#/components/schemas/PlaylistTitles"
                       },
                       "type": "array"
+                    },
+                    "search_url": {
+                      "description": "The address of your own WebScraper.",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As they are for you: your own, and the owner's for the rest."
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today with your own key.",
+                      "type": "integer"
                     }
                   },
                   "required": [
                     "ai",
+                    "asks",
                     "instructions",
-                    "playlists"
+                    "keys",
+                    "own",
+                    "own_ai_key",
+                    "owners",
+                    "playlists",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
                   ],
                   "type": "object"
                 }
@@ -32809,7 +33215,514 @@
             "apiKey": []
           }
         ],
-        "summary": "Set your words for the AI",
+        "summary": "Change your settings for real titles",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/title-settings/keys/{name}": {
+      "post": {
+        "description": "Used in place of the owner's, for videos you have. It is stored encrypted and never shown again. With a key for an AI service its models are listed at once.",
+        "operationId": "post_api_title_settings_keys_name",
+        "parameters": [
+          {
+            "description": "claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse",
+                "tmdb",
+                "omdb",
+                "youtube",
+                "search"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "effort": {
+                    "description": "How hard it thinks. Empty: as the model usually does.",
+                    "enum": [
+                      "",
+                      "none",
+                      "minimal",
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "key": {
+                    "description": "Empty forgets it, and the owner's is used again.",
+                    "pattern": "^[!-~]{0,400}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "length": {
+                    "description": "The longest answer, in tokens, thinking included: 1000-64000. 0: by how hard it thinks.",
+                    "maximum": 64000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "description": "The model to ask. Empty: the newest of the usual family.",
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._:/-]{0,99})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "For search: the address of your WebScraper. Another address forgets its key.",
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai": {
+                      "description": "Whether an AI helps with what the free checks cannot tell.",
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "description": "The AI service that is asked for you. Empty: none.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "own": {
+                      "description": "The settings you have set yourself. The rest are the owner's, and change with them.",
+                      "items": {
+                        "enum": [
+                          "ai_when",
+                          "claude_effort",
+                          "claude_length",
+                          "claude_model",
+                          "format",
+                          "gemini_effort",
+                          "gemini_length",
+                          "gemini_model",
+                          "muse_effort",
+                          "muse_length",
+                          "muse_model",
+                          "openai_effort",
+                          "openai_length",
+                          "openai_model",
+                          "per_day",
+                          "service",
+                          "steps"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "own_ai_key": {
+                      "description": "Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do.",
+                      "type": "boolean"
+                    },
+                    "owners": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As the owner has them."
+                    },
+                    "playlists": {
+                      "description": "Those that differ from the usual, films and TV.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaylistTitles"
+                      },
+                      "type": "array"
+                    },
+                    "search_url": {
+                      "description": "The address of your own WebScraper.",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As they are for you: your own, and the owner's for the rest."
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today with your own key.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ai",
+                    "asks",
+                    "instructions",
+                    "keys",
+                    "own",
+                    "own_ai_key",
+                    "owners",
+                    "playlists",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your own key for real titles",
+        "tags": [
+          "Real titles"
+        ],
+        "x-mcp-http": "Keys are entered in the app, by the person they belong to."
+      }
+    },
+    "/api/title-settings/keys/{name}/models": {
+      "post": {
+        "description": "Asks the service now, with your own key. It happens every day by itself, and costs nothing.",
+        "operationId": "post_api_title_settings_keys_name_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai": {
+                      "description": "Whether an AI helps with what the free checks cannot tell.",
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "description": "The AI service that is asked for you. Empty: none.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "own": {
+                      "description": "The settings you have set yourself. The rest are the owner's, and change with them.",
+                      "items": {
+                        "enum": [
+                          "ai_when",
+                          "claude_effort",
+                          "claude_length",
+                          "claude_model",
+                          "format",
+                          "gemini_effort",
+                          "gemini_length",
+                          "gemini_model",
+                          "muse_effort",
+                          "muse_length",
+                          "muse_model",
+                          "openai_effort",
+                          "openai_length",
+                          "openai_model",
+                          "per_day",
+                          "service",
+                          "steps"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "own_ai_key": {
+                      "description": "Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do.",
+                      "type": "boolean"
+                    },
+                    "owners": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As the owner has them."
+                    },
+                    "playlists": {
+                      "description": "Those that differ from the usual, films and TV.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaylistTitles"
+                      },
+                      "type": "array"
+                    },
+                    "search_url": {
+                      "description": "The address of your own WebScraper.",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As they are for you: your own, and the owner's for the rest."
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today with your own key.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ai",
+                    "asks",
+                    "instructions",
+                    "keys",
+                    "own",
+                    "own_ai_key",
+                    "owners",
+                    "playlists",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List an AI service's models again",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/title-settings/keys/{name}/test": {
+      "post": {
+        "description": "Makes one small request with it. An AI service is asked one short question, with the model and settings that are set.",
+        "operationId": "post_api_title_settings_keys_name_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse",
+                "tmdb",
+                "omdb",
+                "youtube",
+                "search"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Empty when it works.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Test your own key for real titles",
         "tags": [
           "Real titles"
         ]
@@ -32870,10 +33783,61 @@
                       "description": "Whether an AI helps with what the free checks cannot tell.",
                       "type": "boolean"
                     },
+                    "asks": {
+                      "description": "The AI service that is asked for you. Empty: none.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
                     "instructions": {
                       "description": "Your own words for the AI.",
                       "maxLength": 4000,
                       "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "own": {
+                      "description": "The settings you have set yourself. The rest are the owner's, and change with them.",
+                      "items": {
+                        "enum": [
+                          "ai_when",
+                          "claude_effort",
+                          "claude_length",
+                          "claude_model",
+                          "format",
+                          "gemini_effort",
+                          "gemini_length",
+                          "gemini_model",
+                          "muse_effort",
+                          "muse_length",
+                          "muse_model",
+                          "openai_effort",
+                          "openai_length",
+                          "openai_model",
+                          "per_day",
+                          "service",
+                          "steps"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "own_ai_key": {
+                      "description": "Whether the AI is asked with your own key. Only then do your steps, daily limit and model settings count: with the owner's key, the owner's do.",
+                      "type": "boolean"
+                    },
+                    "owners": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As the owner has them."
                     },
                     "playlists": {
                       "description": "Those that differ from the usual, films and TV.",
@@ -32881,12 +33845,40 @@
                         "$ref": "#/components/schemas/PlaylistTitles"
                       },
                       "type": "array"
+                    },
+                    "search_url": {
+                      "description": "The address of your own WebScraper.",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/TitleSettings",
+                      "description": "As they are for you: your own, and the owner's for the rest."
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today with your own key.",
+                      "type": "integer"
                     }
                   },
                   "required": [
                     "ai",
+                    "asks",
                     "instructions",
-                    "playlists"
+                    "keys",
+                    "own",
+                    "own_ai_key",
+                    "owners",
+                    "playlists",
+                    "search_url",
+                    "settings",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
                   ],
                   "type": "object"
                 }
@@ -33218,7 +34210,7 @@
     },
     "/api/titles/{video_id}/find": {
       "post": {
-        "description": "Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
+        "description": "Takes every step again, with the AI if one is set up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
         "operationId": "post_api_titles_video_id_find",
         "parameters": [
           {
