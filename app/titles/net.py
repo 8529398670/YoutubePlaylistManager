@@ -24,6 +24,10 @@ LARGEST_REPLY = 4_000_000
 LONGEST_WAIT = 60.0
 
 
+# How much of an error is kept. YouTube gives its reason after 2000 bytes.
+MOST_ERROR_BYTES = 16_000
+
+
 class NetError( Exception ):
     """A call that gave no usable answer. status is 0 when there was no reply."""
 
@@ -203,10 +207,10 @@ def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: flo
             continue
         if status == 404:
             BREAKER.record( rests , True )
-            raise NetError( f"{host} has no such page" , 404 , data[ :2000 ] )
+            raise NetError( f"{host} has no such page" , 404 , data[ :MOST_ERROR_BYTES ] )
         if not 200 <= status <= 299:
             BREAKER.record( rests , bool( refusal ) and refusal in data )
-            raise NetError( f"{host} answered {status}" , status , data[ :2000 ] )
+            raise NetError( f"{host} answered {status}" , status , data[ :MOST_ERROR_BYTES ] )
         try:
             answer = json.loads( data )
         except ValueError:
