@@ -34,6 +34,9 @@ RUN_SECONDS = 45.0
 # another go.
 RULES = 3
 # How long to wait after a database could not be asked, times the tries so far.
+# After a database could not be asked: soon once, since most refusals are for
+# asking too much at a time, and then by the hour. The AI waits for the first.
+SOON = timedelta( minutes=10 )
 RETRY = timedelta( hours=1 )
 MOST_TRIES = 6
 # Seconds until Wikidata is asked again: after an answer, and after a refusal.
@@ -175,14 +178,14 @@ class Finder:
             take( answer , "text" )
             # A database that was down may still know.
             waits = bool( answer.trouble ) and not answer.sure and record[ "tries" ] < MOST_TRIES
-            record.update( databases=keyed( held ) , tries=record[ "tries" ] + 1 if waits else 0 , next_at=to_iso( utc_now() + ( record[ "tries" ] + 1 ) * RETRY ) if waits else "" )
+            record.update( databases=keyed( held ) , tries=record[ "tries" ] + 1 if waits else 0 , next_at=to_iso( utc_now() + ( record[ "tries" ] * RETRY if record[ "tries" ] else SOON ) ) if waits else "" )
         said: list[ str ] = []
         if record[ "status" ] != store.SURE and not record[ "read_comments" ]:
             said = self._comments( held , record )
             guesses = comments.guesses( said )
             if guesses:
                 take( find.find( title , description , seconds , databases , guesses ) , "comments" )
-        helper = self.helper( held , extra ) if record[ "status" ] != store.SURE and not record[ "asked_ai" ] and not record[ "next_at" ] and may_ask_ai else None
+        helper = self.helper( held , extra ) if record[ "status" ] != store.SURE and not record[ "asked_ai" ] and ( not record[ "next_at" ] or record[ "tries" ] > 1 ) and may_ask_ai else None
         if helper is not None and store.take_lookup( self.control , held[ "per_day" ] ):
             try:
                 told = agent.ask( helper , databases , title , description , row.get( "channel_title" ) or "" , seconds , said )

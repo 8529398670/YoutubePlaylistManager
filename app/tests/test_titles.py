@@ -431,6 +431,17 @@ class AskingTests( TitlesTestCase ):
         self.run_job()
         self.assertEqual( len( self.asked ) , 1 )
 
+    def test_it_waits_once_for_a_database_that_is_down( self ) -> None:
+        self.databases.down = True
+        self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( len( self.asked ) , 0 )
+        record = store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ]
+        store.save_found( self.store , { **record , "next_at": to_iso( utc_now() ) } )
+        self.run_job()
+        self.assertEqual( len( self.asked ) , 1 )
+
     def test_an_answer_no_database_has_is_for_review( self ) -> None:
         self.told = agent.Said( "A Film That Is Not There" , 1940 , confident=True )
         self.video( "vvvvvvvvvv1" , "A tale of love" )
