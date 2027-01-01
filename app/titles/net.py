@@ -101,7 +101,32 @@ class Breaker:
             self.failures[ host ] = ( count , time.monotonic() + self.rest )
 
 
+class Addresses:
+    """DNS, with its answers remembered for a few minutes: one video can take
+    ten requests to the same few hosts, and a lookup can take seconds."""
+
+    KEPT = 300.0
+    MOST = 100
+
+    def __init__( self ) -> None:
+        self.known: dict[ tuple[ str , int ] , tuple[ float , Any ] ] = {}
+        self.lock = threading.Lock()
+
+    def __call__( self , host: str , port: int ) -> Any:
+        with self.lock:
+            until , found = self.known.get( ( host , port ) , ( 0.0 , None ) )
+        if time.monotonic() < until:
+            return found
+        found = socket.getaddrinfo( host , port , type=socket.SOCK_STREAM )
+        with self.lock:
+            if len( self.known ) >= self.MOST:
+                self.known.clear()
+            self.known[ ( host , port ) ] = ( time.monotonic() + self.KEPT , found )
+        return found
+
+
 PACE = Pace()
+ADDRESSES = Addresses()
 BREAKER = Breaker()
 
 
@@ -118,7 +143,7 @@ def request( method: str , url: str , headers: dict[ str , str ] | None = None ,
         connection = http.client.HTTPSConnection( parts.hostname or "" , parts.port , timeout=timeout , context=ssl.create_default_context() )
     else:
         connection = http.client.HTTPConnection( parts.hostname or "" , parts.port , timeout=timeout )
-    connection._create_connection = webhooks._guarded_dialler( allow_private )  # type: ignore[attr-defined]
+    connection._create_connection = webhooks._guarded_dialler( allow_private , ADDRESSES )  # type: ignore[attr-defined]
 
     def hang_up() -> None:
         if connection.sock is not None:

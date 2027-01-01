@@ -129,6 +129,21 @@ class JudgingTests( unittest.TestCase ):
         self.assertFalse( found( "Petticoat Junction (1963)" , "" , 25 , SHOW_FILM ).sure )
 
 
+class AddressTests( unittest.TestCase ):
+    def test_an_address_is_looked_up_once_and_still_checked( self ) -> None:
+        asked: list[ str ] = []
+
+        def getaddrinfo( host: str , port: int , **_: Any ) -> Any:
+            asked.append( host )
+            return [ ( 2 , 1 , 6 , "" , ( "127.0.0.1" , port ) ) ]
+
+        with mock.patch.object( net , "ADDRESSES" , net.Addresses() ) , mock.patch( "socket.getaddrinfo" , getaddrinfo ):
+            for _ in range( 2 ):
+                with self.assertRaises( net.NetError ):
+                    net.request( "GET" , "https://films.example.com/" )
+        self.assertEqual( asked , [ "films.example.com" ] )
+
+
 class AiTests( unittest.TestCase ):
     """Each service is asked, calls a tool, gets its result, and answers."""
 

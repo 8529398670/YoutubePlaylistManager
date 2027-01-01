@@ -114,13 +114,14 @@ def sign( secret: str , timestamp: int , body: str ) -> str:
     return f"t={timestamp},v1={encryption.hmac_sha256_hex(secret, f'{timestamp}.{body}')}"
 
 
-def _guarded_dialler( allow_private: bool ) -> Callable[ ... , socket.socket ]:
-    """socket.create_connection, with the check on each address DNS gives."""
+def _guarded_dialler( allow_private: bool , resolve: Callable[ [ str , int ] , Any ] | None = None ) -> Callable[ ... , socket.socket ]:
+    """socket.create_connection, with the check on each address DNS gives.
+    resolve is asked instead of DNS, for a caller that remembers its answers."""
 
     def dial( address: tuple[ str , int ] , timeout: float | None = None , source_address: Any = None ) -> socket.socket:
         host , port = address
         failure: OSError = OSError( "the address could not be resolved" )
-        for family , kind , protocol , _ , target in socket.getaddrinfo( host , port , type=socket.SOCK_STREAM ):
+        for family , kind , protocol , _ , target in resolve( host , port ) if resolve else socket.getaddrinfo( host , port , type=socket.SOCK_STREAM ):
             if not allow_private and blocked( target[ 0 ] ):
                 failure = PrivateTargetError()
                 continue
