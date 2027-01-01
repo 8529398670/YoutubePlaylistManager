@@ -14,6 +14,7 @@ from app.titles import clean , net
 ADDRESS = "https://www.googleapis.com/youtube/v3/commentThreads?"
 MOST = 20
 LONGEST = 500
+DISABLED = b"commentsDisabled"
 NAMED = re.compile( r"\b(?:title|movie|film|name|called|it'?s|this is|original(?:ly)?|known as|aka)\b" , re.IGNORECASE )
 
 
@@ -26,9 +27,9 @@ def fetch( key: str , video: str ) -> list[ str ]:
     quota."""
     asked = urlencode( { "part": "snippet" , "videoId": video , "order": "relevance" , "textFormat": "plainText" , "maxResults": MOST } )
     try:
-        answer: Any = net.get_json( ADDRESS + asked , { "X-Goog-Api-Key": key } )
+        answer: Any = net.get_json( ADDRESS + asked , { "X-Goog-Api-Key": key } , refusal=DISABLED )
     except net.NetError as error:
-        if error.status == 404 or b"commentsDisabled" in error.body:
+        if error.status == 404 or DISABLED in error.body:
             raise NoComments() from None
         raise
     out = []

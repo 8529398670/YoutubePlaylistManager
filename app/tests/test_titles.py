@@ -258,6 +258,13 @@ class ModelTests( unittest.TestCase ):
         self.assertEqual( ( after[ "list" ] , after[ "error" ] , models.automatic( ai.MUSE , after ) , models.is_due( after ) ) , ( before[ "list" ] , "no reply" , "muse-spark-1.4" , False ) )
         self.assertTrue( models.is_due( None ) )
 
+    def test_videos_without_comments_do_not_rest_youtube( self ) -> None:
+        body = b'{"error":{"errors":[{"reason":"commentsDisabled"}]}}'
+        with mock.patch.object( net , "request" , lambda *_ , **__: ( 403 , {} , body ) ) , mock.patch.object( net , "BREAKER" , net.Breaker() ) , mock.patch.object( net , "PACE" ):
+            for _ in range( 5 ):
+                with self.assertRaises( comments.NoComments ):
+                    comments.fetch( "k" , "vvvvvvvvvv1" )
+
     def test_a_refused_key_rests_nobody_elses( self ) -> None:
         with mock.patch.object( net , "request" , lambda *_ , **__: ( 401 , {} , b"{}" ) ) , mock.patch.object( net , "BREAKER" , net.Breaker() ) , mock.patch.object( net , "PACE" ):
             for _ in range( 4 ):

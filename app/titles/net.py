@@ -178,9 +178,10 @@ def request( method: str , url: str , headers: dict[ str , str ] | None = None ,
         connection.close()
 
 
-def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: float = TIMEOUT_SECONDS , tries: int = 2 ) -> Any:
+def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: float = TIMEOUT_SECONDS , tries: int = 2 , refusal: bytes = b"" ) -> Any:
     """The JSON at an address, or NetError. Never names the address in the
-    error, since a database's key can be part of it."""
+    error, since a database's key can be part of it. refusal is in an error
+    that is an answer, and no sign that the host is in trouble."""
     host , rests = urlsplit( url ).hostname or "" , whose( url , headers )
     if BREAKER.is_open( rests ):
         raise NetError( f"{host} is resting after failures" )
@@ -204,7 +205,7 @@ def get_json( url: str , headers: dict[ str , str ] | None = None , timeout: flo
             BREAKER.record( rests , True )
             raise NetError( f"{host} has no such page" , 404 , data[ :2000 ] )
         if not 200 <= status <= 299:
-            BREAKER.record( rests , False )
+            BREAKER.record( rests , bool( refusal ) and refusal in data )
             raise NetError( f"{host} answered {status}" , status , data[ :2000 ] )
         try:
             answer = json.loads( data )
