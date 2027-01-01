@@ -35,7 +35,7 @@ from app.models import credentials , login_tokens , users
 from app.models import api_keys
 from app.models import portal
 from app.models import invite_links
-from app.titles import store as titles
+from app.titles import ai , store as titles
 
 USAGE = """manage -- account administration for YouTube Playlist Manager
 
@@ -57,6 +57,7 @@ Usage:
   transfer-owner  --user-id 3           make another enabled admin the owner
   list-keys       [--user-id 3]         API keys, whose they are, when last used
   create-key      --user-id 3 --name "CI" [--role admin|user|viewer] [--days 90]
+  import-ai-keys                        read AI keys as JSON on standard input, for Real titles
   import-title-keys                     read a MediaTracker config.yaml on standard input and
                                         keep its TMDB and OMDb keys, for finding real titles
   revoke-key      --key-id abc123       kill one API key now, keep its record
@@ -228,6 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument( "--new-key-file" , default="" , help="the new key, for docker/rotate-key.sh; empty means make one" )
     p.add_argument( "--yes" , action="store_true" , help="confirm: everyone has to sign in again" )
 
+    commands.add_parser( "import-ai-keys" , help="take AI keys, as JSON {service: key}, on standard input (scripts/copy_ai_keys.sh)" )
     commands.add_parser( "import-title-keys" , help="take the TMDB and OMDb keys from a MediaTracker config.yaml on standard input" )
 
     commands.add_parser( "paths" , help="where this app keeps its state" )
@@ -330,10 +332,10 @@ def run( arguments: list[ str ] ) -> None:
 
         # Container-wide: they take no scope, so a server with several
         # instances needs no --instance for them.
-        if args.command in ( "list-instances" , "backup" , "import-title-keys" ):
+        if args.command in ( "list-instances" , "backup" , "import-title-keys" , "import-ai-keys" ):
             print( f"[manage] databases in {cfg.app_dir}" , file=sys.stderr )
             try:
-                { "list-instances": command_list_instances , "backup": command_backup , "import-title-keys": command_import_title_keys }[ args.command ]( manager , cfg , args )
+                { "list-instances": command_list_instances , "backup": command_backup , "import-title-keys": command_import_title_keys , "import-ai-keys": command_import_ai_keys }[ args.command ]( manager , cfg , args )
             except ( backup.BackupError , instances.InstanceError ) as error:
                 raise ManageError( str( error ) ) from None
             return
@@ -428,6 +430,19 @@ def command_import_title_keys( manager: instances.Manager , cfg: config.Config ,
         raise ManageError( "no providers.tmdb_api_key or providers.omdb_api_key in it" )
     titles.set_settings( manager.control , {} , found )
     print( "Saved: " + ", ".join( name.upper() for name in found ) )
+
+
+def command_import_ai_keys( manager: instances.Manager , cfg: config.Config , args: argparse.Namespace ) -> None:
+    """As above: neither printed nor taken as arguments."""
+    try:
+        given = json.loads( sys.stdin.read( 100_000 ) )
+        found = { name: given[ name ].strip() for name in ai.SERVICES if isinstance( given.get( name ) , str ) and given[ name ].strip() }
+    except ( ValueError , AttributeError ):
+        raise ManageError( "that is not a list of AI keys" ) from None
+    if not found or any( len( key ) > 400 or not key.isprintable() or " " in key for key in found.values() ):
+        raise ManageError( "no usable key for " + ", ".join( ai.SERVICES ) )
+    titles.set_settings( manager.control , {} , found )
+    print( "Saved: " + ", ".join( found ) )
 
 
 def command_bootstrap_admin( store: db.Store , cfg: config.Config , args: argparse.Namespace ) -> None:

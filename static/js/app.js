@@ -375,7 +375,7 @@ const App = {
       WatchHistory.init();
       Insights.init();
       Titles.init();
-      TitlesScreen.init();
+      TitlesScreen.init( me );
       DataImport.init();
       loading.push( Connections.init( me ) );
       Mcp.init( me );

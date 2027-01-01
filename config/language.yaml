@@ -1154,6 +1154,7 @@ titles:
   tab_review_count: "To review ({count})"
   tab_changed_count: "Changed ({count})"
   tab_missing_count: "Not found ({count})"
+  setup_button: "AI keys and settings"
   waiting: "Still to be looked up: {count}."
   empty_review: "Nothing to review."
   empty_changed: "No title was changed yet."

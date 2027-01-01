@@ -6,8 +6,13 @@ const TitlesScreen = {
   SHOWS: [ "review" , "changed" , "missing" ],
   show: "review",
 
-  init() {
+  init( me ) {
     Dom.show( Dom.get( "titles-panel" ) , true );
+    // The keys are on the owner's own screen, which an instance does not show.
+    if ( me.kind === "owner" || me.is_owner ) {
+      Dom.show( Dom.get( "titles-setup-row" ) , true );
+      Dom.onPress( Dom.get( "titles-setup-button" ) , () => ( me.scope === "c" ? Nav.go( "/owner/titles" ) : Instances.handOff( Api.backToControl() , "/owner/titles" ) ) );
+    }
     Dom.get( "titles-tabs" ).replaceChildren( ...this.SHOWS.map( ( show ) => Dom.el( "button" , {
       class: "btn btn-outline-secondary",
       attrs: { type: "button" , "data-show": show , "aria-pressed": String( show === this.show ) },

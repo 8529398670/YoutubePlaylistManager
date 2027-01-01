@@ -660,6 +660,19 @@ class OwnerTests( TitlesTestCase ):
         self.assertEqual( ( store.key_of( self.control , "tmdb" ) , store.key_of( self.control , "omdb" ) ) , ( "tmdb-1" , "omdb-1" ) )
         self.assertNotIn( "tmdb-1" , said.getvalue() )
 
+    def test_ai_keys_are_taken_over( self ) -> None:
+        def take( text: str ) -> str:
+            with mock.patch( "sys.stdin" , io.StringIO( text ) ) , mock.patch( "sys.stdout" , io.StringIO() ) as said:
+                manage.command_import_ai_keys( self.app.state.instances , None , None )  # type: ignore[arg-type]
+            return said.getvalue()
+
+        said = take( '{"openai": "openai-key-1", "gemini": "gemini-key-1", "fal": "fal-key-1"}' )
+        self.assertEqual( ( store.key_of( self.control , "openai" ) , store.key_of( self.control , "gemini" ) , store.key_of( self.control , "claude" ) ) , ( "openai-key-1" , "gemini-key-1" , "" ) )
+        self.assertNotIn( "key-1" , said )
+        for wrong in ( "" , "[]" , "{}" , '{"openai": "a b"}' ):
+            with self.assertRaises( manage.ManageError ):
+                take( wrong )
+
 
 if __name__ == "__main__":
     unittest.main()
