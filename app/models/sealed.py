@@ -10,6 +10,7 @@ from typing import Callable
 from app.core import encryption
 from app.core.db import Record
 from app.core.db import BUCKET_FILES
+from app.core.db import BUCKET_MEDIA_TRACKERS , BUCKET_TITLE_SETTINGS
 from app.core.db import BUCKET_NOTICES
 from app.core.db import BUCKET_USERS
 from app.core.db import BUCKET_WEBHOOKS
@@ -24,6 +25,8 @@ SEALED_FIELDS: dict[ str , dict[ str , str ] ] = {
     BUCKET_FILES: { "key": encryption.PURPOSE_FILES } ,
     BUCKET_YT_CLIENT: { "secret": encryption.PURPOSE_YOUTUBE } ,
     BUCKET_NOTICES: { each: encryption.PURPOSE_NOTICES for each in ( "pushover_user" , "pushover_token" , "ipb_user" , "ipb_token" ) } ,
+    BUCKET_TITLE_SETTINGS: { each + "_key": encryption.PURPOSE_TITLES for each in ( "claude" , "openai" , "gemini" , "muse" , "tmdb" , "omdb" , "youtube" , "search" ) } ,
+    BUCKET_MEDIA_TRACKERS: { "key": encryption.PURPOSE_TITLES } ,
     BUCKET_YT_ACCOUNTS: { "token": encryption.PURPOSE_YOUTUBE } ,
 }
 

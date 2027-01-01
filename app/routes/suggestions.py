@@ -22,6 +22,7 @@ from app.playlists import apply , rules , runs , trends
 from app.playlists.job import TOPIC , of_person
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Refused , get_store
+from app.routes.library import RealTitle , with_real_titles
 from app.routes.lists import change
 from app.routes.managed import Reason , RunRow , VideoID , run_row
 from app.youtube.client import ApiError
@@ -79,6 +80,7 @@ class Suggestion( Reply ):
     published_at: Annotated[ str , Meta( description="Empty when it is not known." ) ]
     thumbnail: str
     reason: Reason
+    real: Annotated[ RealTitle | None , Meta( description="Set when title is the real title of a film or TV episode, and not what the uploader called it." ) ] = None
 
 
 class Target( Reply ):
@@ -137,8 +139,9 @@ def list_suggestions( request: Request ) -> TodayReply:
     picks = [ pick for pick in apply.candidates( store , user_id , watching , now , dropped=dropped ) if pick.video not in offered ][ :MOST ]
     rows = catalog.videos( pick.video for pick in picks )
     uploads = [ _suggestion( pick.video , pick.title , rows[ pick.video ][ "channel_title" ] or "" , pick.duration , rows[ pick.video ][ "published_at" ] , pick.reason ) for pick in picks if pick.video in rows ]
+    shown = with_real_titles( request , [ *homepage , *uploads ] )
     return TodayReply(
-        homepage=homepage , uploads=uploads , homepage_at=max( ( record[ "last_at" ] for record in seen ) , default=None ) , history_fresh=apply.is_fresh( store , user_id , now ) ,
+        homepage=[ shown[ each.id ] for each in homepage ] , uploads=[ shown[ each.id ] for each in uploads ] , homepage_at=max( ( record[ "last_at" ] for record in seen ) , default=None ) , history_fresh=apply.is_fresh( store , user_id , now ) ,
         playlists=[ Target( playlist_id=each.playlist_id , title=mine[ each.playlist_id ].title , main=each.main , homepage=each.rules.homepage , waiting=each.waiting ) for each in managed if each.playlist_id in mine ] ,
         runs=[ run_row( run , mine[ run.playlist_id ].title ) for run in runs.of_person( store , user_id ) if run.playlist_id in mine and ( run.changes or run.refused ) ][ :RUNS ] ,
     )

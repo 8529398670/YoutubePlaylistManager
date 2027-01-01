@@ -26,6 +26,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import yaml
+
 from app.core import bootstrap , config , db , instances , restore_instance , rotate , server_lock
 from app.core import backup
 from app.core import logs
@@ -33,6 +35,7 @@ from app.models import credentials , login_tokens , users
 from app.models import api_keys
 from app.models import portal
 from app.models import invite_links
+from app.titles import store as titles
 
 USAGE = """manage -- account administration for YouTube Playlist Manager
 
@@ -54,6 +57,8 @@ Usage:
   transfer-owner  --user-id 3           make another enabled admin the owner
   list-keys       [--user-id 3]         API keys, whose they are, when last used
   create-key      --user-id 3 --name "CI" [--role admin|user|viewer] [--days 90]
+  import-title-keys                     read a MediaTracker config.yaml on standard input and
+                                        keep its TMDB and OMDb keys, for finding real titles
   revoke-key      --key-id abc123       kill one API key now, keep its record
   delete-key      --key-id abc123       kill one API key now and remove its record
   create-invite   --user-id 1 --label "Book club" [--uses 10] [--days 30]
@@ -223,6 +228,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument( "--new-key-file" , default="" , help="the new key, for docker/rotate-key.sh; empty means make one" )
     p.add_argument( "--yes" , action="store_true" , help="confirm: everyone has to sign in again" )
 
+    commands.add_parser( "import-title-keys" , help="take the TMDB and OMDb keys from a MediaTracker config.yaml on standard input" )
+
     commands.add_parser( "paths" , help="where this app keeps its state" )
 
     p = commands.add_parser( "logs" , help="the activity log: days, or one day's entries" )
@@ -323,10 +330,10 @@ def run( arguments: list[ str ] ) -> None:
 
         # Container-wide: they take no scope, so a server with several
         # instances needs no --instance for them.
-        if args.command in ( "list-instances" , "backup" ):
+        if args.command in ( "list-instances" , "backup" , "import-title-keys" ):
             print( f"[manage] databases in {cfg.app_dir}" , file=sys.stderr )
             try:
-                { "list-instances": command_list_instances , "backup": command_backup }[ args.command ]( manager , cfg , args )
+                { "list-instances": command_list_instances , "backup": command_backup , "import-title-keys": command_import_title_keys }[ args.command ]( manager , cfg , args )
             except ( backup.BackupError , instances.InstanceError ) as error:
                 raise ManageError( str( error ) ) from None
             return
@@ -406,6 +413,21 @@ def require_user( store: db.Store , user_id: int ) -> users.User:
     if user is None:
         raise ManageError( f"no user with id {user_id}" )
     return user
+
+
+def command_import_title_keys( manager: instances.Manager , cfg: config.Config , args: argparse.Namespace ) -> None:
+    """The keys are neither printed nor taken as arguments, which a list of
+    processes would show."""
+    try:
+        providers = ( yaml.safe_load( sys.stdin.read( 1_000_000 ) ) or {} ).get( "providers" ) or {}
+        keys = { name: str( providers.get( name + "_api_key" ) or "" ).strip() for name in ( "tmdb" , "omdb" ) }
+    except ( yaml.YAMLError , AttributeError ):
+        raise ManageError( "that is not a MediaTracker config.yaml" ) from None
+    found = { name: key for name , key in keys.items() if key and len( key ) <= 400 }
+    if not found:
+        raise ManageError( "no providers.tmdb_api_key or providers.omdb_api_key in it" )
+    titles.set_settings( manager.control , {} , found )
+    print( "Saved: " + ", ".join( name.upper() for name in found ) )
 
 
 def command_bootstrap_admin( store: db.Store , cfg: config.Config , args: argparse.Namespace ) -> None:

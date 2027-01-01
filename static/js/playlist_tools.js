@@ -13,6 +13,7 @@ const PlaylistTools = {
     Dom.onPress( Dom.get( "playlist-add" ) , () => this.addLinks() );
     Dom.onPress( Dom.get( "playlist-edit" ) , () => this.edit() );
     Dom.onPress( Dom.get( "playlist-cover" ) , () => this.cover() );
+    Dom.onPress( Dom.get( "playlist-titles" ) , () => this.titles() );
     Dom.onPress( Dom.get( "playlist-sort" ) , () => this.sort() );
     Dom.onPress( Dom.get( "playlist-tidy" ) , () => this.tidy() );
     Dom.onPress( Dom.get( "playlist-split" ) , () => this.split() );
@@ -143,6 +144,19 @@ const PlaylistTools = {
       fields: this.detailFields( this.now ),
       save: ( values ) => Api.editPlaylist( id , values ),
     } );
+  },
+
+  // Whether it shows real titles for films and TV. Not an edit on YouTube.
+  async titles() {
+    const id = this.now.id;
+    const mode = await Titles.modeOf( id );
+    if ( mode === null ) return;
+    const saved = await Dom.form( {
+      title: I18n.get( "titles.mode_label" ),
+      fields: [ Titles.modeField( mode ) ],
+      save: ( values ) => Api.setPlaylistTitles( id , values.titles_mode ),
+    } );
+    if ( saved ) Dom.toast( I18n.get( "ui.saved" ) , "ok" );
   },
 
   // Not an edit in the queue, so there is no undo to offer.

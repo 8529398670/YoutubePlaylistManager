@@ -99,6 +99,16 @@ BUCKET_VOLUMES = "volumes"
 BUCKET_NOTICES = "notices"
 BUCKET_NOTICE_OUTBOX = "notice_outbox"
 BUCKET_PLAYING = "playing"
+# What each video really is, what each person said about titles, the keys it
+# takes, and the lookups made per day. See app/titles/store.py.
+BUCKET_TITLES = "titles"
+BUCKET_TITLE_PEOPLE = "title_people"
+BUCKET_TITLE_SETTINGS = "title_settings"
+BUCKET_TITLE_USE = "title_use"
+# Each person's MediaTracker, and what they finished that it has to hear. See
+# app/titles/media_tracker.py.
+BUCKET_MEDIA_TRACKERS = "media_trackers"
+BUCKET_MEDIA_OUTBOX = "media_outbox"
 # What a person watched, day by day. See app/library/history.py.
 BUCKET_HISTORY = "history"
 # How far each person's history is known to have no gaps.
@@ -149,6 +159,12 @@ BUCKETS = (
     BUCKET_NOTICES ,
     BUCKET_NOTICE_OUTBOX ,
     BUCKET_PLAYING ,
+    BUCKET_TITLES ,
+    BUCKET_TITLE_PEOPLE ,
+    BUCKET_TITLE_SETTINGS ,
+    BUCKET_TITLE_USE ,
+    BUCKET_MEDIA_TRACKERS ,
+    BUCKET_MEDIA_OUTBOX ,
     BUCKET_HISTORY ,
     BUCKET_HISTORY_COMPLETE ,
     BUCKET_HISTORY_HEARD ,

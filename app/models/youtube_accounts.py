@@ -190,6 +190,8 @@ def sweep( store: Store ) -> int:
     from app.lists import store as lists
     from app.mixes import kinds
     from app.models import notices
+    from app.titles import media_tracker
+    from app.titles import store as titles
 
     now = utc_now()
     removed = store.delete_where( BUCKET_YT_STATES , lambda _ , record: from_iso( record[ "expires_at" ] ) <= now )
@@ -203,5 +205,5 @@ def sweep( store: Store ) -> int:
             notices.forget_tx( tx , user_id )
             sessions.forget_tx( tx , user_id )
         removed += 1
-    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + schedules.sweep( store ) + skips.sweep( store ) + kinds.sweep( store ) + volumes.sweep( store )
+    removed += watched.sweep( store ) + places.sweep( store ) + history.sweep( store ) + suggestions.sweep( store ) + lists.sweep( store ) + schedules.sweep( store ) + skips.sweep( store ) + kinds.sweep( store ) + volumes.sweep( store ) + titles.sweep( store ) + media_tracker.sweep( store )
     return removed

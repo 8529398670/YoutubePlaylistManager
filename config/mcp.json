@@ -101,6 +101,10 @@
     },
     {
       "reason": "Keys are entered in the app, by the person they belong to.",
+      "route": "POST /api/media-tracker"
+    },
+    {
+      "reason": "Keys are entered in the app, by the person they belong to.",
       "route": "POST /api/notices/keys/{service}"
     },
     {
@@ -3521,6 +3525,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Look a video's title up again"
+      },
+      "description": "Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "find_title",
+      "route": "POST /api/titles/{video_id}/find",
+      "title": "Look a video's title up again"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Take back a no"
       },
       "description": "Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.",
@@ -3619,6 +3650,24 @@
       "name": "get_managed",
       "route": "GET /api/playlists/{playlist_id}/managed",
       "title": "A playlist's rules"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your MediaTracker"
+      },
+      "description": "Whether the films and TV episodes you finish are marked watched in your MediaTracker, and what became of the last ones.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_media_tracker",
+      "route": "GET /api/media-tracker",
+      "title": "Your MediaTracker"
     },
     {
       "adminOnly": false,
@@ -3813,6 +3862,51 @@
       "name": "get_playlist",
       "route": "GET /api/playlists/{playlist_id}",
       "title": "Show a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show a video's real title"
+      },
+      "description": "What the app found for one video, and why it thinks so.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_title",
+      "route": "GET /api/titles/{video_id}",
+      "title": "Show a video's real title"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your settings for real titles"
+      },
+      "description": "Your words for the AI, and which playlists show real titles for every video or for none.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_title_settings",
+      "route": "GET /api/title-settings",
+      "title": "Your settings for real titles"
     },
     {
       "adminOnly": false,
@@ -4467,6 +4561,47 @@
       "name": "list_team",
       "route": "GET /api/team",
       "title": "List team"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List real titles"
+      },
+      "description": "The films and TV in your playlists by what the app found about their real titles: those to review, those shown under a real title, or those it found nothing for.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "show": {
+            "default": "review",
+            "description": "review: found but not sure, for you to say. changed: shown under a real title, newest first. missing: nothing found.",
+            "enum": [
+              "review",
+              "changed",
+              "missing"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_titles",
+      "route": "GET /api/titles",
+      "title": "List real titles"
     },
     {
       "adminOnly": false,
@@ -5269,6 +5404,33 @@
       "name": "restore_to_own_playlist",
       "route": "POST /api/lists/{name}/items/restore",
       "title": "Put videos back in a playlist of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Send a title to MediaTracker again"
+      },
+      "description": "For one that failed, that was not in the library, or that you had put back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "retry_media_tracker",
+      "route": "POST /api/media-tracker/{video_id}/retry",
+      "title": "Send a title to MediaTracker again"
     },
     {
       "adminOnly": false,
@@ -6132,6 +6294,43 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Set real titles for a playlist"
+      },
+      "description": "Whether a playlist shows real titles for its films and TV, for every video, or not at all.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "description": "Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed.",
+            "enum": [
+              "",
+              "all",
+              "off"
+            ],
+            "type": "string"
+          },
+          "playlist": {
+            "description": "The id or address of one of your own playlists or of one on YouTube.",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "playlist"
+        ],
+        "type": "object"
+      },
+      "name": "set_playlist_titles",
+      "route": "POST /api/title-settings/playlists/{playlist}",
+      "title": "Set real titles for a playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change your keyboard shortcuts"
       },
       "description": "Replace your changed keyboard shortcuts: action name to binding, such as \"search\": \"Mod+K\" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.",
@@ -6394,6 +6593,80 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say what a video's title is"
+      },
+      "description": "Only for you, and nothing changes on YouTube. A typed title is looked up, so that it gets its official name, year and links; when no database has it, it stays as you typed it. The app never overwrites it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "exact": {
+            "description": "Keep the title just as it is typed, without looking it up.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "For typed: the title, with the year or S1 E2 if you know it, or an IMDb link.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "use": {
+            "description": "typed: the title sent. found: what the app found, though it was not sure. youtube: YouTube's title. app: leave it to the app again.",
+            "enum": [
+              "typed",
+              "found",
+              "youtube",
+              "app"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use",
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "set_title",
+      "route": "POST /api/titles/{video_id}",
+      "title": "Say what a video's title is"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set your words for the AI"
+      },
+      "description": "Read with the owner's own, when the AI looks up a video you have.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "instructions": {
+            "description": "Your own words for the AI.",
+            "maxLength": 4000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "instructions"
+        ],
+        "type": "object"
+      },
+      "name": "set_title_settings",
+      "route": "POST /api/title-settings",
+      "title": "Set your words for the AI"
     },
     {
       "adminOnly": false,
@@ -6880,6 +7153,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Test your MediaTracker"
+      },
+      "description": "Reads one title from its library. Nothing is changed there.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "test_media_tracker",
+      "route": "POST /api/media-tracker/test",
+      "title": "Test your MediaTracker"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Clean up a playlist"
       },
       "description": "Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.",
@@ -7019,6 +7310,33 @@
       "name": "undo_edit",
       "route": "POST /api/edits/{edit_id}/undo",
       "title": "Undo an edit"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Put a title back in MediaTracker"
+      },
+      "description": "Makes it there what it was before you finished it here.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "The video's id.",
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "undo_media_tracker",
+      "route": "POST /api/media-tracker/{video_id}/undo",
+      "title": "Put a title back in MediaTracker"
     },
     {
       "adminOnly": false,

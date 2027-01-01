@@ -22,9 +22,11 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Find on YouTube](#find-on-youtube)
 - [Instances](#instances)
 - [Managed playlists](#managed-playlists)
+- [MediaTracker](#mediatracker)
 - [Notifications](#notifications)
 - [Own playlists](#own-playlists)
 - [Playlist editing](#playlist-editing)
+- [Real titles](#real-titles)
 - [Today](#today)
 - [Watch progress](#watch-progress)
 - [Your channel](#your-channel)
@@ -5776,6 +5778,165 @@ Puts back what a refresh removed, in its old place, and takes out what it added,
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+## MediaTracker
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/media-tracker`](#get-apimedia-tracker) | Your MediaTracker | browser session or API key, anyone signed in |
+| POST | [`/api/media-tracker`](#post-apimedia-tracker) | Set up your MediaTracker | browser session or API key, anyone signed in |
+| POST | [`/api/media-tracker/test`](#post-apimedia-trackertest) | Test your MediaTracker | browser session or API key, anyone signed in |
+| POST | [`/api/media-tracker/{video_id}/retry`](#post-apimedia-trackervideo_idretry) | Send a title to MediaTracker again | browser session or API key, anyone signed in |
+| POST | [`/api/media-tracker/{video_id}/undo`](#post-apimedia-trackervideo_idundo) | Put a title back in MediaTracker | browser session or API key, anyone signed in |
+
+### GET /api/media-tracker
+
+Your MediaTracker
+
+Whether the films and TV episodes you finish are marked watched in your MediaTracker, and what became of the last ones.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_media_tracker`](mcp.md#get_media_tracker) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the last one did not arrive. Empty: it did. |
+| `key_set` | boolean | yes |  | Whether a key is set. It is never shown. |
+| `on` | boolean | yes |  | Whether what you finish is marked there. |
+| `recent` | array of [`MediaTrackerRow`](#mediatrackerrow) | yes |  | The last 50, newest first. |
+| `since` | string (date-time) or null | yes |  | Only what is finished after this counts. |
+| `url` | string | yes |  | Its address. |
+
+### POST /api/media-tracker
+
+Set up your MediaTracker
+
+What is left out stays. The key is stored encrypted and never shown again. Only what you finish from now on is marked.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Keys are entered in the app, by the person they belong to. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string or null | no |  | An API key made there, on your own account. Empty forgets it. |
+| `on` | boolean or null | no |  |  |
+| `url` | string or null | no | at most 500 characters | Such as https://media.example.com. Another address needs its key too. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the last one did not arrive. Empty: it did. |
+| `key_set` | boolean | yes |  | Whether a key is set. It is never shown. |
+| `on` | boolean | yes |  | Whether what you finish is marked there. |
+| `recent` | array of [`MediaTrackerRow`](#mediatrackerrow) | yes |  | The last 50, newest first. |
+| `since` | string (date-time) or null | yes |  | Only what is finished after this counts. |
+| `url` | string | yes |  | Its address. |
+
+### POST /api/media-tracker/test
+
+Test your MediaTracker
+
+Reads one title from its library. Nothing is changed there.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`test_media_tracker`](mcp.md#test_media_tracker) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Empty when it works. |
+
+### POST /api/media-tracker/{video_id}/retry
+
+Send a title to MediaTracker again
+
+For one that failed, that was not in the library, or that you had put back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`retry_media_tracker`](mcp.md#retry_media_tracker) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the last one did not arrive. Empty: it did. |
+| `key_set` | boolean | yes |  | Whether a key is set. It is never shown. |
+| `on` | boolean | yes |  | Whether what you finish is marked there. |
+| `recent` | array of [`MediaTrackerRow`](#mediatrackerrow) | yes |  | The last 50, newest first. |
+| `since` | string (date-time) or null | yes |  | Only what is finished after this counts. |
+| `url` | string | yes |  | Its address. |
+
+### POST /api/media-tracker/{video_id}/undo
+
+Put a title back in MediaTracker
+
+Makes it there what it was before you finished it here.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`undo_media_tracker`](mcp.md#undo_media_tracker) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the last one did not arrive. Empty: it did. |
+| `key_set` | boolean | yes |  | Whether a key is set. It is never shown. |
+| `on` | boolean | yes |  | Whether what you finish is marked there. |
+| `recent` | array of [`MediaTrackerRow`](#mediatrackerrow) | yes |  | The last 50, newest first. |
+| `since` | string (date-time) or null | yes |  | Only what is finished after this counts. |
+| `url` | string | yes |  | Its address. |
+
 ## Notifications
 
 | Method | Path | Summary | Who may call |
@@ -7908,6 +8069,356 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 | `edit` | [`Edit`](#edit) or null | yes |  | Null when nothing had to change, or for a preview. |
 | `plan` | [`EditPlan`](#editplan) or null | no |  | For a preview. |
 
+## Real titles
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/owner/titles`](#get-apiownertitles) | Settings for real titles | browser session only, the owner |
+| POST | [`/api/owner/titles`](#post-apiownertitles) | Change the settings for real titles | browser session only, the owner |
+| POST | [`/api/owner/titles/keys/{name}`](#post-apiownertitleskeysname) | Set a key for real titles | browser session only, the owner |
+| POST | [`/api/owner/titles/keys/{name}/test`](#post-apiownertitleskeysnametest) | Test a key for real titles | browser session only, the owner |
+| GET | [`/api/title-settings`](#get-apititle-settings) | Your settings for real titles | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings`](#post-apititle-settings) | Set your words for the AI | browser session or API key, anyone signed in |
+| POST | [`/api/title-settings/playlists/{playlist}`](#post-apititle-settingsplaylistsplaylist) | Set real titles for a playlist | browser session or API key, anyone signed in |
+| GET | [`/api/titles`](#get-apititles) | List real titles | browser session or API key, anyone signed in |
+| GET | [`/api/titles/{video_id}`](#get-apititlesvideo_id) | Show a video's real title | browser session or API key, anyone signed in |
+| POST | [`/api/titles/{video_id}`](#post-apititlesvideo_id) | Say what a video's title is | browser session or API key, anyone signed in |
+| POST | [`/api/titles/{video_id}/find`](#post-apititlesvideo_idfind) | Look a video's title up again | browser session or API key, anyone signed in |
+
+### GET /api/owner/titles
+
+Settings for real titles
+
+The AI services, film databases and other settings for finding real titles, for every instance. Keys are never shown.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
+| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `per_day` | integer | yes |  |  |
+| `search_url` | string | yes |  |  |
+| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
+| `steps` | integer | yes |  |  |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today. |
+
+### POST /api/owner/titles
+
+Change the settings for real titles
+
+What is left out stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai_when` | string or null | no | one of `all`, `finished`, `off` |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `format` | string or null | no | one of `year`, `plain` |  |
+| `instructions` | string or null | no | at most 4000 characters | Your own words for the AI. |
+| `per_day` | integer or null | no | 0 to 5000 | The most AI lookups in a day. |
+| `search_url` | string or null | no | at most 500 characters | The address of a WebScraper, for the AI to search the web with. |
+| `service` | string or null | no | one of ``, `claude`, `openai`, `gemini`, `muse` |  |
+| `steps` | integer or null | no | 2 to 20 | The most times the AI is asked for one video. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
+| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `per_day` | integer | yes |  |  |
+| `search_url` | string | yes |  |  |
+| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
+| `steps` | integer | yes |  |  |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today. |
+
+### POST /api/owner/titles/keys/{name}
+
+Set a key for real titles
+
+It is stored encrypted and never shown again.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` | claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string or null | no |  | Empty forgets it. |
+| `model` | string or null | no |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai_when` | string | yes | one of `all`, `finished`, `off` | all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never. |
+| `format` | string | yes | one of `year`, `plain` | year: Dangerous Crossing (1953). plain: Dangerous Crossing. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `keys` | array of [`TitleKey`](#titlekey) | yes |  |  |
+| `per_day` | integer | yes |  |  |
+| `search_url` | string | yes |  |  |
+| `service` | string | yes | one of ``, `claude`, `openai`, `gemini`, `muse` | The AI service to ask. Empty: the first with a key. |
+| `steps` | integer | yes |  |  |
+| `tokens_read` | integer | yes |  |  |
+| `tokens_written` | integer | yes |  |  |
+| `used_today` | integer | yes |  | AI lookups made today. |
+
+### POST /api/owner/titles/keys/{name}/test
+
+Test a key for real titles
+
+Makes one small request with it. For an AI service it lists the models, which costs nothing.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Empty when it works. |
+| `models` | array of string | yes |  | For an AI service, the models the key can use. |
+
+### GET /api/title-settings
+
+Your settings for real titles
+
+Your words for the AI, and which playlists show real titles for every video or for none.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_title_settings`](mcp.md#get_title_settings) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+
+### POST /api/title-settings
+
+Set your words for the AI
+
+Read with the owner's own, when the AI looks up a video you have.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_title_settings`](mcp.md#set_title_settings) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+
+### POST /api/title-settings/playlists/{playlist}
+
+Set real titles for a playlist
+
+Whether a playlist shows real titles for its films and TV, for every video, or not at all.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_playlist_titles`](mcp.md#set_playlist_titles) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `playlist` | path | string | yes | at most 100 characters | The id or address of one of your own playlists or of one on YouTube. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `mode` | string | yes | one of ``, `all`, `off` | Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ai` | boolean | yes |  | Whether an AI helps with what the free checks cannot tell. |
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
+| `playlists` | array of [`PlaylistTitles`](#playlisttitles) | yes |  | Those that differ from the usual, films and TV. |
+
+### GET /api/titles
+
+List real titles
+
+The films and TV in your playlists by what the app found about their real titles: those to review, those shown under a real title, or those it found nothing for.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_titles`](mcp.md#list_titles) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `show` | query | string | no | one of `review`, `changed`, `missing`; default `review` | review: found but not sure, for you to say. changed: shown under a real title, newest first. missing: nothing found. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `changed` | integer | yes |  |  |
+| `missing` | integer | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `review` | integer | yes |  | How many wait for you to look at them. |
+| `titles` | array of [`TitleRow`](#titlerow) | yes |  |  |
+| `total` | integer | yes |  |  |
+| `waiting` | integer | yes |  | How many were not looked up yet. |
+
+### GET /api/titles/{video_id}
+
+Show a video's real title
+
+What the app found for one video, and why it thinks so.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_title`](mcp.md#get_title) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Reply 200**: Success
+
+[`TitleRow`](#titlerow).
+
+### POST /api/titles/{video_id}
+
+Say what a video's title is
+
+Only for you, and nothing changes on YouTube. A typed title is looked up, so that it gets its official name, year and links; when no database has it, it stays as you typed it. The app never overwrites it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_title`](mcp.md#set_title) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `exact` | boolean | no |  | Keep the title just as it is typed, without looking it up. |
+| `title` | string | no | at most 200 characters | For typed: the title, with the year or S1 E2 if you know it, or an IMDb link. |
+| `use` | string | yes | one of `typed`, `found`, `youtube`, `app` | typed: the title sent. found: what the app found, though it was not sure. youtube: YouTube's title. app: leave it to the app again. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `choices` | array of [`TitleChoice`](#titlechoice) | yes |  | Set when several films have the typed name. Nothing was changed: send one's imdb_id as the title. |
+| `title` | [`TitleRow`](#titlerow) | yes |  |  |
+
+### POST /api/titles/{video_id}/find
+
+Look a video's title up again
+
+Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`find_title`](mcp.md#find_title) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The video's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`TitleRow`](#titlerow).
+
 ## Today
 
 | Method | Path | Summary | Who may call |
@@ -9207,6 +9718,16 @@ One of these:
 | `name` | string | yes |  |  |
 | `role` | string | yes | one of `admin`, `user`, `viewer` | The key's own role. The role it acts with is the lower of this and the account's. |
 
+### MediaTrackerRow
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `finished_at` | string (date-time) | yes |  |  |
+| `state` | string | yes | one of `waiting`, `held`, `sent`, `missing`, `already`, `failed`, `undone` | waiting: for its real title, or to be sent. held: an episode, and that MediaTracker does not know episodes yet; it is asked again. sent: marked watched. missing: not in the library. already: it was watched there before. undone: put back. |
+| `title` | string | yes |  | Its real title, or YouTube's while that is not known. |
+| `video_id` | string | yes |  |  |
+| `why` | string | yes |  | Why it did not arrive. |
+
 ### Member
 
 | Field | Type | Required | Limits | Description |
@@ -9426,6 +9947,13 @@ One of these:
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 
+### PlaylistTitles
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `mode` | string | yes | one of ``, `all`, `off` | Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed. |
+| `playlist` | string | yes |  | The playlist's id. |
+
 ### PortalAccount
 
 | Field | Type | Required | Limits | Description |
@@ -9443,6 +9971,23 @@ One of these:
 | `bytes_before` | integer | yes |  |  |
 | `compressed` | integer | yes |  |  |
 | `deleted` | integer | yes |  |  |
+
+### RealTitle
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `apple_tv` | string | yes |  | Its page on Apple TV, or empty when it is not known to be there. |
+| `by` | string | yes | one of `text`, `comments`, `ai`, `you` | text: from the video's own title and description. comments: from its comments. ai: an AI named it and a database agreed. you: you typed it. |
+| `episode_name` | string | yes |  |  |
+| `imdb` | string | yes |  | Its IMDb page, or empty. |
+| `kind` | string | yes |  | movie, show or episode. Empty for a title typed by hand that no database has. |
+| `name` | string | yes |  | The film's or the show's name. |
+| `number` | integer | yes |  |  |
+| `parents_guide` | string | yes |  | Its parents guide on IMDb, or empty. |
+| `season` | integer | yes |  |  |
+| `wikipedia` | string | yes |  | Its Wikipedia page, or a search for it. |
+| `year` | integer | yes |  | 0 when it is not known. |
+| `youtube_title` | string | yes |  | What the uploader called the video. |
 
 ### RefreshRun
 
@@ -9630,6 +10175,7 @@ One of these:
 | `duration` | integer or null | yes |  |  |
 | `id` | string | yes |  |  |
 | `published_at` | string | yes |  | Empty when it is not known. |
+| `real` | [`RealTitle`](#realtitle) or null | no |  | Set when title is the real title of a film or TV episode, and not what the uploader called it. |
 | `reason` | object | yes |  |  |
 | `reason.code` | string | yes | one of `finished`, `left`, `channel`, `new`, `homepage`, `hand` |  |
 | `reason.days` | integer | no |  |  |
@@ -9679,6 +10225,37 @@ One of these:
 | `overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `surface` | string | no |  | Cards. Left out: the mode's own. |
+
+### TitleChoice
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `imdb_id` | string | yes |  |  |
+| `kind` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `year` | integer | yes |  |  |
+
+### TitleKey
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why it last did not work. Empty: it did. |
+| `is_set` | boolean | yes |  |  |
+| `model` | string | yes |  | For an AI service, the model to ask. Empty: the usual one. |
+| `name` | string | yes | one of `claude`, `openai`, `gemini`, `muse`, `tmdb`, `omdb`, `youtube`, `search` |  |
+| `usual_model` | string | yes |  |  |
+
+### TitleRow
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) or null | yes |  | When it was last looked up. |
+| `found` | [`RealTitle`](#realtitle) or null | yes |  | What the app found, shown or not. |
+| `reason` | string | yes |  | The AI's own explanation, or empty. |
+| `status` | string | yes | one of `sure`, `unsure`, `none`, `yours` | sure: shown by itself. unsure: found, but not certain enough to show. none: nothing was found yet. yours: you said it yourself. |
+| `title` | string | yes |  | found as one line, such as Dangerous Crossing (1953). |
+| `video` | [`Video`](#video) | yes |  | As it is shown to you now. |
+| `why` | array of string | yes |  | What agreed: name, near_name, year, cast, director, length, link, episode, or ai when only an AI says so. |
 
 ### Together
 
@@ -9790,6 +10367,7 @@ One of these:
 | `language` | string | yes |  |  |
 | `likes` | integer or null | yes |  |  |
 | `published_at` | string | yes |  |  |
+| `real` | [`RealTitle`](#realtitle) or null | no |  | Set when title is the real title of a film or TV episode, and not what the uploader called it. |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
 | `url` | string | no |  | In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers. |

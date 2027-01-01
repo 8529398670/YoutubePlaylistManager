@@ -2044,6 +2044,46 @@
         ],
         "type": "object"
       },
+      "MediaTrackerRow": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting: for its real title, or to be sent. held: an episode, and that MediaTracker does not know episodes yet; it is asked again. sent: marked watched. missing: not in the library. already: it was watched there before. undone: put back.",
+            "enum": [
+              "waiting",
+              "held",
+              "sent",
+              "missing",
+              "already",
+              "failed",
+              "undone"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Its real title, or YouTube's while that is not known.",
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it did not arrive.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finished_at",
+          "state",
+          "title",
+          "video_id",
+          "why"
+        ],
+        "type": "object"
+      },
       "Member": {
         "properties": {
           "display_name": {
@@ -2932,6 +2972,28 @@
         ],
         "type": "object"
       },
+      "PlaylistTitles": {
+        "properties": {
+          "mode": {
+            "description": "Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed.",
+            "enum": [
+              "",
+              "all",
+              "off"
+            ],
+            "type": "string"
+          },
+          "playlist": {
+            "description": "The playlist's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "playlist"
+        ],
+        "type": "object"
+      },
       "PortalAccount": {
         "properties": {
           "display_name": {
@@ -2980,6 +3042,76 @@
           "bytes_before",
           "compressed",
           "deleted"
+        ],
+        "type": "object"
+      },
+      "RealTitle": {
+        "properties": {
+          "apple_tv": {
+            "description": "Its page on Apple TV, or empty when it is not known to be there.",
+            "type": "string"
+          },
+          "by": {
+            "description": "text: from the video's own title and description. comments: from its comments. ai: an AI named it and a database agreed. you: you typed it.",
+            "enum": [
+              "text",
+              "comments",
+              "ai",
+              "you"
+            ],
+            "type": "string"
+          },
+          "episode_name": {
+            "type": "string"
+          },
+          "imdb": {
+            "description": "Its IMDb page, or empty.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "movie, show or episode. Empty for a title typed by hand that no database has.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The film's or the show's name.",
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "parents_guide": {
+            "description": "Its parents guide on IMDb, or empty.",
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "wikipedia": {
+            "description": "Its Wikipedia page, or a search for it.",
+            "type": "string"
+          },
+          "year": {
+            "description": "0 when it is not known.",
+            "type": "integer"
+          },
+          "youtube_title": {
+            "description": "What the uploader called the video.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apple_tv",
+          "by",
+          "episode_name",
+          "imdb",
+          "kind",
+          "name",
+          "number",
+          "parents_guide",
+          "season",
+          "wikipedia",
+          "year",
+          "youtube_title"
         ],
         "type": "object"
       },
@@ -3703,6 +3835,17 @@
             "description": "Empty when it is not known.",
             "type": "string"
           },
+          "real": {
+            "description": "Set when title is the real title of a film or TV episode, and not what the uploader called it.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RealTitle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "properties": {
               "code": {
@@ -3961,6 +4104,130 @@
           "mode",
           "name",
           "second"
+        ],
+        "type": "object"
+      },
+      "TitleChoice": {
+        "properties": {
+          "imdb_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imdb_id",
+          "kind",
+          "name",
+          "year"
+        ],
+        "type": "object"
+      },
+      "TitleKey": {
+        "properties": {
+          "error": {
+            "description": "Why it last did not work. Empty: it did.",
+            "type": "string"
+          },
+          "is_set": {
+            "type": "boolean"
+          },
+          "model": {
+            "description": "For an AI service, the model to ask. Empty: the usual one.",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "claude",
+              "openai",
+              "gemini",
+              "muse",
+              "tmdb",
+              "omdb",
+              "youtube",
+              "search"
+            ],
+            "type": "string"
+          },
+          "usual_model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "is_set",
+          "model",
+          "name",
+          "usual_model"
+        ],
+        "type": "object"
+      },
+      "TitleRow": {
+        "properties": {
+          "at": {
+            "description": "When it was last looked up.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "description": "What the app found, shown or not.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RealTitle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "description": "The AI's own explanation, or empty.",
+            "type": "string"
+          },
+          "status": {
+            "description": "sure: shown by itself. unsure: found, but not certain enough to show. none: nothing was found yet. yours: you said it yourself.",
+            "enum": [
+              "sure",
+              "unsure",
+              "none",
+              "yours"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "found as one line, such as Dangerous Crossing (1953).",
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video",
+            "description": "As it is shown to you now."
+          },
+          "why": {
+            "description": "What agreed: name, near_name, year, cast, director, length, link, episode, or ai when only an AI says so.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "found",
+          "reason",
+          "status",
+          "title",
+          "video",
+          "why"
         ],
         "type": "object"
       },
@@ -4378,6 +4645,17 @@
           },
           "published_at": {
             "type": "string"
+          },
+          "real": {
+            "description": "Set when title is the real title of a film or TV episode, and not what the uploader called it.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RealTitle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "thumbnail": {
             "type": "string"
@@ -20505,6 +20783,514 @@
         ]
       }
     },
+    "/api/media-tracker": {
+      "get": {
+        "description": "Whether the films and TV episodes you finish are marked watched in your MediaTracker, and what became of the last ones.",
+        "operationId": "get_api_media_tracker",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Why the last one did not arrive. Empty: it did.",
+                      "type": "string"
+                    },
+                    "key_set": {
+                      "description": "Whether a key is set. It is never shown.",
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether what you finish is marked there.",
+                      "type": "boolean"
+                    },
+                    "recent": {
+                      "description": "The last 50, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaTrackerRow"
+                      },
+                      "type": "array"
+                    },
+                    "since": {
+                      "description": "Only what is finished after this counts.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "description": "Its address.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "key_set",
+                    "on",
+                    "recent",
+                    "since",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your MediaTracker",
+        "tags": [
+          "MediaTracker"
+        ]
+      },
+      "post": {
+        "description": "What is left out stays. The key is stored encrypted and never shown again. Only what you finish from now on is marked.",
+        "operationId": "post_api_media_tracker",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "An API key made there, on your own account. Empty forgets it.",
+                    "pattern": "^[!-~]{0,400}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "on": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "description": "Such as https://media.example.com. Another address needs its key too.",
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Why the last one did not arrive. Empty: it did.",
+                      "type": "string"
+                    },
+                    "key_set": {
+                      "description": "Whether a key is set. It is never shown.",
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether what you finish is marked there.",
+                      "type": "boolean"
+                    },
+                    "recent": {
+                      "description": "The last 50, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaTrackerRow"
+                      },
+                      "type": "array"
+                    },
+                    "since": {
+                      "description": "Only what is finished after this counts.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "description": "Its address.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "key_set",
+                    "on",
+                    "recent",
+                    "since",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set up your MediaTracker",
+        "tags": [
+          "MediaTracker"
+        ],
+        "x-mcp-http": "Keys are entered in the app, by the person they belong to."
+      }
+    },
+    "/api/media-tracker/test": {
+      "post": {
+        "description": "Reads one title from its library. Nothing is changed there.",
+        "operationId": "post_api_media_tracker_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Empty when it works.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Test your MediaTracker",
+        "tags": [
+          "MediaTracker"
+        ]
+      }
+    },
+    "/api/media-tracker/{video_id}/retry": {
+      "post": {
+        "description": "For one that failed, that was not in the library, or that you had put back.",
+        "operationId": "post_api_media_tracker_video_id_retry",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Why the last one did not arrive. Empty: it did.",
+                      "type": "string"
+                    },
+                    "key_set": {
+                      "description": "Whether a key is set. It is never shown.",
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether what you finish is marked there.",
+                      "type": "boolean"
+                    },
+                    "recent": {
+                      "description": "The last 50, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaTrackerRow"
+                      },
+                      "type": "array"
+                    },
+                    "since": {
+                      "description": "Only what is finished after this counts.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "description": "Its address.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "key_set",
+                    "on",
+                    "recent",
+                    "since",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Send a title to MediaTracker again",
+        "tags": [
+          "MediaTracker"
+        ]
+      }
+    },
+    "/api/media-tracker/{video_id}/undo": {
+      "post": {
+        "description": "Makes it there what it was before you finished it here.",
+        "operationId": "post_api_media_tracker_video_id_undo",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Why the last one did not arrive. Empty: it did.",
+                      "type": "string"
+                    },
+                    "key_set": {
+                      "description": "Whether a key is set. It is never shown.",
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether what you finish is marked there.",
+                      "type": "boolean"
+                    },
+                    "recent": {
+                      "description": "The last 50, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaTrackerRow"
+                      },
+                      "type": "array"
+                    },
+                    "since": {
+                      "description": "Only what is finished after this counts.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "description": "Its address.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "key_set",
+                    "on",
+                    "recent",
+                    "since",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put a title back in MediaTracker",
+        "tags": [
+          "MediaTracker"
+        ]
+      }
+    },
     "/api/notices": {
       "get": {
         "description": "What you are told on your phone when one of your playlists starts, stops or finishes, and which services are set up for it. One playlist is switched on or off in its player settings (notices).",
@@ -23557,6 +24343,581 @@
         "summary": "The disk, and each instance's share",
         "tags": [
           "Instances"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/titles": {
+      "get": {
+        "description": "The AI services, film databases and other settings for finding real titles, for every instance. Keys are never shown.",
+        "operationId": "get_api_owner_titles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai_when": {
+                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
+                      "enum": [
+                        "all",
+                        "finished",
+                        "off"
+                      ],
+                      "type": "string"
+                    },
+                    "format": {
+                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "enum": [
+                        "year",
+                        "plain"
+                      ],
+                      "type": "string"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "per_day": {
+                      "type": "integer"
+                    },
+                    "search_url": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "description": "The AI service to ask. Empty: the first with a key.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "integer"
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ai_when",
+                    "format",
+                    "instructions",
+                    "keys",
+                    "per_day",
+                    "search_url",
+                    "service",
+                    "steps",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Settings for real titles",
+        "tags": [
+          "Real titles"
+        ],
+        "x-required-role": "owner"
+      },
+      "post": {
+        "description": "What is left out stays.",
+        "operationId": "post_api_owner_titles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ai_when": {
+                    "enum": [
+                      "all",
+                      "finished",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "year",
+                      "plain"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "instructions": {
+                    "description": "Your own words for the AI.",
+                    "maxLength": 4000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "per_day": {
+                    "description": "The most AI lookups in a day.",
+                    "maximum": 5000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "search_url": {
+                    "description": "The address of a WebScraper, for the AI to search the web with.",
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "service": {
+                    "enum": [
+                      "",
+                      "claude",
+                      "openai",
+                      "gemini",
+                      "muse"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "steps": {
+                    "description": "The most times the AI is asked for one video.",
+                    "maximum": 20,
+                    "minimum": 2,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai_when": {
+                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
+                      "enum": [
+                        "all",
+                        "finished",
+                        "off"
+                      ],
+                      "type": "string"
+                    },
+                    "format": {
+                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "enum": [
+                        "year",
+                        "plain"
+                      ],
+                      "type": "string"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "per_day": {
+                      "type": "integer"
+                    },
+                    "search_url": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "description": "The AI service to ask. Empty: the first with a key.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "integer"
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ai_when",
+                    "format",
+                    "instructions",
+                    "keys",
+                    "per_day",
+                    "search_url",
+                    "service",
+                    "steps",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the settings for real titles",
+        "tags": [
+          "Real titles"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/titles/keys/{name}": {
+      "post": {
+        "description": "It is stored encrypted and never shown again.",
+        "operationId": "post_api_owner_titles_keys_name",
+        "parameters": [
+          {
+            "description": "claude, openai, gemini or muse; tmdb or omdb; youtube, for comments; search, for WebScraper.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse",
+                "tmdb",
+                "omdb",
+                "youtube",
+                "search"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "Empty forgets it.",
+                    "pattern": "^[!-~]{0,400}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "pattern": "^[A-Za-z0-9._:/-]{0,100}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai_when": {
+                      "description": "all: for every video the free checks cannot tell. finished: only for videos somebody watched to the end. off: never.",
+                      "enum": [
+                        "all",
+                        "finished",
+                        "off"
+                      ],
+                      "type": "string"
+                    },
+                    "format": {
+                      "description": "year: Dangerous Crossing (1953). plain: Dangerous Crossing.",
+                      "enum": [
+                        "year",
+                        "plain"
+                      ],
+                      "type": "string"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "keys": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleKey"
+                      },
+                      "type": "array"
+                    },
+                    "per_day": {
+                      "type": "integer"
+                    },
+                    "search_url": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "description": "The AI service to ask. Empty: the first with a key.",
+                      "enum": [
+                        "",
+                        "claude",
+                        "openai",
+                        "gemini",
+                        "muse"
+                      ],
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "integer"
+                    },
+                    "tokens_read": {
+                      "type": "integer"
+                    },
+                    "tokens_written": {
+                      "type": "integer"
+                    },
+                    "used_today": {
+                      "description": "AI lookups made today.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ai_when",
+                    "format",
+                    "instructions",
+                    "keys",
+                    "per_day",
+                    "search_url",
+                    "service",
+                    "steps",
+                    "tokens_read",
+                    "tokens_written",
+                    "used_today"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set a key for real titles",
+        "tags": [
+          "Real titles"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/titles/keys/{name}/test": {
+      "post": {
+        "description": "Makes one small request with it. For an AI service it lists the models, which costs nothing.",
+        "operationId": "post_api_owner_titles_keys_name_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "openai",
+                "gemini",
+                "muse",
+                "tmdb",
+                "omdb",
+                "youtube",
+                "search"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Empty when it works.",
+                      "type": "string"
+                    },
+                    "models": {
+                      "description": "For an AI service, the models the key can use.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "models"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Test a key for real titles",
+        "tags": [
+          "Real titles"
         ],
         "x-required-role": "owner"
       }
@@ -31301,6 +32662,637 @@
         "x-mcp-http": "The web app sends the browser's own time zone."
       }
     },
+    "/api/title-settings": {
+      "get": {
+        "description": "Your words for the AI, and which playlists show real titles for every video or for none.",
+        "operationId": "get_api_title_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai": {
+                      "description": "Whether an AI helps with what the free checks cannot tell.",
+                      "type": "boolean"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "playlists": {
+                      "description": "Those that differ from the usual, films and TV.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaylistTitles"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ai",
+                    "instructions",
+                    "playlists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your settings for real titles",
+        "tags": [
+          "Real titles"
+        ]
+      },
+      "post": {
+        "description": "Read with the owner's own, when the AI looks up a video you have.",
+        "operationId": "post_api_title_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "description": "Your own words for the AI.",
+                    "maxLength": 4000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "instructions"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai": {
+                      "description": "Whether an AI helps with what the free checks cannot tell.",
+                      "type": "boolean"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "playlists": {
+                      "description": "Those that differ from the usual, films and TV.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaylistTitles"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ai",
+                    "instructions",
+                    "playlists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your words for the AI",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/title-settings/playlists/{playlist}": {
+      "post": {
+        "description": "Whether a playlist shows real titles for its films and TV, for every video, or not at all.",
+        "operationId": "post_api_title_settings_playlists_playlist",
+        "parameters": [
+          {
+            "description": "The id or address of one of your own playlists or of one on YouTube.",
+            "in": "path",
+            "name": "playlist",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed.",
+                    "enum": [
+                      "",
+                      "all",
+                      "off"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ai": {
+                      "description": "Whether an AI helps with what the free checks cannot tell.",
+                      "type": "boolean"
+                    },
+                    "instructions": {
+                      "description": "Your own words for the AI.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "playlists": {
+                      "description": "Those that differ from the usual, films and TV.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaylistTitles"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ai",
+                    "instructions",
+                    "playlists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set real titles for a playlist",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/titles": {
+      "get": {
+        "description": "The films and TV in your playlists by what the app found about their real titles: those to review, those shown under a real title, or those it found nothing for.",
+        "operationId": "get_api_titles",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "review: found but not sure, for you to say. changed: shown under a real title, newest first. missing: nothing found.",
+            "in": "query",
+            "name": "show",
+            "schema": {
+              "default": "review",
+              "enum": [
+                "review",
+                "changed",
+                "missing"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "changed": {
+                      "type": "integer"
+                    },
+                    "missing": {
+                      "type": "integer"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "review": {
+                      "description": "How many wait for you to look at them.",
+                      "type": "integer"
+                    },
+                    "titles": {
+                      "items": {
+                        "$ref": "#/components/schemas/TitleRow"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "waiting": {
+                      "description": "How many were not looked up yet.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "changed",
+                    "missing",
+                    "next",
+                    "review",
+                    "titles",
+                    "total",
+                    "waiting"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List real titles",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/titles/{video_id}": {
+      "get": {
+        "description": "What the app found for one video, and why it thinks so.",
+        "operationId": "get_api_titles_video_id",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleRow"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show a video's real title",
+        "tags": [
+          "Real titles"
+        ]
+      },
+      "post": {
+        "description": "Only for you, and nothing changes on YouTube. A typed title is looked up, so that it gets its official name, year and links; when no database has it, it stays as you typed it. The app never overwrites it.",
+        "operationId": "post_api_titles_video_id",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "exact": {
+                    "description": "Keep the title just as it is typed, without looking it up.",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "description": "For typed: the title, with the year or S1 E2 if you know it, or an IMDb link.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "use": {
+                    "description": "typed: the title sent. found: what the app found, though it was not sure. youtube: YouTube's title. app: leave it to the app again.",
+                    "enum": [
+                      "typed",
+                      "found",
+                      "youtube",
+                      "app"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "use"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "choices": {
+                      "description": "Set when several films have the typed name. Nothing was changed: send one's imdb_id as the title.",
+                      "items": {
+                        "$ref": "#/components/schemas/TitleChoice"
+                      },
+                      "type": "array"
+                    },
+                    "title": {
+                      "$ref": "#/components/schemas/TitleRow"
+                    }
+                  },
+                  "required": [
+                    "choices",
+                    "title"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say what a video's title is",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
+    "/api/titles/{video_id}/find": {
+      "post": {
+        "description": "Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.",
+        "operationId": "post_api_titles_video_id_find",
+        "parameters": [
+          {
+            "description": "The video's id.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleRow"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Look a video's title up again",
+        "tags": [
+          "Real titles"
+        ]
+      }
+    },
     "/api/unfinished": {
       "get": {
         "description": "Videos you began in this app's player and did not finish, the last played first, also those that left their playlist. Skipped ones are left out.",
@@ -33270,6 +35262,9 @@
       "name": "Managed playlists"
     },
     {
+      "name": "MediaTracker"
+    },
+    {
       "name": "Notifications"
     },
     {
@@ -33277,6 +35272,9 @@
     },
     {
       "name": "Playlist editing"
+    },
+    {
+      "name": "Real titles"
     },
     {
       "name": "Today"

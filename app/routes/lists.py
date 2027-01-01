@@ -24,7 +24,7 @@ from app.playlists.job import of_person as youtube_of
 from app.routes.admin import OkReply
 from app.routes.editing import connected , start_job
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store , run
-from app.routes.library import Video , video_row
+from app.routes.library import Video , video_row , with_real_titles
 from app.routes.places import PlayerChanges , PlayerSettings
 from app.youtube import oauth , quota , web
 from app.youtube.client import ApiError , NotConnectedError
@@ -165,8 +165,10 @@ def reason_of( item: lists.Item ) -> MixReason | None:
     return MixReason( **{ name: value for name , value in why.items() if name in MixReason.__struct_fields__ } ) if why else None
 
 
-def videos_of( request: Request , items: list[ dict[ str , Any ] ] ) -> dict[ str , Video ]:
-    """By video id, from the catalog or else what the item itself says."""
+def videos_of( request: Request , items: list[ dict[ str , Any ] ] , playlist: str = "" ) -> dict[ str , Video ]:
+    """By video id, from the catalog or else what the item itself says, under
+    its real title where it has one. playlist is the id of the one they are
+    shown in."""
     store , user_id = get_store( request ) , me( request )
     ids = { each[ "video" ] for each in items }
     known , seen = Catalog( store ).videos( ids ) , watched.of_videos( store , user_id , ids )
@@ -179,7 +181,7 @@ def videos_of( request: Request , items: list[ dict[ str , Any ] ] ) -> dict[ st
         }
         made = video_row( row , seen.get( video ) )
         found[ video ] = msgspec.structs.replace( made , thumbnail="" ) if each[ "url" ] else made
-    return found
+    return with_real_titles( request , found.values() , playlist )
 
 
 class ListsReply( Paged ):
@@ -218,7 +220,7 @@ def get_list( request: Request , body: ShowList ) -> ListReply:
         raise Refused( 404 , "no such playlist" )
     page = cut_page( found.items , body )
     items = page.pop( "rows" )
-    videos = videos_of( request , items )
+    videos = videos_of( request , items , found.id )
     return ListReply( playlist=list_row( found , lengths( request , [ found ] ) ) , items=[
         ListItem( item=each[ "id" ] , video=videos[ each[ "video" ] ] , url=each[ "url" ] , stays=each[ "stays" ] , leaves=found.leaves( each ) , added_at=each[ "added_at" ] , queued=each[ "queued" ] , why=reason_of( each ) , **{ name: each[ name ] for name in lists.TIMING } ) for each in items
     ] , **page )

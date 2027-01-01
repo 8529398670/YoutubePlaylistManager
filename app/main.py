@@ -39,6 +39,7 @@ from app.mixes import job as mixing
 from app.playlists import job as playlist_job
 from app.models import webhooks as webhook_models
 from app.routes import build_routes
+from app.titles import job as title_job
 
 # Open pages per scope with a live screen (app/core/changes.py): each holds a
 # connection while it is showing.
@@ -121,6 +122,8 @@ def build_app(
     registry.register( keeping.JOB_NAME , keeping.JOB_SECONDS , keeping.job( manager , notifier ) )
     registry.register( mixing.JOB_NAME , mixing.JOB_SECONDS , mixing.job( manager , notifier ) )
     registry.register( edits_job.JOB_NAME , edits_job.JOB_SECONDS , edits_job.job( manager , notifier ) )
+    finder = title_job.Finder( manager , settings , notifier )
+    registry.register( title_job.JOB_NAME , title_job.JOB_SECONDS , finder.run )
     sender = notices.Sender( manager , settings )
     sender.registry , sender.language = registry , lang
     registry.register( notices.JOB_NAME , notices.JOB_SECONDS , sender.run )
@@ -190,6 +193,7 @@ def build_app(
     app.state.jobs = registry
     app.state.webhooks = dispatcher
     app.state.notices = sender
+    app.state.titles = finder
     app.state.changes = notifier
     # Devices playing one playlist in step (app/lists/together.py).
     app.state.together = together.Rooms()

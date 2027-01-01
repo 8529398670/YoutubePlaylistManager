@@ -348,6 +348,7 @@ const Lists = {
 
   async edit( list ) {
     const youtube = await this.youtubeOptions( "lists.follow_none" );
+    const titles = await Titles.modeOf( list.id );
     return Dom.form( {
       title: I18n.get( "lists.edit" ),
       fields: [
@@ -359,8 +360,13 @@ const Lists = {
         { name: "lock" , type: "checkbox" , label: I18n.get( "lists.lock" ) , help: I18n.get( "lists.lock_help" ) , value: list.lock },
         ...PlayerPrefs.fields( list ),
         ...( youtube.length > 1 && !list.link ? [ { name: "follow" , type: "select" , label: I18n.get( "lists.follow" ) , help: I18n.get( "lists.follow_help" ) , options: youtube , value: list.follow } ] : [] ),
+        ...( titles === null ? [] : [ Titles.modeField( titles ) ] ),
       ],
-      save: async ( values ) => { await Api.editList( list.id , { ...PlayerPrefs.split( values ) , slug: values.slug.trim().toLowerCase() } ); },
+      save: async ( values ) => {
+        const { titles_mode: mode , ...wanted } = values;
+        await Api.editList( list.id , { ...PlayerPrefs.split( wanted ) , slug: wanted.slug.trim().toLowerCase() } );
+        await Titles.saveMode( list.id , titles , mode );
+      },
     } );
   },
 
@@ -438,7 +444,7 @@ const Lists = {
   },
 
   // A video from any screen, for Api.addItems.
-  linkOf( video ) { return { link: video.url || video.id , title: ( video.title || "" ).slice( 0 , 300 ) , channel: ( video.channel_title || "" ).slice( 0 , 300 ) }; },
+  linkOf( video ) { return { link: video.url || video.id , title: ( Videos.youtubeTitle( video ) || "" ).slice( 0 , 300 ) , channel: ( video.channel_title || "" ).slice( 0 , 300 ) }; },
 
   // Videos from any screen: { id , title , channel_title , url }.
   async addTo( videos ) {

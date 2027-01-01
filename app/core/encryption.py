@@ -189,6 +189,7 @@ PURPOSE_FILES = "files"  # each uploaded file's own key, inside its record
 PURPOSE_WEBHOOKS = "webhooks"  # each webhook's signing secret, inside its record
 PURPOSE_YOUTUBE = "youtube"  # the Google client secret and refresh tokens, inside their records
 PURPOSE_NOTICES = "notices"  # Pushover and iPB keys, inside their records
+PURPOSE_TITLES = "titles"  # AI, film database, search and MediaTracker keys, inside their records
 
 
 def subkey( key_hex: str , purpose: str ) -> str:

@@ -44,6 +44,38 @@ const Videos = {
     ] } );
   },
 
+  // What YouTube calls a video: a film or episode shown under its real title
+  // keeps it in real.youtube_title. What is sent back to the server is that.
+  youtubeTitle( video ) { return video.real ? video.real.youtube_title : video.title; },
+
+  // Small icon links next to the title of a film or episode, to read about it.
+  // A link is drawn only for an address that starts with https://.
+  LINKS: [
+    { field: "imdb" , icon: "ticket-perforated" , key: "titles.link_imdb" },
+    { field: "parents_guide" , icon: "shield-exclamation" , key: "titles.link_parents" },
+    { field: "apple_tv" , icon: "apple" , key: "titles.link_apple" },
+    { field: "wikipedia" , icon: "wikipedia" , key: "titles.link_wikipedia" },
+  ],
+
+  // Answers a span of links, or null when there are none.
+  links( video ) {
+    const real = video.real;
+    if ( !real ) return null;
+    const found = this.LINKS.filter( ( each ) => /^https:\/\//.test( real[ each.field ] || "" ) ).map( ( each ) => {
+      const name = I18n.get( each.key );
+      const label = I18n.get( "titles.link_label" ).replace( "{name}" , () => name ).replace( "{title}" , () => video.title || video.id );
+      const link = Dom.el( "a" , {
+        class: "real-link",
+        attrs: { href: real[ each.field ] , target: "_blank" , rel: "noopener noreferrer" , "aria-label": label , title: name },
+        children: [ Dom.el( "i" , { class: "bi bi-" + each.icon , attrs: { "aria-hidden": "true" } } ) ],
+      } );
+      // Not the row's own press: it must not start the video or open its details.
+      link.addEventListener( "click" , ( event ) => event.stopPropagation() );
+      return link;
+    } );
+    return found.length === 0 ? null : Dom.el( "span" , { class: "real-links" , children: found } );
+  },
+
   // A direct link (app/lists/store.py) that no playlist remembers has no
   // address any more.
   lost( video ) { return /^f-[0-9a-f]{16}$/.test( video.id ) && !video.url; },
@@ -76,6 +108,7 @@ const Videos = {
       picture,
       Dom.el( "div" , { class: "video-words" , children: [
         title,
+        ...[ this.links( video ) ].filter( Boolean ),
         Dom.el( "div" , { class: "small text-body-secondary" , text: under.filter( Boolean ).join( " · " ) } ),
       ] } ),
     ] } );

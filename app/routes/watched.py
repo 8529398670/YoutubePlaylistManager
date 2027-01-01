@@ -26,6 +26,7 @@ from app.models import to_iso
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Refused , get_store
 from app.routes.logs import audit
+from app.titles import job as title_job
 
 TAG = "Watch progress"
 
@@ -76,6 +77,7 @@ def send_watched( request: Request , body: SendWatched ) -> OkReply:
     history.played( store , user_id , [
         ( each.day , { "video": each.video_id , "title": each.title , "duration": round( each.duration ) , "plays": [ to_iso( datetime.fromtimestamp( each.at , UTC ) ) ] } ) for each in dated
     ] )
+    title_job.finished_now( store , user_id , { each.video_id for each in body.reports } )
     request.app.state.changes.tell( scope_from( request ) or "" , TOPIC )
     return OkReply( ok=True )
 

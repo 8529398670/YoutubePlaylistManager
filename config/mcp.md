@@ -82,10 +82,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`find_title`](#find_title) | [`POST /api/titles/{video_id}/find`](api.md#post-apititlesvideo_idfind) | any key | Look a video's title up again |
 | [`forget_answer`](#forget_answer) | [`POST /api/suggestions/forget`](api.md#post-apisuggestionsforget) | any key | Take back a no |
 | [`get_edit`](#get_edit) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | Show an edit |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
+| [`get_media_tracker`](#get_media_tracker) | [`GET /api/media-tracker`](api.md#get-apimedia-tracker) | any key | Your MediaTracker |
 | [`get_notifications`](#get_notifications) | [`GET /api/notices`](api.md#get-apinotices) | any key | Your notifications |
 | [`get_own_playlist`](#get_own_playlist) | [`GET /api/lists/{name}`](api.md#get-apilistsname) | any key | Show one of your own playlists |
 | [`get_own_playlist_mix`](#get_own_playlist_mix) | [`GET /api/lists/{name}/mix`](api.md#get-apilistsnamemix) | any key | Show how a playlist fills itself |
@@ -93,6 +95,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_player_settings`](#get_player_settings) | [`GET /api/player`](api.md#get-apiplayer) | any key | Show your player settings |
 | [`get_playing`](#get_playing) | [`GET /api/play/{name}`](api.md#get-apiplayname) | any key | Show what an address plays |
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
+| [`get_title`](#get_title) | [`GET /api/titles/{video_id}`](api.md#get-apititlesvideo_id) | any key | Show a video's real title |
+| [`get_title_settings`](#get_title_settings) | [`GET /api/title-settings`](api.md#get-apititle-settings) | any key | Your settings for real titles |
 | [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
@@ -111,6 +115,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_subscriptions`](#list_subscriptions) | [`GET /api/subscriptions`](api.md#get-apisubscriptions) | any key | List subscriptions |
 | [`list_suggestions`](#list_suggestions) | [`GET /api/suggestions`](api.md#get-apisuggestions) | any key | Today's suggestions |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
+| [`list_titles`](#list_titles) | [`GET /api/titles`](api.md#get-apititles) | any key | List real titles |
 | [`list_trends`](#list_trends) | [`GET /api/suggestions/trends`](api.md#get-apisuggestionstrends) | any key | What you tend to add |
 | [`list_unfinished`](#list_unfinished) | [`GET /api/unfinished`](api.md#get-apiunfinished) | any key | List videos to go on with |
 | [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
@@ -132,6 +137,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`rename_own_playlist_item`](#rename_own_playlist_item) | [`POST /api/lists/{name}/items/rename`](api.md#post-apilistsnameitemsrename) | any key | Name a direct link |
 | [`restore_to_own_playlist`](#restore_to_own_playlist) | [`POST /api/lists/{name}/items/restore`](api.md#post-apilistsnameitemsrestore) | any key | Put videos back in a playlist of your own |
+| [`retry_media_tracker`](#retry_media_tracker) | [`POST /api/media-tracker/{video_id}/retry`](api.md#post-apimedia-trackervideo_idretry) | any key | Send a title to MediaTracker again |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
@@ -146,9 +152,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_own_playlist_stays`](#set_own_playlist_stays) | [`POST /api/lists/{name}/items/stays`](api.md#post-apilistsnameitemsstays) | any key | Say how long videos stay |
 | [`set_own_playlist_timing`](#set_own_playlist_timing) | [`POST /api/lists/{name}/items/timing`](api.md#post-apilistsnameitemstiming) | any key | Say how long and when videos play |
 | [`set_player_settings`](#set_player_settings) | [`POST /api/player`](api.md#post-apiplayer) | any key | Change your player settings |
+| [`set_playlist_titles`](#set_playlist_titles) | [`POST /api/title-settings/playlists/{playlist}`](api.md#post-apititle-settingsplaylistsplaylist) | any key | Set real titles for a playlist |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`set_title`](#set_title) | [`POST /api/titles/{video_id}`](api.md#post-apititlesvideo_id) | any key | Say what a video's title is |
+| [`set_title_settings`](#set_title_settings) | [`POST /api/title-settings`](api.md#post-apititle-settings) | any key | Set your words for the AI |
 | [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
 | [`set_video_volume`](#set_video_volume) | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) | any key | Set the sound and captions of a video |
 | [`set_videos_sound`](#set_videos_sound) | [`POST /api/volumes`](api.md#post-apivolumes) | any key | Set the sound and captions of many videos |
@@ -158,10 +167,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`stop_edit`](#stop_edit) | [`POST /api/edits/{edit_id}/stop`](api.md#post-apieditsedit_idstop) | any key | Stop an edit |
 | [`subscribe`](#subscribe) | [`POST /api/subscriptions/add`](api.md#post-apisubscriptionsadd) | any key | Subscribe to channels |
 | [`sync_own_playlist`](#sync_own_playlist) | [`POST /api/lists/{name}/sync`](api.md#post-apilistsnamesync) | any key | Sync a playlist with YouTube now |
+| [`test_media_tracker`](#test_media_tracker) | [`POST /api/media-tracker/test`](api.md#post-apimedia-trackertest) | any key | Test your MediaTracker |
 | [`tidy_playlist`](#tidy_playlist) | [`POST /api/playlists/{playlist_id}/tidy`](api.md#post-apiplaylistsplaylist_idtidy) | any key | Clean up a playlist |
 | [`undelete_own_playlist`](#undelete_own_playlist) | [`POST /api/lists/{name}/undelete`](api.md#post-apilistsnameundelete) | any key | Bring back a deleted playlist |
 | [`undelete_schedule`](#undelete_schedule) | [`POST /api/schedules/{name}/undelete`](api.md#post-apischedulesnameundelete) | any key | Bring back a deleted schedule |
 | [`undo_edit`](#undo_edit) | [`POST /api/edits/{edit_id}/undo`](api.md#post-apieditsedit_idundo) | any key | Undo an edit |
+| [`undo_media_tracker`](#undo_media_tracker) | [`POST /api/media-tracker/{video_id}/undo`](api.md#post-apimedia-trackervideo_idundo) | any key | Put a title back in MediaTracker |
 | [`undo_refresh`](#undo_refresh) | [`POST /api/playlists/{playlist_id}/managed/undo`](api.md#post-apiplaylistsplaylist_idmanagedundo) | any key | Undo a refresh |
 | [`undo_skip`](#undo_skip) | [`POST /api/skipped/{video_id}/undo`](api.md#post-apiskippedvideo_idundo) | any key | Take back a skip |
 | [`unqueue_playlists`](#unqueue_playlists) | [`POST /api/play/{name}/queue/remove`](api.md#post-apiplaynamequeueremove) | any key | Take playlists out of the queue |
@@ -1484,6 +1495,22 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
 
+## find_title
+
+Takes every step again, with the AI if the owner has set one up and today's lookups are not used up. It can take a minute. A title of your own stays in use.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/titles/{video_id}/find`](api.md#post-apititlesvideo_idfind) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
+
 ## forget_answer
 
 Forgets your answer to a suggestion, so it can be offered again. A video you said yes to stays in its playlist.
@@ -1547,6 +1574,21 @@ Whether the app looks after a playlist, its rules, and where its refreshing stan
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## get_media_tracker
+
+Whether the films and TV episodes you finish are marked watched in your MediaTracker, and what became of the last ones.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/media-tracker`](api.md#get-apimedia-tracker) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## get_notifications
 
@@ -1661,6 +1703,37 @@ A playlist and its videos in order, a page at a time.
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
+
+## get_title
+
+What the app found for one video, and why it thinks so.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/titles/{video_id}`](api.md#get-apititlesvideo_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
+
+## get_title_settings
+
+Your words for the AI, and which playlists show real titles for every video or for none.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/title-settings`](api.md#get-apititle-settings) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## get_video_kind
 
@@ -1980,6 +2053,24 @@ People with an active account, a page at a time: id and display name. Use the id
 |---|---|---|---|---|
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## list_titles
+
+The films and TV in your playlists by what the app found about their real titles: those to review, those shown under a real title, or those it found nothing for.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/titles`](api.md#get-apititles) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `show` | string | no | one of `review`, `changed`, `missing`; default `review` | review: found but not sure, for you to say. changed: shown under a real title, newest first. missing: nothing found. |
 
 ## list_trends
 
@@ -2352,6 +2443,22 @@ Puts back what left the playlist, whether by hand or by itself, where it was. Th
 | `items` | array of string | yes |  | Item ids, from the items of GET /api/lists/{name} (get_own_playlist over MCP). A video can be in a playlist twice, so each has its own. |
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 
+## retry_media_tracker
+
+For one that failed, that was not in the library, or that you had put back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/media-tracker/{video_id}/retry`](api.md#post-apimedia-trackervideo_idretry) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
+
 ## revoke_my_other_sessions
 
 End every session your account has: through an API key there is no current device to keep, so every browser signs in again. API keys keep working. Answers with how many were removed.
@@ -2633,6 +2740,23 @@ For everything you play, on all your devices. What is left out stays as it was. 
 | `together` | string or null | no | one of ``, `on`, `off` | Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on. |
 | `volume` | string or null | no |  | How loud videos play, in percent of the device's volume, as text: 0 to 100. Empty: as usual, which is 100. A video's own volume comes first. |
 
+## set_playlist_titles
+
+Whether a playlist shows real titles for its films and TV, for every video, or not at all.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/title-settings/playlists/{playlist}`](api.md#post-apititle-settingsplaylistsplaylist) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `mode` | string | yes | one of ``, `all`, `off` | Empty: films and TV. all: every video in it is looked up. off: YouTube's titles, but for one you typed. |
+| `playlist` | string | yes | at most 100 characters | The id or address of one of your own playlists or of one on YouTube. |
+
 ## set_shortcuts
 
 Replace your changed keyboard shortcuts: action name to binding, such as "search": "Mod+K" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.
@@ -2707,6 +2831,41 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## set_title
+
+Only for you, and nothing changes on YouTube. A typed title is looked up, so that it gets its official name, year and links; when no database has it, it stays as you typed it. The app never overwrites it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/titles/{video_id}`](api.md#post-apititlesvideo_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `exact` | boolean | no |  | Keep the title just as it is typed, without looking it up. |
+| `title` | string | no | at most 200 characters | For typed: the title, with the year or S1 E2 if you know it, or an IMDb link. |
+| `use` | string | yes | one of `typed`, `found`, `youtube`, `app` | typed: the title sent. found: what the app found, though it was not sure. youtube: YouTube's title. app: leave it to the app again. |
+| `video_id` | string | yes |  | The video's id. |
+
+## set_title_settings
+
+Read with the owner's own, when the AI looks up a video you have.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/title-settings`](api.md#post-apititle-settings) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `instructions` | string | yes | at most 4000 characters | Your own words for the AI. |
 
 ## set_video_kind
 
@@ -2879,6 +3038,21 @@ Reads its YouTube playlist again and carries over what changed, without waiting 
 | `anyway` | boolean | no |  | Also when many videos would be removed. |
 | `name` | string | yes | at most 100 characters | The playlist's id or address, from GET /api/lists (list_own_playlists over MCP). |
 
+## test_media_tracker
+
+Reads one title from its library. Nothing is changed there.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/media-tracker/test`](api.md#post-apimedia-trackertest) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## tidy_playlist
 
 Takes out the kinds of videos you name. Pinned ones stay. Send it with preview first, then again with the plan's name.
@@ -2947,6 +3121,22 @@ Puts back what an edit changed, as an edit of its own. A deleted playlist comes 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `edit_id` | string | yes |  |  |
+
+## undo_media_tracker
+
+Makes it there what it was before you finished it here.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/media-tracker/{video_id}/undo`](api.md#post-apimedia-trackervideo_idundo) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  | The video's id. |
 
 ## undo_refresh
 
@@ -3120,6 +3310,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/lists/{name}/together/leave`](api.md#post-apilistsnametogetherleave) | Sent by the player when it is closed. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |
 | [`POST /api/logs/events`](api.md#post-apilogsevents) | The browser's own activity reports (track.js), not an action. |
+| [`POST /api/media-tracker`](api.md#post-apimedia-tracker) | Keys are entered in the app, by the person they belong to. |
 | [`POST /api/notices/keys/{service}`](api.md#post-apinoticeskeysservice) | Keys are entered in the app, by the person they belong to. |
 | [`POST /api/owner/instances`](api.md#post-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/admins`](api.md#post-apiownerinstancesiidadmins) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |

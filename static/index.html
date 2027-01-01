@@ -75,6 +75,7 @@
           <a class="nav-link" href="/channel" data-nav="channel"><i class="bi bi-camera-video" aria-hidden="true"></i><span data-i18n="nav.channel"></span></a>
           <a class="nav-link" href="/edits" data-nav="edits"><i class="bi bi-pencil-square" aria-hidden="true"></i><span data-i18n="nav.edits"></span></a>
           <a class="nav-link" href="/history" data-nav="history"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.history"></span></a>
+          <a class="nav-link" href="/titles" data-nav="titles"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span data-i18n="nav.titles"></span></a>
           <a class="nav-link" href="/insights" data-nav="insights"><i class="bi bi-graph-up" aria-hidden="true"></i><span data-i18n="nav.insights"></span></a>
           <a class="nav-link" href="/import" data-nav="import" data-write><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
           <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
@@ -102,6 +103,7 @@
             <a class="nav-link" href="/owner/instances" data-nav="instances"><i class="bi bi-building" aria-hidden="true"></i><span data-i18n="nav.instances"></span></a>
             <a class="nav-link" href="/owner/youtube" data-nav="youtube-setup"><i class="bi bi-youtube" aria-hidden="true"></i><span data-i18n="nav.youtube_setup"></span></a>
             <a class="nav-link" href="/owner/notifications" data-nav="notices-setup"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notices_setup"></span></a>
+            <a class="nav-link" href="/owner/titles" data-nav="titles-setup"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span data-i18n="nav.titles_setup"></span></a>
           </div>
           <!-- The owner, inside an instance: the way back to Instances (js/instances.js). -->
           <button type="button" id="back-to-control" class="btn btn-outline-secondary btn-sm mt-3" hidden>
@@ -636,6 +638,7 @@
             <button id="playlist-add" type="button" class="btn btn-primary" data-i18n="tools.add"></button>
             <button id="playlist-edit" type="button" class="btn btn-outline-secondary" data-i18n="tools.edit"></button>
             <button id="playlist-cover" type="button" class="btn btn-outline-secondary" data-i18n="tools.cover"></button>
+            <button id="playlist-titles" type="button" class="btn btn-outline-secondary" data-i18n="titles.mode_label"></button>
             <button id="playlist-sort" type="button" class="btn btn-outline-secondary" data-i18n="tools.sort"></button>
             <button id="playlist-tidy" type="button" class="btn btn-outline-secondary" data-i18n="tools.tidy"></button>
             <button id="playlist-split" type="button" class="btn btn-outline-secondary" data-i18n="tools.split"></button>
@@ -918,6 +921,30 @@
                       <th scope="col" data-i18n="edits.table_state"></th>
                       <th scope="col" data-i18n="managed.table_at"></th>
                       <th scope="col" data-write><span class="visually-hidden" data-i18n="edits.table_actions"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Films and TV whose YouTube title is not their title. See js/titles_screen.js. -->
+        <section class="view view-wide" data-view="titles" data-path="/titles" id="titles-panel" hidden>
+          <h2 class="view-title" data-i18n="titles.heading"></h2>
+          <p class="view-description" data-i18n="titles.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <div id="titles-tabs" class="btn-group" role="group" data-i18n-attr="aria-label:titles.tabs_label"></div>
+              <p id="titles-waiting" class="small text-body-secondary mt-3 mb-0" role="status" hidden></p>
+              <div class="table-responsive mt-3">
+                <table id="titles-table" class="table table-hover align-middle mb-0" data-empty="titles.empty_review">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="videos.table_title"></th>
+                      <th scope="col" data-i18n="titles.table_suggested"></th>
+                      <th scope="col"><span class="visually-hidden" data-i18n="titles.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -1321,6 +1348,53 @@
                 <div id="notices-wait-help" class="form-text" data-i18n="notices.wait_help"></div>
               </div>
               <button id="notices-test" type="button" class="btn btn-outline-secondary" data-i18n="notices.test_button" data-write disabled></button>
+            </div>
+          </section>
+
+          <!-- The person's words for the AI that finds real titles. See js/titles_account.js. -->
+          <section class="card" id="titles-card" data-path="/account/real-titles" data-no-track hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.account_heading"></h3>
+              <p class="text-body-secondary" data-i18n="titles.account_description"></p>
+              <p id="titles-no-ai" class="small text-body-secondary" data-i18n="titles.no_ai" hidden></p>
+              <div class="mb-3" data-write>
+                <label for="titles-instructions" class="form-label" data-i18n="titles.instructions_label"></label>
+                <textarea id="titles-instructions" class="form-control" rows="4" maxlength="4000" aria-describedby="titles-instructions-help"></textarea>
+                <div id="titles-instructions-help" class="form-text" data-i18n="titles.instructions_help"></div>
+              </div>
+              <button id="titles-instructions-save" type="button" class="btn btn-primary" data-write data-i18n="ui.save"></button>
+            </div>
+          </section>
+
+          <!-- Where finished films and episodes are marked watched. See js/titles_account.js. -->
+          <section class="card" id="tracker-card" data-path="/account/media-tracker" data-no-track hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.tracker_heading"></h3>
+              <p class="text-body-secondary" data-i18n="titles.tracker_description"></p>
+              <div class="mb-3" data-write>
+                <label for="tracker-url" class="form-label" data-i18n="titles.tracker_url_label"></label>
+                <input id="tracker-url" class="form-control" type="url" maxlength="500" placeholder="https://" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="mb-3" data-write>
+                <label for="tracker-key" class="form-label" data-i18n="titles.tracker_key_label"></label>
+                <input id="tracker-key" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="tracker-key-state" />
+                <div id="tracker-key-state" class="form-text"></div>
+              </div>
+              <div class="form-check form-switch mb-3" data-write>
+                <input id="tracker-on" class="form-check-input" type="checkbox" role="switch" />
+                <label for="tracker-on" class="form-check-label" data-i18n="titles.tracker_on_label"></label>
+              </div>
+              <p id="tracker-since" class="small text-body-secondary" role="status"></p>
+              <p id="tracker-error" class="small text-danger text-break" role="status" hidden></p>
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <button id="tracker-save" type="button" class="btn btn-primary" data-write data-i18n="ui.save"></button>
+                <button id="tracker-test" type="button" class="btn btn-outline-secondary" data-write data-i18n="titles.tracker_test_button" disabled></button>
+                <button id="tracker-forget" type="button" class="btn btn-outline-danger" data-write data-i18n="titles.tracker_forget_button" hidden></button>
+              </div>
+              <div id="tracker-recent-box" hidden>
+                <h4 class="h6" data-i18n="titles.tracker_recent_heading"></h4>
+                <div id="tracker-recent"></div>
+              </div>
             </div>
           </section>
 
@@ -2280,6 +2354,72 @@
           </section>
         </section>
 
+        <section class="view" data-view="titles-setup" data-path="/owner/titles" id="titles-setup-panel" hidden>
+          <h2 class="view-title" data-i18n="titles.owner_heading"></h2>
+          <p class="view-description" data-i18n="titles.owner_description"></p>
+
+          <section class="card" data-no-track>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.ai_heading"></h3>
+              <p data-i18n="titles.ai_description"></p>
+              <div id="titles-ai-services"></div>
+              <form id="titles-owner-form" autocomplete="off" data-write>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label for="titles-owner-service" class="form-label" data-i18n="titles.service_label"></label>
+                    <select id="titles-owner-service" class="form-select">
+                      <option value="" data-i18n="titles.service_first"></option>
+                      <option value="claude" data-i18n="titles.name_claude"></option>
+                      <option value="openai" data-i18n="titles.name_openai"></option>
+                      <option value="gemini" data-i18n="titles.name_gemini"></option>
+                      <option value="muse" data-i18n="titles.name_muse"></option>
+                    </select>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="titles-owner-ai_when" class="form-label" data-i18n="titles.when_label"></label>
+                    <select id="titles-owner-ai_when" class="form-select">
+                      <option value="all" data-i18n="titles.when_all"></option>
+                      <option value="finished" data-i18n="titles.when_finished"></option>
+                      <option value="off" data-i18n="titles.when_off"></option>
+                    </select>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="titles-owner-per_day" class="form-label" data-i18n="titles.per_day_label"></label>
+                    <input id="titles-owner-per_day" class="form-control" type="number" min="0" max="5000" step="1" required aria-describedby="titles-owner-used" />
+                    <div id="titles-owner-used" class="form-text"></div>
+                  </div>
+                  <div class="col-sm-6">
+                    <label for="titles-owner-steps" class="form-label" data-i18n="titles.steps_label"></label>
+                    <input id="titles-owner-steps" class="form-control" type="number" min="2" max="20" step="1" required aria-describedby="titles-owner-steps-help" />
+                    <div id="titles-owner-steps-help" class="form-text" data-i18n="titles.steps_help"></div>
+                  </div>
+                  <div class="col-12">
+                    <label for="titles-owner-format" class="form-label" data-i18n="titles.format_label"></label>
+                    <select id="titles-owner-format" class="form-select">
+                      <option value="year" data-i18n="titles.format_year"></option>
+                      <option value="plain" data-i18n="titles.format_plain"></option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label for="titles-owner-instructions" class="form-label" data-i18n="titles.owner_instructions_label"></label>
+                    <textarea id="titles-owner-instructions" class="form-control" rows="4" maxlength="4000" aria-describedby="titles-owner-instructions-help"></textarea>
+                    <div id="titles-owner-instructions-help" class="form-text" data-i18n="titles.owner_instructions_help"></div>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3" data-i18n="ui.save"></button>
+              </form>
+            </div>
+          </section>
+
+          <section class="card" data-no-track>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="titles.helpers_heading"></h3>
+              <p data-i18n="titles.helpers_description"></p>
+              <div id="titles-helpers"></div>
+            </div>
+          </section>
+        </section>
+
         <section class="view" data-view="youtube-setup" data-path="/owner/youtube" id="youtube-setup-panel" hidden>
           <h2 class="view-title" data-i18n="youtube_setup.heading"></h2>
           <p class="view-description" data-i18n="youtube_setup.description"></p>
@@ -2572,7 +2712,11 @@
     <div class="player-panel">
       <div class="player-words">
         <div class="player-names">
-          <div id="player-title" class="player-title"></div>
+          <div class="player-heading">
+            <div id="player-title" class="player-title"></div>
+            <span id="player-links" class="player-links"></span>
+          </div>
+          <div id="player-real" class="player-under player-in-full" hidden></div>
           <div id="player-under" class="player-under"></div>
         </div>
         <button id="player-shrink" type="button" class="btn player-small player-in-full" data-i18n-attr="aria-label:player.shrink,title:player.shrink"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
@@ -2712,6 +2856,10 @@
   <script src="/js/connections.js"></script>
   <script src="/js/youtube_setup.js"></script>
   <script src="/js/notices.js"></script>
+  <script src="/js/titles.js"></script>
+  <script src="/js/titles_screen.js"></script>
+  <script src="/js/titles_account.js"></script>
+  <script src="/js/titles_setup.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

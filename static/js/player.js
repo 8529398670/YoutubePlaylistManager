@@ -228,7 +228,30 @@ const Player = {
 
   // A video for the queue, from what the API says of it.
   itemOf( video ) {
-    return { id: video.id , title: video.title || "" , channel: video.channel_title || "" , url: video.url || "" };
+    return { id: video.id , title: video.title || "" , channel: video.channel_title || "" , url: video.url || "" , real: video.real || null };
+  },
+
+  // A video's title was changed: the same video in the queue, and the one
+  // playing, take the new title and links.
+  retitle( video ) {
+    [ this.item , ...this.queue ].filter( ( each ) => each && each.id === video.id ).forEach( ( each ) => {
+      each.title = video.title || each.title;
+      each.real = video.real || null;
+    } );
+    if ( this.item && this.item.id === video.id ) this.paint();
+  },
+
+  // The playing video's title, read again: a change made elsewhere, or a video
+  // opened by its address alone.
+  async retitleNow() {
+    const item = this.item;
+    if ( !item || item.url ) return;
+    try {
+      const found = ( await Api.title( item.id ) ).video;
+      if ( this.item === item ) this.retitle( found );
+    } catch ( error ) {
+      // It plays under the title it has.
+    }
   },
 
   // A title was clicked. Its link opens /watch/<id> through Nav; this only
@@ -988,6 +1011,7 @@ const Player = {
     this.say( "" );
     this.showPlaces( false );
     this.paint();
+    if ( !item.url && !item.title ) this.retitleNow();
     let place = null;
     try {
       place = this.ahead && this.ahead.id === item.id && this.ahead.place ? this.ahead.place : await this.ask( () => Api.place( item.id ) , opening );
@@ -1444,7 +1468,7 @@ const Player = {
     const round = ( value ) => Math.round( Math.max( 0 , value ) * 100 ) / 100;
     this.keep( {
       video_id: this.item.id , run: run.id , duration: round( this.driver.length() ) , seconds: round( run.seconds ) , device: this.device() , day: run.day ,
-      title: ( this.item.title || this.driver.title() ).slice( 0 , 300 ) , playlist: this.playlistId() , over: Boolean( run.over ) , channel: ( this.item.channel || this.driver.channel() ).slice( 0 , 300 ) , stopped: stopped ,
+      title: ( Videos.youtubeTitle( this.item ) || this.driver.title() ).slice( 0 , 300 ) , playlist: this.playlistId() , over: Boolean( run.over ) , channel: ( this.item.channel || this.driver.channel() ).slice( 0 , 300 ) , stopped: stopped ,
       stretches: run.stretches.map( ( each ) => ( { n: each.n , start: round( each.start ) , end: round( each.end ) , at: round( each.at ) , until: round( each.until ) , meant: each.meant } ) ) ,
     } );
     this.send( stopped );
@@ -1767,6 +1791,7 @@ const Player = {
     if ( !this.item ) return;
     const title = this.item.title || ( this.driver ? this.driver.title() : "" ) || I18n.get( "player.untitled" );
     Dom.text( Dom.get( "player-title" ) , title );
+    this.paintReal();
     const count = this.queue.length > 1 ? Managed.words( "player.position" , { at: this.at() + 1 , count: this.queue.length } ) : "";
     Dom.text( Dom.get( "player-strip-title" ) , title );
     Dom.text( Dom.get( "player-under" ) , [ this.item.channel || ( this.driver ? this.driver.channel() : "" ) , this.list ? this.list.name : "" , count , Together.words() ].filter( Boolean ).join( " · " ) );
@@ -1791,6 +1816,20 @@ const Player = {
     this.paintFullscreen();
     this.paintPart();
     this.paintTime();
+  },
+
+  // The links beside the title of a film or episode, and what YouTube calls it.
+  paintReal() {
+    const real = this.item.real;
+    const links = Dom.get( "player-links" );
+    // Only when they changed: a redrawn link would lose the focus.
+    const key = this.item.id + "\n" + ( real ? [ real.imdb , real.parents_guide , real.apple_tv , real.wikipedia ].join( "\n" ) : "" );
+    if ( links.dataset.key !== key ) {
+      links.dataset.key = key;
+      links.replaceChildren( ...[ Videos.links( this.item ) ].filter( Boolean ) );
+    }
+    Dom.show( Dom.get( "player-real" ) , Boolean( real ) );
+    Dom.text( Dom.get( "player-real" ) , real ? Managed.words( "titles.on_youtube" , { title: real.youtube_title } ) : "" );
   },
 
   // Which part of a schedule is on, or which queued playlist, and what waits.

@@ -898,6 +898,20 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .video-got::-webkit-progress-bar { background: rgb(255 255 255 / 60%); }
 .video-got::-webkit-progress-value { background: #f03; }
 .video-got::-moz-progress-bar { background: #f03; }
+/* Links to read about a film or episode, beside its title (Videos.links). */
+.real-links { display: flex; gap: 0.15rem; margin-left: -0.35rem; }
+#titles-table td:nth-child(2) { min-width: 13rem; }
+#titles-ai-services input { width: 18rem; max-width: 100%; }
+.real-link { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; border-radius: var(--app-radius-sm); color: var(--bs-secondary-color); text-decoration: none; }
+.real-link:hover, .real-link:focus-visible { color: var(--bs-link-color); background: var(--app-border); }
+@media (pointer: coarse) { .real-link { min-width: 2.75rem; min-height: 2.75rem; margin-block: -0.5rem; } }
+.player-heading { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.player-heading .player-title { flex: 0 1 auto; min-width: 0; }
+.player-links { flex: none; }
+.player .real-links { margin-left: 0; }
+.player .real-link { color: #b4b9bd; }
+.player .real-link:hover, .player .real-link:focus-visible { color: #fff; background: rgb(255 255 255 / 15%); }
+.title-picks { display: flex; flex-direction: column; gap: 0.5rem; }
 .history-day th { padding-top: 1.5rem; font-size: 1.1rem; }
 @media (max-width: 575.98px) {
   .table-responsive > .table:not(.log-table) tbody tr.history-day:nth-child(n) { margin: 1.5rem 0 0.5rem; padding: 0; border: 0; background: none; }

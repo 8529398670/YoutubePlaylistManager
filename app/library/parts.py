@@ -21,6 +21,10 @@ so a copy, a move to another instance, and a person's own export and import
 - managed: one line per playlist the app looks after, with its rules. An
   import brings the rules switched off: the other account may be connected to
   another channel, and nothing is changed on YouTube before a person says so.
+- titles: the titles the person typed, their words for the AI, and which
+  playlists show real titles for every video or for none. What the account
+  says already stays.
+  Their MediaTracker is left out: a file is no place for its key.
 - notices: what they are told on their phone, without the keys for it.
 - offers: videos offered from the YouTube homepage, each yes or no, and those
   passed over.
@@ -33,7 +37,7 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_NOTICES , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_NOTICES , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_TITLE_PEOPLE , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , places , player , volumes , watched
 from app.lists import schedules , sessions , skips
 from app.lists import store as lists
@@ -42,6 +46,8 @@ from app.models import notices
 from app.models.user_data import CopyOptions , IDMap , PartReport , register_user_data
 from app.models.users import User
 from app.playlists import rules , runs
+from app.titles import by_hand , lookup , media_tracker
+from app.titles import store as titles
 
 PLAYLIST_ID = re.compile( r"^[A-Za-z0-9_-]{1,64}$" )
 VIDEO_ID = re.compile( r"^[A-Za-z0-9_-]{1,20}$" )
@@ -571,6 +577,71 @@ def left_managed( tx: Transaction , user: User ) -> None:
     runs.forget_tx( tx , user.id )
 
 
+def export_titles( tx: Transaction , user: User , out: Any ) -> None:
+    record = titles.person_tx( tx , user.id )
+    if record[ "instructions" ]:
+        out.write( { "instructions": record[ "instructions" ] } )
+    names = { each.id: each.name for each in lists.mine_tx( tx , user.id ) }
+    for playlist , mode in sorted( record[ "modes" ].items() ):
+        out.write( { "list": names[ playlist ] , "mode": mode } if playlist in names else { "playlist": playlist , "mode": mode } )
+    for video , said in sorted( record[ "own" ].items() ):
+        out.write( { "video": video , **said } )
+
+
+def _own_title( line: dict[ str , Any ] ) -> dict[ str , Any ]:
+    at = _iso( "titles" , line.get( "at" ) )
+    if line.get( "youtube" ) is True:
+        return { "youtube": True , "at": at }
+    said: dict[ str , Any ] = { **by_hand.typed( _text( line.get( "name" ) , 200 ) ) , "at": at }
+    if not said[ "name" ]:
+        raise _bad( "titles" , "a line has no title" )
+    for name in ( "year" , "season" , "number" ):
+        said[ name ] = min( int( _number( line.get( name ) ) ) , 9999 )
+    said.update( episode_name=_text( line.get( "episode_name" ) , 200 ) , wiki=_text( line.get( "wiki" ) , 300 ) , kind=line[ "kind" ] if line.get( "kind" ) in ( "movie" , "show" , "episode" ) else "" )
+    # These go into addresses, so only what has their shape.
+    ident , apple = _text( line.get( "imdb_id" ) , 20 ) , _text( line.get( "apple" ) , 80 )
+    said[ "imdb_id" ] = ident if lookup.TITLE_ID.match( ident ) else ""
+    kind , _ , place = apple.partition( "/" )
+    said[ "apple" ] = apple if kind in ( "movie" , "show" ) and lookup.APPLE_ID.match( place ) else ""
+    return said
+
+
+def import_titles( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    """After the lists: they are known by name, as a copy of one has another
+    id."""
+    report = PartReport()
+    record = titles.person_tx( tx , user.id )
+    own , modes = dict( record[ "own" ] ) , dict( record[ "modes" ] )
+    known = { each.name: each.id for each in reversed( lists.mine_tx( tx , user.id ) ) }
+    for line in reader:
+        if "instructions" in line:
+            taken = not record[ "instructions" ]
+            if taken:
+                record[ "instructions" ] = _text( line[ "instructions" ] , 4000 )
+        elif "mode" in line:
+            playlist = known.get( _text( line.get( "list" ) ) , "" ) if "list" in line else _text( line.get( "playlist" ) , 64 )
+            taken = line[ "mode" ] in ( titles.MODE_ALL , titles.MODE_OFF ) and bool( PLAYLIST_ID.match( playlist ) ) and playlist not in modes
+            if taken:
+                modes[ playlist ] = line[ "mode" ]
+        else:
+            video = line.get( "video" )
+            if not isinstance( video , str ) or not VIDEO_ID.match( video ):
+                raise _bad( "titles" , "a line has no video id" )
+            taken = video not in own and len( own ) < titles.MOST_OWN
+            if taken:
+                own[ video ] = _own_title( line )
+        report.copied += taken
+        report.skipped += not taken
+    if report.copied:
+        tx.put( BUCKET_TITLE_PEOPLE , user.id , { **record , "own": own , "modes": modes } )
+    return report
+
+
+def left_titles( tx: Transaction , user: User ) -> None:
+    titles.forget_tx( tx , user.id )
+    media_tracker.forget_tx( tx , user.id )
+
+
 def export_notices( tx: Transaction , user: User , out: Any ) -> None:
     """Not the keys: a file is no place for them."""
     if tx.get( BUCKET_NOTICES , user.id ) is not None:
@@ -649,6 +720,7 @@ register_user_data( "skips" , _copy_by_export( export_skips , import_skips ) , e
 register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , export=export_kinds , import_=import_kinds , left=left_kinds , not_mirrored="each account's own" )
 register_user_data( "volumes" , _copy_by_export( export_volumes , import_volumes ) , export=export_volumes , import_=import_volumes , left=left_volumes , not_mirrored="each account's own" )
 register_user_data( "notices" , _copy_by_export( export_notices , import_notices ) , export=export_notices , import_=import_notices , left=left_notices , not_mirrored="each account's own" )
+register_user_data( "titles" , _copy_by_export( export_titles , import_titles ) , export=export_titles , import_=import_titles , left=left_titles , not_mirrored="each account's own" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

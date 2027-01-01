@@ -174,6 +174,7 @@ const Menu = {
         item( "mixes.more_like" , "stars" , () => Mixes.say( [ video ] , "more" , more.place ) , write ),
         item( "mixes.not_interested" , "hand-thumbs-down" , () => Mixes.say( [ video ] , "less" , more.place , more.refused ) , write ),
         item( "mixes.this_is" , "tag" , () => this.kinds( title ) , { opens: true , write: true } ),
+        item( "titles.menu" , "ticket-perforated" , () => this.realTitle( title ) , { opens: true , write: true } ),
       ] : [],
       ( more.own || [] ).map( ( each ) => ( { ...write , ...each } ) ),
       [
@@ -248,6 +249,12 @@ const Menu = {
         now.why === "said" ? [ { key: "mixes.kind_forget" , icon: "arrow-counterclockwise" , write: true , run: () => Mixes.setKind( video , "" ) } ] : [],
       ];
     } );
+  },
+
+  // What the title is: typed, looked up, or back to YouTube's (titles.js).
+  realTitle( title ) {
+    const video = title.video;
+    return this.page( "titles.menu" , title , async () => Titles.menuItems( video , await Api.title( video.id ) ) );
   },
 
   // Volume, YouTube's sound settings and captions. It stays open, since they

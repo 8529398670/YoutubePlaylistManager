@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC , datetime , timedelta
-from typing import Annotated , Any , ClassVar , Literal
+from typing import Annotated , Any , ClassVar , Iterable , Literal
+from urllib.parse import quote , urlencode
 
 import msgspec
 from msgspec import Meta
@@ -12,12 +13,13 @@ from starlette.requests import Request
 
 from app.apidocs import PATH , QUERY , Reply , route
 from app.apidocs import Request as RequestType
-from app.core.security import actor_from
+from app.core.security import actor_from , manager_from
 from app.library import history , insights , owned , watched
 from app.library.catalog import Catalog , Filter
 from app.lists import store as lists
 from app.models import to_iso
 from app.playlists import rules
+from app.titles import store as titles
 from app.routes.helpers import DateTime , Dir , Limit , Offset , Page , Paged , Refused , cut_page , get_store , match_rows , sorted_page
 
 TAG = "Library"
@@ -31,6 +33,25 @@ class Watched( Reply ):
     percent: Annotated[ int | None , Meta( description="How much of the video has been played at least once, 0 to 100. Null for a live stream, or when there is only an estimate." ) ]
     estimate: Annotated[ int | None , Meta( description="How far into the video you were when you stopped, 0 to 100, from your YouTube history page. Null when it was not there." ) ]
     last_at: DateTime
+
+
+class RealTitle( Reply ):
+    """What a film or TV episode is really called, and where to read about
+    it."""
+
+    api_name: ClassVar[ str ] = "RealTitle"
+    name: Annotated[ str , Meta( description="The film's or the show's name." ) ]
+    year: Annotated[ int , Meta( description="0 when it is not known." ) ]
+    kind: Annotated[ str , Meta( description="movie, show or episode. Empty for a title typed by hand that no database has." ) ]
+    season: int
+    number: int
+    episode_name: str
+    youtube_title: Annotated[ str , Meta( description="What the uploader called the video." ) ]
+    by: Annotated[ Literal[ "text" , "comments" , "ai" , "you" ] , Meta( description="text: from the video's own title and description. comments: from its comments. ai: an AI named it and a database agreed. you: you typed it." ) ]
+    imdb: Annotated[ str , Meta( description="Its IMDb page, or empty." ) ]
+    parents_guide: Annotated[ str , Meta( description="Its parents guide on IMDb, or empty." ) ]
+    apple_tv: Annotated[ str , Meta( description="Its page on Apple TV, or empty when it is not known to be there." ) ]
+    wikipedia: Annotated[ str , Meta( description="Its Wikipedia page, or a search for it." ) ]
 
 
 class Video( Reply ):
@@ -51,6 +72,7 @@ class Video( Reply ):
     gone: Annotated[ bool , Meta( description="It went private or was deleted." ) ]
     watched: Annotated[ Watched | None , Meta( description="Null until the browser extension has seen you play it." ) ]
     url: Annotated[ str , Meta( description="In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers." ) ] = ""
+    real: Annotated[ RealTitle | None , Meta( description="Set when title is the real title of a film or TV episode, and not what the uploader called it." ) ] = None
 
 
 def video_row( row: dict[ str , Any ] , progress: watched.Progress | None ) -> Video:
@@ -60,6 +82,33 @@ def video_row( row: dict[ str , Any ] , progress: watched.Progress | None ) -> V
         thumbnail=f"https://i.ytimg.com/vi/{row['id']}/mqdefault.jpg" , gone=row[ "gone_at" ] is not None ,
         watched=None if progress is None else Watched( seconds=round( progress.seconds ) , percent=progress.percent if progress.seconds > 0 else None , estimate=progress.estimate , last_at=to_iso( progress.last_at ) ) ,
     )
+
+
+def real_title( record: dict[ str , Any ] , youtube_title: str ) -> RealTitle:
+    name , ident = record[ "name" ] , record.get( "imdb_id" ) or ""
+    imdb = f"https://www.imdb.com/title/{ident}/" if ident else ""
+    if record.get( "wiki" ):
+        wikipedia = "https://en.wikipedia.org/wiki/" + quote( record[ "wiki" ] )
+    else:
+        wikipedia = "https://en.wikipedia.org/w/index.php?" + urlencode( { "search": f"{name} {record.get( 'year' ) or ''} {'TV series' if record.get( 'kind' ) == 'show' else 'film'}".replace( "  " , " " ) } )
+    return RealTitle(
+        name=name , year=record.get( "year" ) or 0 , kind=record.get( "kind" ) or "" , season=record.get( "season" ) or 0 , number=record.get( "number" ) or 0 , episode_name=record.get( "episode_name" ) or "" ,
+        youtube_title=youtube_title , by=record[ "by" ] , imdb=imdb , parents_guide=imdb + "parentalguide" if imdb else "" ,
+        apple_tv=f"https://tv.apple.com/us/{record[ 'apple' ]}" if record.get( "apple" ) else "" , wikipedia=wikipedia ,
+    )
+
+
+def with_real_titles[ Row: Any ]( request: Request , videos: Iterable[ Row ] , playlist: str = "" ) -> dict[ str , Row ]:
+    """By id, each video (a reply with id, title and real) under its real
+    title where it has one. playlist is the id of the one they are shown in,
+    which can have them off."""
+    held = { video.id: video for video in videos }
+    found = titles.shown_for( get_store( request ) , actor_from( request ).user.id , held , playlist )
+    if found:
+        style = titles.settings( manager_from( request ).control )[ "format" ]
+        for video , record in found.items():
+            held[ video ] = msgspec.structs.replace( held[ video ] , title=titles.text_of( record , style ) , real=real_title( record , held[ video ].title ) )
+    return held
 
 
 class ListVideos( RequestType ):
@@ -95,7 +144,8 @@ def list_videos( request: Request , body: ListVideos ) -> VideosReply:
     ) )
     end = body.offset + len( rows )
     seen = watched.of_videos( store , user_id , [ row[ "id" ] for row in rows ] )
-    return VideosReply( videos=[ video_row( row , seen.get( row[ "id" ] ) ) for row in rows ] , next=end if end < total else None , total=total )
+    videos = with_real_titles( request , [ video_row( row , seen.get( row[ "id" ] ) ) for row in rows ] )
+    return VideosReply( videos=[ videos[ row[ "id" ] ] for row in rows ] , next=end if end < total else None , total=total )
 
 
 class Subscription( Reply ):
@@ -218,7 +268,10 @@ def get_playlist( request: Request , body: PlaylistVideos ) -> PlaylistReply:
     measured = sum( seen[ row.id ].covered for row in rows if row.id in seen )
     guessed = sum( ( row.duration or 0 ) * ( seen[ row.id ].estimate or 0 ) / 100 for row in rows if row.id in seen and seen[ row.id ].seconds == 0 )
     entries = cut_page( [ item[ "item" ] for item in found.items if item[ "video" ] in known ] , body )[ "rows" ]
-    return PlaylistReply( entries=entries , playlist=playlist_row( found , slug , next( ( each for each in rules.of_person( store , user_id ) if each.playlist_id == found.id ) , None ) ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=page.pop( "rows" ) , **page )
+    shown = page.pop( "rows" )
+    real = with_real_titles( request , shown , found.id )
+    videos = [ real[ each.id ] for each in shown ]
+    return PlaylistReply( entries=entries , playlist=playlist_row( found , slug , next( ( each for each in rules.of_person( store , user_id ) if each.playlist_id == found.id ) , None ) ) , seconds=sum( row.duration or 0 for row in rows ) , watched_seconds=round( measured + guessed ) , watched_estimated=guessed > 0 , videos=videos , **page )
 
 
 class ListHistory( RequestType ):
@@ -278,11 +331,12 @@ def list_history( request: Request , body: ListHistory ) -> HistoryReply:
     found = found[ body.offset:end ]
     videos = { entry[ "video" ] for _ , entry in found }
     known , seen , links = catalog.videos( videos ) , watched.of_videos( store , user_id , videos ) , lists.links( store , user_id , videos )
+    rows = [ history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) , links ) for _ , entry in found ]
+    real = with_real_titles( request , rows )
     return HistoryReply(
-        entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=history_video( entry , known.get( entry[ "video" ] ) , seen.get( entry[ "video" ] ) , links ) ) for day , entry in found ] ,
+        entries=[ HistoryEntry( day=day , plays=entry[ "plays" ] , video=real[ row.id ] ) for ( day , entry ) , row in zip( found , rows , strict=True ) ] ,
         next=end if end < total else None , total=total ,
     )
-
 
 def _history_found( request: Request , since: str , until: str ) -> tuple[ Any , int , list[ tuple[ str , history.Entry ] ] , dict[ str , Any ] , dict[ str , watched.Progress ] ]:
     store , user_id = get_store( request ) , actor_from( request ).user.id
@@ -335,6 +389,11 @@ def history_video_row( stats: insights.VideoStats , entry: history.Entry , known
     )
 
 
+def with_real_history( request: Request , rows: list[ HistoryVideo ] ) -> list[ HistoryVideo ]:
+    real = with_real_titles( request , [ row.video for row in rows ] )
+    return [ msgspec.structs.replace( row , video=real[ row.video.id ] ) for row in rows ]
+
+
 @route(
     "GET /api/history/videos" , summary="List watched videos with their counts" ,
     tag=TAG , description="Each video in your watch history once, with how many times and on how many days you watched it, when first and last, and the time spent on it. Sorted by plays, most first, unless sort says otherwise. since and until count only the playings in those days." ,
@@ -351,7 +410,7 @@ def list_history_videos( request: Request , body: ListHistoryVideos ) -> History
     for _ , entry in found:
         latest.setdefault( entry[ "video" ] , entry )
     return HistoryVideosReply(
-        videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in rows[ body.offset:end ] ] ,
+        videos=with_real_history( request , [ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in rows[ body.offset:end ] ] ) ,
         next=end if end < total else None , total=total ,
     )
 
@@ -394,6 +453,7 @@ def get_history_video( request: Request , body: HistoryVideoPath ) -> HistoryVid
     counts = Counter( day[ :7 ] for day , _ in stats.playings )
     months = insights._months( min( counts ) , max( counts ) )
     row = history_video_row( stats , found[ 0 ][ 1 ] , known.get( body.video_id ) , progress.get( body.video_id ) , lists.links( store , user_id , [ body.video_id ] ) )
+    row = with_real_history( request , [ row ] )[ 0 ]
     return HistoryVideoReply(
         **{ name: getattr( row , name ) for name in row.__struct_fields__ } ,
         playings=[ Playing( day=day , at=at or None ) for day , at in stats.playings ] ,
@@ -467,6 +527,6 @@ def history_insights( request: Request , body: HistoryInsightsQuery ) -> History
         longest_streak=Streak( days=result.longest_streak[ 0 ] , start=result.longest_streak[ 1 ] , end=result.longest_streak[ 2 ] ) ,
         current_streak=result.current_streak , timed_plays=result.timed_plays , hours=result.hours ,
         months=[ MonthCount( month=month , plays=plays , seconds=round( seconds ) ) for month , plays , seconds in result.months ] ,
-        top_videos=[ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in result.top_videos ] ,
+        top_videos=with_real_history( request , [ history_video_row( stats , latest[ stats.video ] , known.get( stats.video ) , progress.get( stats.video ) , links ) for stats in result.top_videos ] ) ,
         top_channels=[ ChannelCount( channel=name , channel_id=channel_id , plays=plays , videos=count , seconds=round( seconds ) ) for name , channel_id , plays , count , seconds in result.top_channels ] ,
     )

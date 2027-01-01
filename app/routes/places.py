@@ -21,6 +21,8 @@ from app.models import to_iso
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , get_store
 from app.routes.watched import TAG , Day , Seconds , check_days
+from app.titles import job as title_job
+from app.titles import store as titles
 
 # A shorter playing is a video passed over, not one that was watched.
 LEAST_SECONDS = 2
@@ -80,8 +82,10 @@ def send_places( request: Request , body: SendPlaces ) -> OkReply:
         ( each.day , { "video": each.video_id , "title": each.title , "channel": each.channel , "duration": round( each.duration ) , "plays": [ to_iso( datetime.fromtimestamp( int( each.stretches[ 0 ].at ) , UTC ) ) ] } )
         for each in counted if each.day
     ] )
+    title_job.finished_now( store , user_id , { each.video_id for each in counted } )
+    real = titles.shown_for( store , user_id , { each.video_id for each in body.reports } )
     request.app.state.notices.heard( store , user_id , [
-        sessions.Heard( playlist=each.playlist , run=each.run , seconds=each.seconds , until=each.stretches[ -1 ].until , title=each.title , device=each.device , over=each.over ) for each in body.reports
+        sessions.Heard( playlist=each.playlist , run=each.run , seconds=each.seconds , until=each.stretches[ -1 ].until , title=titles.text_of( real[ each.video_id ] ) if each.video_id in real else each.title , device=each.device , over=each.over ) for each in body.reports
     ] )
     # Not on every report: they come every few seconds, and open screens read
     # their lists again each time.

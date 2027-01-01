@@ -354,6 +354,8 @@ const App = {
     loading.push( Instances.init( me ) );
     loading.push( YouTubeSetup.init( me ) );
     loading.push( Notices.init( me ) );
+    loading.push( TitlesAccount.init( me ) );
+    loading.push( TitlesSetup.init( me ) );
     // The owner's control session holds no instance's data: no files, no
     // MCP, no accounts but the owner's (spec INST-8).
     const inControl = me.scope === "c";
@@ -372,6 +374,8 @@ const App = {
       Channel.init();
       WatchHistory.init();
       Insights.init();
+      Titles.init();
+      TitlesScreen.init();
       DataImport.init();
       loading.push( Connections.init( me ) );
       Mcp.init( me );

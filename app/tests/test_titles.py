@@ -1,0 +1,629 @@
+"""Real titles: what the rules read from a video, when a film counts as sure,
+the four AI services' formats, the steps and their limits, what a person says
+themselves, and what goes to MediaTracker. Nothing here leaves the machine."""
+from __future__ import annotations
+
+import io
+import json
+import threading
+import unittest
+from dataclasses import replace
+from http.server import BaseHTTPRequestHandler , HTTPServer
+from typing import Any
+from unittest import mock
+
+from app import manage
+from app.core import encryption
+from app.core.db import BUCKET_MEDIA_OUTBOX , BUCKET_MEDIA_TRACKERS , BUCKET_TITLE_SETTINGS
+from app.library import parts , watched
+from app.library.catalog import Catalog
+from app.lists import store as lists
+from app.models import to_iso , users , utc_now
+from app.models.sealed import SEALED_FIELDS , rekey_record
+from app.models.user_data import CopyOptions , IDMap
+from app.tests.route_support import RoutesTestCase
+from app.titles import agent , ai , apple_tv , by_hand , clean , comments , find , job , lookup , media_tracker , net , store
+from app.titles.lookup import EPISODE , MOVIE , SHOW , Databases , Episode , Film
+
+HOT = Film( "Hot Saturday" , 1932 , MOVIE , "imdb" , "tt0023028" , ( "Cary Grant" , "Nancy Carroll" ) , minutes=73 )
+HOLIDAY_1930 = Film( "Holiday" , 1930 , MOVIE , "imdb" , "tt0020985" , ( "Ann Harding" , "Mary Astor" ) )
+HOLIDAY_1938 = Film( "Holiday" , 1938 , MOVIE , "imdb" , "tt0030241" , ( "Cary Grant" , "Katharine Hepburn" ) )
+LEISURE = Film( "Ladies of Leisure" , 1930 , MOVIE , "imdb" , "tt0021040" , ( "Barbara Stanwyck" , "Ralph Graves" ) )
+SHOW_FILM = Film( "Petticoat Junction" , 1963 , SHOW , "tvmaze" , "tt0056780" , ref="9" )
+
+
+class FakeDatabases( Databases ):
+    def __init__( self , *films: Film , episodes: tuple[ Episode , ... ] = () , down: bool = False ) -> None:
+        super().__init__()
+        self.films , self.episodes , self.down = films , episodes , down
+        self.asked: list[ str ] = []
+
+    def search( self , name: str , year: int = 0 , person: str = "" , trouble: list[ str ] | None = None ) -> list[ Film ]:
+        self.asked.append( name )
+        if self.down:
+            if trouble is not None:
+                trouble.append( "imdb: down" )
+            return []
+        return [ film for film in self.films if clean.names.alike( film.name , name ) ]
+
+    def encyclopedia( self , name: str , year: int = 0 , trouble: list[ str ] | None = None ) -> list[ Film ]:
+        return []
+
+    def by_id( self , ident: str ) -> Film | None:
+        return next( ( film for film in self.films if film.imdb_id == ident ) , None )
+
+    def details( self , film: Film ) -> Film:
+        return film
+
+    def episode( self , show: str , season: int , number: int , trouble: list[ str ] | None = None ) -> Episode | None:
+        return next( ( each for each in self.episodes if ( each.season , each.number ) == ( season , number ) and clean.names.alike( each.show.name , show ) == "same" ) , None )
+
+
+def found( title: str , description: str = "" , minutes: int = 80 , *films: Film , **more: Any ) -> find.Answer:
+    return find.find( title , description , minutes * 60 , FakeDatabases( *films , **more ) )
+
+
+class ReadingTests( unittest.TestCase ):
+    def first( self , title: str , description: str = "" ) -> list[ str ]:
+        return [ guess.name for guess in clean.read( title , description ).guesses ]
+
+    def test_names_in_real_titles( self ) -> None:
+        for title , name in (
+            ( "Hot Saturday 1932 Full Movie" , "Hot Saturday" ) ,
+            ( "free movie - it happened to jane (1959)" , "it happened to jane" ) ,
+            ( '"Dream Wife" Never Seen Before Television Pilot (1965), Shirley Jones, Remastered by SabuCat' , "Dream Wife" ) ,
+            ( "Killer Strikes During a Seance - The Thirteenth Chair (1929) 🎬 - Refurbished Full Movie" , "The Thirteenth Chair" ) ,
+            ( "Impact (1949) Is Another Film Noir Gem!" , "Impact" ) ,
+            ( "Lady İn A Jam I  American Comedy  Flim 1942 I Irene Dunne, Patric Knowles, Ralph Bellamy" , "Lady In A Jam" ) ,
+            ( '"The Bubbliest, Frothiest Comedy!" 🥂 Champagne for Caesar (1950) [Classic Comedy]' , "Champagne for Caesar" ) ,
+        ):
+            with self.subTest( title ):
+                self.assertIn( clean.names.key( name ) , [ clean.names.key( each ) for each in self.first( title ) ] )
+
+    def test_a_name_with_with_stays_whole( self ) -> None:
+        for title , name in ( ( "My Life With Caroline (1941) Comedy - Full Movie" , "My Life With Caroline" ) , ( "THE TROUBLE WITH ANGELS | English Full Movie | Comedy Movie" , "THE TROUBLE WITH ANGELS" ) ):
+            self.assertLess( self.first( title ).index( name ) , self.first( title ).index( " ".join( name.split()[ :2 ] ) ) )
+
+    def test_the_description_names_it( self ) -> None:
+        self.assertEqual( self.first( "Newlyweds Face Love | 4K" , "Title: Made for Each Other\nRelease Year: 1939" )[ 0 ] , "Made for Each Other" )
+        self.assertEqual( clean.read( "Newlyweds | 4K" , "Title: Made for Each Other\nRelease Year: 1939" ).years , { 1939 } )
+        self.assertEqual( self.first( "A Classic Comedy | Original Film" , "Film Title:\nThe Marriage-Go-Round" )[ 0 ] , "The Marriage-Go-Round" )
+
+
+class JudgingTests( unittest.TestCase ):
+    def test_a_year_or_a_person_makes_it_sure( self ) -> None:
+        self.assertEqual( find.shown( found( "Hot Saturday 1932 Full Movie" , "" , 73 , HOT ) ) , "Hot Saturday (1932)" )
+        self.assertTrue( found( "Hot Saturday 1932 Full Movie" , "" , 20 , HOT ).sure )
+        self.assertTrue( found( "Hot Saturday | Cary Grant" , "" , 73 , HOT ).sure )
+
+    def test_a_name_alone_is_not_sure( self ) -> None:
+        answer = found( "Hot Saturday" , "" , 60 , HOT )
+        self.assertEqual( ( answer.film , answer.sure ) , ( HOT , False ) )
+
+    def test_a_name_alone_with_its_length_is_sure_once( self ) -> None:
+        self.assertTrue( found( "Hot Saturday" , "" , 73 , HOT ).sure )
+        other = Film( "Hot Saturday" , 1980 , MOVIE , "imdb" , "tt9999999" , minutes=74 )
+        self.assertFalse( found( "Hot Saturday" , "" , 73 , HOT , other ).sure )
+
+    def test_films_of_one_name( self ) -> None:
+        self.assertEqual( found( "Holiday (1938)" , "" , 95 , HOLIDAY_1930 , HOLIDAY_1938 ).film , HOLIDAY_1938 )
+        self.assertEqual( found( "Holiday | Ann Harding" , "" , 91 , HOLIDAY_1930 , HOLIDAY_1938 ).film , HOLIDAY_1930 )
+        self.assertFalse( found( "Holiday" , "" , 91 , HOLIDAY_1930 , HOLIDAY_1938 ).sure )
+
+    def test_another_years_film_is_not_it( self ) -> None:
+        self.assertIsNone( found( "Holiday (1999)" , "" , 91 , HOLIDAY_1930 , HOLIDAY_1938 ).film )
+
+    def test_a_name_from_outside_needs_more( self ) -> None:
+        told = [ clean.Guess( "Ladies of Leisure" , clean.LABELLED , 1930 , own=False ) ]
+        databases = FakeDatabases( LEISURE )
+        self.assertFalse( find.find( "She inspired his masterpiece" , "" , 5940 , databases , told ).sure )
+        self.assertFalse( find.find( "BARBARA STANWYCK: She inspired him" , "" , 5940 , databases , told ).sure )
+        self.assertTrue( find.find( "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" , 5940 , databases , told ).sure )
+
+    def test_an_episode( self ) -> None:
+        episode = Episode( SHOW_FILM , 3 , 14 , "The Good Luck Ring" )
+        answer = found( "Petticoat Junction S3 E14 The Good Luck Ring" , "" , 25 , episodes=( episode , ) )
+        self.assertEqual( ( find.shown( answer ) , answer.sure ) , ( "Petticoat Junction S3 E14 – The Good Luck Ring" , True ) )
+
+    def test_a_show_without_its_episode_is_not_sure( self ) -> None:
+        self.assertFalse( found( "Petticoat Junction (1963)" , "" , 25 , SHOW_FILM ).sure )
+
+
+class AiTests( unittest.TestCase ):
+    """Each service is asked, calls a tool, gets its result, and answers."""
+
+    def talk( self , service: str , replies: list[ dict[ str , Any ] ] ) -> tuple[ ai.Outcome , list[ dict[ str , Any ] ] ]:
+        sent: list[ dict[ str , Any ] ] = []
+
+        def request( method: str , url: str , headers: Any = None , body: bytes | None = None , timeout: float = 0 , allow_private: bool = False ) -> Any:
+            sent.append( { "url": url , "headers": headers , "body": json.loads( body or b"{}" ) } )
+            return 200 , {} , json.dumps( replies[ len( sent ) - 1 ] ).encode()
+
+        tools = { agent.LOOK_UP.name: ( agent.LOOK_UP , lambda given: f"looked up {given[ 'name' ]}" ) }
+        with mock.patch.object( net , "request" , request ):
+            return ai.run( service , "secret-key" , "" , "system" , "first" , tools , agent.ANSWER , 4 ) , sent
+
+    def check( self , service: str , call: dict[ str , Any ] , answer: dict[ str , Any ] ) -> list[ dict[ str , Any ] ]:
+        outcome , sent = self.talk( service , [ call , answer ] )
+        self.assertEqual( ( outcome.given or {} ).get( "title" ) , "Hot Saturday" )
+        self.assertEqual( len( sent ) , 2 )
+        self.assertIn( "looked up Hot" , json.dumps( sent[ 1 ][ "body" ] ) )
+        self.assertNotIn( "secret-key" , sent[ 0 ][ "url" ] )
+        return sent
+
+    def test_claude( self ) -> None:
+        sent = self.check(
+            "claude" ,
+            { "stop_reason": "tool_use" , "content": [ { "type": "thinking" , "thinking": "" , "signature": "s" } , { "type": "tool_use" , "id": "t1" , "name": "look_up_title" , "input": { "name": "Hot" , "year": 0 } } ] , "usage": { "input_tokens": 5 , "output_tokens": 3 } } ,
+            { "stop_reason": "tool_use" , "content": [ { "type": "tool_use" , "id": "t2" , "name": "answer" , "input": { "title": "Hot Saturday" , "year": 1932 } } ] , "usage": { "input_tokens": 5 , "output_tokens": 3 } } ,
+        )
+        self.assertEqual( sent[ 1 ][ "body" ][ "messages" ][ 1 ][ "content" ][ 0 ][ "signature" ] , "s" )
+
+    def test_openai_and_muse( self ) -> None:
+        for service in ( "openai" , "muse" ):
+            sent = self.check(
+                service ,
+                { "status": "completed" , "output": [ { "type": "reasoning" , "id": "r" , "encrypted_content": "e" } , { "type": "function_call" , "call_id": "c1" , "name": "look_up_title" , "arguments": '{"name":"Hot","year":0}' } ] , "usage": { "input_tokens": 5 , "output_tokens": 3 } } ,
+                { "status": "completed" , "output": [ { "type": "function_call" , "call_id": "c2" , "name": "answer" , "arguments": '{"title":"Hot Saturday","year":1932}' } ] , "usage": { "input_tokens": 5 , "output_tokens": 3 } } ,
+            )
+            self.assertIn( '"encrypted_content": "e"' , json.dumps( sent[ 1 ][ "body" ] ) )
+            self.assertIs( sent[ 0 ][ "body" ][ "store" ] , False )
+
+    def test_gemini( self ) -> None:
+        def reply( name: str , args: dict[ str , Any ] ) -> dict[ str , Any ]:
+            return { "candidates": [ { "content": { "role": "model" , "parts": [ { "functionCall": { "name": name , "args": args } , "thoughtSignature": "sig" } ] } , "finishReason": "STOP" } ] , "usageMetadata": { "promptTokenCount": 5 , "candidatesTokenCount": 3 } }
+
+        sent = self.check( "gemini" , reply( "look_up_title" , { "name": "Hot" , "year": 0 } ) , reply( "answer" , { "title": "Hot Saturday" , "year": 1932 } ) )
+        self.assertIn( "sig" , json.dumps( sent[ 1 ][ "body" ] ) )
+
+    def test_a_refused_key_says_so_without_the_key( self ) -> None:
+        with mock.patch.object( net , "request" , lambda *_ , **__: ( 401 , {} , b'{"error":{"message":"bad key secret-key"}}' ) ) , self.assertRaises( ai.AiError ) as raised:
+            ai.run( "claude" , "secret-key" , "" , "s" , "f" , {} , agent.ANSWER , 3 )
+        self.assertNotIn( "secret-key" , str( raised.exception ) )
+        self.assertEqual( raised.exception.status , 401 )
+
+
+class Tracker:
+    """A MediaTracker: a library, one person's states, and its API's shapes."""
+
+    def __init__( self , episodes: bool = True ) -> None:
+        self.titles = [ { "id": "t1" , "title": "Hot Saturday" , "year": 1932 , "type": "movie" , "imdb_id": "tt0023028" , "my_state": None } , { "id": "t2" , "title": "Petticoat Junction" , "year": 1963 , "type": "tv" , "imdb_id": "tt0056780" , "my_state": None } ]
+        self.episodes: dict[ tuple[ int , int ] , str | None ] = {}
+        self.features = [ "episodes" ] if episodes else []
+        self.status = 200
+        self.posts: list[ tuple[ str , dict[ str , Any ] ] ] = []
+        outer = self
+
+        class Handler( BaseHTTPRequestHandler ):
+            def answer( self , body: Any ) -> None:
+                data = json.dumps( body ).encode()
+                self.send_response( 401 if self.headers[ "Authorization" ] != "Bearer tracker-key" else outer.status )
+                self.send_header( "Content-Length" , str( len( data ) ) )
+                self.end_headers()
+                self.wfile.write( data )
+
+            def do_GET( self ) -> None:
+                if self.path.startswith( "/api/vocab" ):
+                    self.answer( { "features": outer.features } )
+                elif self.path.endswith( "/episodes" ):
+                    self.answer( { "title_id": "t2" , "episodes": [ { "season": season , "episode": number , "watched": True , "watched_at": at } for ( season , number ) , at in outer.episodes.items() ] } )
+                else:
+                    self.answer( { "total": 2 , "titles": outer.titles } )
+
+            def do_POST( self ) -> None:
+                body = json.loads( self.rfile.read( int( self.headers[ "Content-Length" ] ) ) )
+                if outer.status == 200:
+                    outer.posts.append( ( self.path , body ) )
+                if self.path.endswith( "/episodes" ):
+                    at = ( body[ "season" ] , body[ "episode" ] )
+                    before = { "season": at[ 0 ] , "episode": at[ 1 ] , "watched": at in outer.episodes , "watched_at": outer.episodes.get( at ) }
+                    self.answer( { "previous": before , "state": body } )
+                    if body[ "watched" ]:
+                        outer.episodes[ at ] = body[ "watched_at" ]
+                    else:
+                        outer.episodes.pop( at , None )
+                else:
+                    self.answer( { "previous": { "status": "queue" , "watched_at": None } , "state": body[ "set" ] } )
+
+            def log_message( self , *_: Any ) -> None:
+                pass
+
+        self.server = HTTPServer( ( "127.0.0.1" , 0 ) , Handler )
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread( target=self.server.serve_forever , kwargs={ "poll_interval": 0.02 } , daemon=True ).start()
+
+    def close( self ) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class TitlesTestCase( RoutesTestCase ):
+    def setUp( self ) -> None:
+        super().setUp()
+        self.control = self.app.state.instances.control
+        self.finder: job.Finder = self.app.state.titles
+        self.user = users.create_user( self.store , "Ada" , users.ROLE_USER )
+        self.client = self.sign_in( self.user.id )
+        self.databases = FakeDatabases( HOT , HOLIDAY_1930 , HOLIDAY_1938 , LEISURE )
+        for patch in ( mock.patch.object( self.finder , "databases" , lambda: self.databases ) , mock.patch.object( apple_tv , "lookup" , lambda ids: { ident: apple_tv.Places( "movie/umc.cmc.abcdefghij1234567890" , "Hot_Saturday" ) for ident in ids } ) ):
+            patch.start()
+            self.addCleanup( patch.stop )
+
+    def video( self , ident: str , title: str , description: str = "" , seconds: int = 4400 ) -> None:
+        catalog = Catalog( self.store )
+        catalog.note_videos( [ ( ident , "UC1" , title , "2026-01-01T00:00:00Z" ) ] )
+        with catalog.writing() as connection:
+            connection.execute( "UPDATE videos SET title = ?, description = ?, duration = ?, kind = 'video' WHERE id = ?" , ( title , description , seconds , ident ) )
+
+    def playlist( self , *videos: str , mode: str = "all" ) -> str:
+        status , made = self.send( self.client , "/api/lists" , name="Films" , kind="keep" )
+        self.assertEqual( status , 200 , made )
+        name = made[ "playlist" ][ "id" ]
+        status , reply = self.send( self.client , f"/api/lists/{name}/items/add" , videos=[ { "link": each } for each in videos ] )
+        self.assertEqual( status , 200 , reply )
+        self.assertEqual( self.send( self.client , f"/api/title-settings/playlists/{name}" , mode=mode )[ 0 ] , 200 )
+        return name
+
+    def run_job( self ) -> None:
+        _ , error = self.finder.run()
+        self.assertEqual( error , "" )
+
+    def shown( self , name: str ) -> dict[ str , Any ]:
+        return { item[ "video" ][ "id" ]: item[ "video" ] for item in self.get( self.client , f"/api/lists/{name}" )[ 1 ][ "items" ] }
+
+
+class JobTests( TitlesTestCase ):
+    def test_a_sure_title_is_shown_with_its_links( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        name = self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        video = self.shown( name )[ "vvvvvvvvvv1" ]
+        self.assertEqual( video[ "title" ] , "Hot Saturday (1932)" )
+        real = video[ "real" ]
+        self.assertEqual( ( real[ "youtube_title" ] , real[ "by" ] ) , ( "Hot Saturday 1932 Full Movie" , "text" ) )
+        self.assertEqual( real[ "parents_guide" ] , "https://www.imdb.com/title/tt0023028/parentalguide" )
+        self.assertEqual( ( real[ "apple_tv" ] , real[ "wikipedia" ] ) , ( "https://tv.apple.com/us/movie/umc.cmc.abcdefghij1234567890" , "https://en.wikipedia.org/wiki/Hot_Saturday" ) )
+
+    def test_wikidata_is_left_alone_after_a_refusal( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        name = self.playlist( "vvvvvvvvvv1" )
+        with mock.patch.object( apple_tv , "lookup" , side_effect=net.NetError( "no" , 429 ) ) as asked:
+            self.run_job()
+            self.run_job()
+            self.assertEqual( asked.call_count , 1 )
+        self.finder._apple_after = 0.0
+        self.run_job()
+        self.assertTrue( self.shown( name )[ "vvvvvvvvvv1" ][ "real" ][ "apple_tv" ] )
+
+    def test_off_shows_youtubes_title( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        name = self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.send( self.client , f"/api/title-settings/playlists/{name}" , mode="off" )
+        video = self.shown( name )[ "vvvvvvvvvv1" ]
+        self.assertEqual( ( video[ "title" ] , video[ "real" ] ) , ( "Hot Saturday 1932 Full Movie" , None ) )
+        self.assertEqual( job.wanted( self.store ) , {} )
+
+    def test_an_unsure_one_waits_for_review( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Hot Saturday" , "" , 3000 )
+        name = self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv1" ][ "title" ] , "Hot Saturday" )
+        status , reply = self.get( self.client , "/api/titles?show=review" )
+        self.assertEqual( ( status , reply[ "review" ] , reply[ "titles" ][ 0 ][ "title" ] ) , ( 200 , 1 , "Hot Saturday (1932)" ) )
+        status , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="found" )
+        self.assertEqual( ( status , reply[ "title" ][ "status" ] , reply[ "title" ][ "video" ][ "title" ] ) , ( 200 , "yours" , "Hot Saturday (1932)" ) )
+
+    def test_nothing_is_looked_up_twice( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "Something nobody knows" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        count = len( self.databases.asked )
+        self.run_job()
+        self.assertEqual( len( self.databases.asked ) , count )
+
+    def test_a_database_that_was_down_is_asked_again( self ) -> None:
+        self.databases.down = True
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        record = store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ]
+        self.assertTrue( record[ "next_at" ] )
+        self.databases.down = False
+        store.save_found( self.store , { **record , "next_at": to_iso( utc_now() ) } )
+        self.run_job()
+        self.assertEqual( store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "status" ] , "sure" )
+
+    def test_a_new_film_database_gives_the_unsure_another_go( self ) -> None:
+        self.databases.films = ( replace( HOT , minutes=0 ) , )
+        self.video( "vvvvvvvvvv1" , "Hot Saturday" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "status" ] , "unsure" )
+        store.set_settings( self.control , {} , { "omdb": "k" } )
+        self.databases.films = ( HOT , )
+        self.run_job()
+        self.assertEqual( store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "status" ] , "sure" )
+        count = len( self.databases.asked )
+        self.run_job()
+        self.assertEqual( len( self.databases.asked ) , count )
+
+    def test_the_comments_are_read_when_there_is_a_key( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "status" ] , "none" )
+        store.set_settings( self.control , {} , { "youtube": "k" } )
+        with mock.patch.object( comments , "fetch" , lambda key , video: [ "The movie is called Ladies of Leisure (1930)" ] ):
+            self.run_job()
+        record = store.found_for( self.store , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ]
+        self.assertEqual( ( record[ "status" ] , record[ "name" ] , record[ "by" ] ) , ( "sure" , "Ladies of Leisure" , "comments" ) )
+
+
+class AskingTests( TitlesTestCase ):
+    def setUp( self ) -> None:
+        super().setUp()
+        store.set_settings( self.control , {} , { "claude": "k" } )
+        self.asked: list[ agent.Helper ] = []
+        self.told = agent.Said( "Ladies of Leisure" , 1930 , confident=True , reason="Stanwyck poses for a painter." )
+
+        def ask( helper: agent.Helper , *_: Any ) -> agent.Said:
+            self.asked.append( helper )
+            return self.told
+
+        patch = mock.patch.object( agent , "ask" , ask )
+        patch.start()
+        self.addCleanup( patch.stop )
+
+    def status( self , video: str = "vvvvvvvvvv1" ) -> tuple[ str , str ]:
+        record = store.found_for( self.store , [ video ] )[ video ]
+        return record[ "status" ] , record[ "name" ]
+
+    def test_it_is_asked_only_when_the_rest_is_not_enough( self ) -> None:
+        self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" )
+        self.video( "vvvvvvvvvv2" , "Hot Saturday 1932 Full Movie" )
+        self.playlist( "vvvvvvvvvv1" , "vvvvvvvvvv2" )
+        self.run_job()
+        self.assertEqual( ( len( self.asked ) , self.status() , self.status( "vvvvvvvvvv2" ) ) , ( 1 , ( "sure" , "Ladies of Leisure" ) , ( "sure" , "Hot Saturday" ) ) )
+        self.run_job()
+        self.assertEqual( len( self.asked ) , 1 )
+
+    def test_an_answer_no_database_has_is_for_review( self ) -> None:
+        self.told = agent.Said( "A Film That Is Not There" , 1940 , confident=True )
+        self.video( "vvvvvvvvvv1" , "A tale of love" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.status() , ( "unsure" , "A Film That Is Not There" ) )
+
+    def test_only_finished_ones( self ) -> None:
+        store.set_settings( self.control , { "ai_when": "finished" } , {} )
+        self.video( "vvvvvvvvvv1" , "BARBARA STANWYCK: She inspired him" , "With Ralph Graves" , 1000 )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.asked , [] )
+        watched.add( self.store , self.user.id , [ watched.Report( video_id="vvvvvvvvvv1" , run="r" , duration=1000 , seconds=950 , parts=[ ( 0 , 950 ) ] ) ] )
+        self.run_job()
+        self.assertEqual( len( self.asked ) , 1 )
+
+    def test_the_days_limit( self ) -> None:
+        store.set_settings( self.control , { "per_day": 1 } , {} )
+        self.video( "vvvvvvvvvv1" , "One tale" )
+        self.video( "vvvvvvvvvv2" , "Another tale" )
+        self.playlist( "vvvvvvvvvv1" , "vvvvvvvvvv2" )
+        self.run_job()
+        self.run_job()
+        self.assertEqual( len( self.asked ) , 1 )
+
+    def test_everybodys_own_words_reach_it( self ) -> None:
+        store.set_settings( self.control , { "instructions": "Owner words." } , {} )
+        self.send( self.client , "/api/title-settings" , instructions="My words." )
+        self.video( "vvvvvvvvvv1" , "One tale" )
+        self.playlist( "vvvvvvvvvv1" )
+        self.run_job()
+        self.assertEqual( self.asked[ 0 ].instructions , "Owner words.\nMy words." )
+
+
+class ByHandTests( TitlesTestCase ):
+    def setUp( self ) -> None:
+        super().setUp()
+        self.video( "vvvvvvvvvv1" , "A tale of love" )
+        self.name = self.playlist( "vvvvvvvvvv1" )
+
+    def test_a_typed_title_gets_its_official_name( self ) -> None:
+        status , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="hot saturday" )
+        self.assertEqual( ( status , reply[ "title" ][ "video" ][ "title" ] , reply[ "choices" ] ) , ( 200 , "Hot Saturday (1932)" , [] ) )
+        self.assertEqual( reply[ "title" ][ "video" ][ "real" ][ "by" ] , "you" )
+        self.run_job()
+        self.assertTrue( self.shown( self.name )[ "vvvvvvvvvv1" ][ "real" ][ "apple_tv" ] )
+        self.assertEqual( self.shown( self.name )[ "vvvvvvvvvv1" ][ "title" ] , "Hot Saturday (1932)" )
+
+    def test_several_films_of_one_name( self ) -> None:
+        _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="Holiday" )
+        self.assertEqual( { each[ "year" ] for each in reply[ "choices" ] } , { 1930 , 1938 } )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "A tale of love" )
+        _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="tt0030241" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "Holiday (1938)" )
+        _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="Holiday 1930" )
+        self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , "Holiday (1930)" )
+
+    def test_one_film_is_asked_about_when_a_database_was_down( self ) -> None:
+        databases = FakeDatabases( HOT )
+
+        def down( name: str , year: int = 0 , trouble: list[ str ] | None = None ) -> list[ Film ]:
+            if trouble is not None:
+                trouble.append( "wikipedia: down" )
+            return []
+
+        with mock.patch.object( databases , "encyclopedia" , down ):
+            self.assertEqual( [ each[ "name" ] for each in by_hand.look( "hot saturday" , databases ).choices ] , [ "Hot Saturday" ] )
+            self.assertEqual( by_hand.look( "hot saturday 1932" , databases ).said[ "name" ] , "Hot Saturday" )
+
+    def test_a_film_without_an_imdb_id_gets_it_by_name_and_year( self ) -> None:
+        databases = lookup.Databases()
+        plain = Film( "Holiday" , 1938 , MOVIE , "wikipedia" , ref="Holiday_(1938_film)" )
+        with mock.patch.object( lookup , "imdb" , lambda words: [ HOLIDAY_1930 , HOLIDAY_1938 ] if words == "Holiday 1938" else [] ):
+            self.assertEqual( databases.identified( plain ).imdb_id , "tt0030241" )
+
+    def test_what_no_database_has_stays_as_typed( self ) -> None:
+        for title , exact in ( ( "Grandma's Birthday 1994" , False ) , ( "Holiday" , True ) ):
+            _ , reply = self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title=title , exact=exact )
+            self.assertEqual( reply[ "title" ][ "video" ][ "title" ] , title )
+            self.assertEqual( reply[ "title" ][ "video" ][ "real" ][ "imdb" ] , "" )
+
+    def test_youtubes_title_and_back( self ) -> None:
+        self.video( "vvvvvvvvvv2" , "Hot Saturday 1932 Full Movie" )
+        name = self.playlist( "vvvvvvvvvv2" )
+        self.run_job()
+        self.send( self.client , "/api/titles/vvvvvvvvvv2" , use="youtube" )
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv2" ][ "title" ] , "Hot Saturday 1932 Full Movie" )
+        self.send( self.client , "/api/titles/vvvvvvvvvv2" , use="app" )
+        self.assertEqual( self.shown( name )[ "vvvvvvvvvv2" ][ "title" ] , "Hot Saturday (1932)" )
+
+    def test_it_is_only_for_that_person( self ) -> None:
+        self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="hot saturday" )
+        other = users.create_user( self.store , "Bea" , users.ROLE_USER )
+        self.assertEqual( store.shown_for( self.store , other.id , [ "vvvvvvvvvv1" ] ) , {} )
+
+    def test_it_travels_with_the_account( self ) -> None:
+        self.send( self.client , "/api/titles/vvvvvvvvvv1" , use="typed" , title="hot saturday" )
+        other = users.create_user( self.store , "Bea" , users.ROLE_USER )
+        lines: list[ dict[ str , Any ] ] = []
+        out = mock.Mock( write=lines.append )
+        with self.store.transaction() as tx:
+            parts.export_titles( tx , self.user , out )
+            parts.import_titles( tx , other , lines , IDMap() , CopyOptions() )
+        self.assertEqual( store.shown_for( self.store , other.id , [ "vvvvvvvvvv1" ] )[ "vvvvvvvvvv1" ][ "imdb_id" ] , "tt0023028" )
+        self.assertEqual( parts._own_title( { "name": "X" , "at": to_iso( utc_now() ) , "imdb_id": "\"><script>" , "apple": "movie/../../x" } )[ "imdb_id" ] , "" )
+
+
+class TrackerTests( TitlesTestCase ):
+    def setUp( self ) -> None:
+        super().setUp()
+        self.tracker = Tracker()
+        self.addCleanup( self.tracker.close )
+        self.video( "vvvvvvvvvv1" , "Hot Saturday 1932 Full Movie" )
+        self.playlist( "vvvvvvvvvv1" )
+        media_tracker.set_connection( self.store , self.user.id , self.tracker.url , "tracker-key" , True )
+
+    def finish( self , video: str = "vvvvvvvvvv1" , seconds: int = 4400 ) -> None:
+        watched.add( self.store , self.user.id , [ watched.Report( video_id=video , run="r" , duration=seconds , seconds=seconds , parts=[ ( 0 , seconds * 0.95 ) ] ) ] )
+        job.finished_now( self.store , self.user.id , { video } )
+
+    def send_now( self ) -> None:
+        media_tracker.send_due( self.store , allow_private=True )
+
+    def state( self , video: str = "vvvvvvvvvv1" ) -> str:
+        return next( ( row[ "state" ] for row in media_tracker.outbox( self.store , self.user.id ) if row[ "video" ] == video ) , "" )
+
+    def test_a_finished_film_is_marked_once( self ) -> None:
+        self.run_job()
+        self.finish()
+        self.finish()
+        self.send_now()
+        self.send_now()
+        self.assertEqual( [ path for path , _ in self.tracker.posts ] , [ "/api/state/t1" ] )
+        self.assertEqual( self.tracker.posts[ 0 ][ 1 ][ "set" ][ "status" ] , "watched" )
+        self.assertEqual( self.state() , "sent" )
+
+    def test_it_waits_for_the_title( self ) -> None:
+        self.finish()
+        self.send_now()
+        self.assertEqual( ( self.tracker.posts , self.state() ) , ( [] , "waiting" ) )
+        store.set_own( self.store , self.user.id , "vvvvvvvvvv1" , by_hand.record_of( HOT ) )
+        self.send_now()
+        self.assertEqual( self.state() , "sent" )
+
+    def test_half_watched_is_not_finished( self ) -> None:
+        watched.add( self.store , self.user.id , [ watched.Report( video_id="vvvvvvvvvv1" , run="r" , duration=4400 , seconds=2000 , parts=[ ( 0 , 2000 ) ] ) ] )
+        job.finished_now( self.store , self.user.id , { "vvvvvvvvvv1" } )
+        self.assertEqual( self.state() , "" )
+
+    def test_undo_puts_back_what_it_was( self ) -> None:
+        self.run_job()
+        self.finish()
+        self.send_now()
+        media_tracker.undo( self.store , self.user.id , "vvvvvvvvvv1" , allow_private=True )
+        self.assertEqual( self.tracker.posts[ -1 ] , ( "/api/state/t1" , { "set": { "status": "queue" , "watched_at": None } } ) )
+        self.assertEqual( self.state() , "undone" )
+
+    def test_not_in_the_library_or_watched_already( self ) -> None:
+        self.run_job()
+        self.tracker.titles[ 0 ][ "my_state" ] = { "status": "watched" }
+        self.finish()
+        self.send_now()
+        self.assertEqual( ( self.state() , self.tracker.posts ) , ( "already" , [] ) )
+        self.store.delete( BUCKET_MEDIA_OUTBOX , f"{self.user.id}:vvvvvvvvvv1" )
+        self.tracker.titles.pop( 0 )
+        self.finish()
+        self.send_now()
+        self.assertEqual( ( self.state() , self.tracker.posts ) , ( "missing" , [] ) )
+
+    def test_one_that_is_down_is_tried_again( self ) -> None:
+        self.run_job()
+        self.tracker.status = 503
+        self.finish()
+        self.send_now()
+        self.assertEqual( self.state() , "waiting" )
+        self.tracker.status = 200
+        self.store.update_value( BUCKET_MEDIA_OUTBOX , f"{self.user.id}:vvvvvvvvvv1" , lambda row: row.update( next_at=to_iso( utc_now() ) ) )
+        self.send_now()
+        self.assertEqual( self.state() , "sent" )
+
+    def episode( self ) -> None:
+        self.video( "eeeeeeeeee1" , "Petticoat Junction S3 E14" , "" , 1500 )
+        store.set_own( self.store , self.user.id , "eeeeeeeeee1" , by_hand.record_of( SHOW_FILM , 3 , 14 , "The Good Luck Ring" ) )
+        self.finish( "eeeeeeeeee1" , 1500 )
+        self.send_now()
+
+    def test_an_episode_is_marked_and_its_show_is_not( self ) -> None:
+        self.episode()
+        path , body = self.tracker.posts[ 0 ]
+        self.assertEqual( ( len( self.tracker.posts ) , path , body[ "season" ] , body[ "episode" ] , body[ "watched" ] ) , ( 1 , "/api/state/t2/episodes" , 3 , 14 , True ) )
+        self.assertEqual( self.state( "eeeeeeeeee1" ) , "sent" )
+        media_tracker.undo( self.store , self.user.id , "eeeeeeeeee1" , allow_private=True )
+        self.assertEqual( self.tracker.episodes , {} )
+
+    def test_an_episode_waits_for_a_media_tracker_that_knows_them( self ) -> None:
+        self.tracker.features = []
+        self.episode()
+        self.assertEqual( ( self.state( "eeeeeeeeee1" ) , self.tracker.posts ) , ( "held" , [] ) )
+        self.tracker.features = [ "episodes" ]
+        self.store.update_value( BUCKET_MEDIA_OUTBOX , f"{self.user.id}:eeeeeeeeee1" , lambda row: row.update( next_at=to_iso( utc_now() ) ) )
+        self.send_now()
+        self.assertEqual( self.state( "eeeeeeeeee1" ) , "sent" )
+
+    def test_the_key_is_never_answered( self ) -> None:
+        status , reply = self.get( self.client , "/api/media-tracker" )
+        self.assertEqual( ( status , reply[ "key_set" ] ) , ( 200 , True ) )
+        self.assertNotIn( "tracker-key" , json.dumps( reply ) )
+        self.assertNotIn( "tracker-key" , json.dumps( self.store.get( BUCKET_MEDIA_TRACKERS , self.user.id ) ) )
+
+    def test_another_address_needs_its_own_key( self ) -> None:
+        status , _ = self.send( self.client , "/api/media-tracker" , url="https://other.example.com" )
+        self.assertEqual( status , 400 )
+
+
+class OwnerTests( TitlesTestCase ):
+    def test_keys_are_sealed_and_survive_a_new_secret( self ) -> None:
+        store.set_settings( self.control , {} , { "claude": "claude-key" , "tmdb": "tmdb-key" } )
+        record = self.control.get( BUCKET_TITLE_SETTINGS , store.OWNER )
+        self.assertNotIn( "claude-key" , json.dumps( record ) )
+        self.assertEqual( store.key_of( self.control , "claude" ) , "claude-key" )
+        self.assertEqual( set( SEALED_FIELDS[ BUCKET_TITLE_SETTINGS ] ) , { name + "_key" for name in store.KEYS } )
+        new = "ab" * 32
+        rekey_record( self.control.root , new )( BUCKET_TITLE_SETTINGS , record )
+        self.assertEqual( encryption.xchacha_decrypt_string( encryption.subkey( new , encryption.PURPOSE_TITLES ) , record[ "tmdb_key" ] ) , "tmdb-key" )
+
+    def test_only_the_owner_sees_the_settings( self ) -> None:
+        self.assertEqual( self.get( self.client , "/api/owner/titles" )[ 0 ] , 404 )
+
+    def test_the_keys_of_a_media_tracker_are_taken_over( self ) -> None:
+        text = "providers:\n  tmdb_api_key: tmdb-1\n  omdb_api_key: omdb-1\n"
+        with mock.patch( "sys.stdin" , io.StringIO( text ) ) , mock.patch( "sys.stdout" , io.StringIO() ) as said:
+            manage.command_import_title_keys( self.app.state.instances , None , None )  # type: ignore[arg-type]
+        self.assertEqual( ( store.key_of( self.control , "tmdb" ) , store.key_of( self.control , "omdb" ) ) , ( "tmdb-1" , "omdb-1" ) )
+        self.assertNotIn( "tmdb-1" , said.getvalue() )
+
+
+if __name__ == "__main__":
+    unittest.main()
