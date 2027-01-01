@@ -485,6 +485,10 @@ const Dom = {
   //   "textarea" -- several lines
   //   "file"     -- answers the chosen File, or null; accept as in HTML
   //   "static"   -- not a field: shows element, to be read before saving
+  //
+  // A long form gives groups instead of fields: [ { label , fields } ]. With
+  // room, the dialog is wide and each group a heading over columns; on a phone
+  // it is one list, without the headings.
   form( options ) {
     const element = this.get( "form-modal" );
     if ( element._open ) return Promise.resolve( null );
@@ -493,11 +497,17 @@ const Dom = {
     const form = this.get( "form-modal-form" );
     const problem = this.get( "form-modal-problem" );
     const submit = this.get( "form-modal-save" );
-    const built = options.fields.map( ( field , index ) => this.formField( field , "form-modal-field-" + index ) );
+    const groups = options.groups || [ { fields: options.fields } ];
+    const built = groups.flatMap( ( group ) => group.fields ).map( ( field , index ) => this.formField( field , "form-modal-field-" + index ) );
 
     this.text( this.get( "form-modal-title" ) , options.title );
     this.text( submit , options.submit || I18n.get( "ui.save" ) );
-    this.get( "form-modal-fields" ).replaceChildren( ...built.map( ( item ) => item.element ) );
+    const elements = built.map( ( item ) => item.element );
+    this.get( "form-modal-fields" ).replaceChildren( ...( options.groups ? groups.map( ( group ) => this.el( "fieldset" , { children: [
+      this.el( "legend" , { class: "form-group-title" , text: group.label } ),
+      this.el( "div" , { class: "form-columns" , children: elements.splice( 0 , group.fields.length ) } ),
+    ] } ) ) : elements ) );
+    element.querySelector( ".modal-dialog" ).classList.toggle( "modal-wide" , Boolean( options.groups ) );
     this.show( problem , false );
 
     const modal = bootstrap.Modal.getOrCreateInstance( element );

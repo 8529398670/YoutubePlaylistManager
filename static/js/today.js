@@ -87,10 +87,20 @@ const Today = {
     const add = button( yes , "btn-primary" , true );
     add.disabled = this.playlists.length === 0;
     const line = [ video.channel_title , video.published_at ? Dom.ago( new Date( video.published_at ) ) : "" ].filter( Boolean ).join( " · " );
+    const words = Videos.cell( { ...video , kind: "video" } , line , true );
+    const title = words.querySelector( ".video-title" );
+    // Added by its menu, it is answered as well.
+    title.menu = { added: {
+      did: async () => {
+        await Api.answerSuggestion( video.id , true , this.above( video ) , { added: true } );
+        await this.refresh();
+      },
+      undone: () => Api.forgetAnswer( video.id ),
+    } };
     return Dom.el( "tr" , { attrs: { "data-key": video.id } , children: [
-      Dom.el( "td" , { children: [ Videos.cell( { ...video , kind: "video" } , line , true ) ] } ),
+      Dom.el( "td" , { children: [ words ] } ),
       Dom.el( "td" , { text: Managed.reason( video.reason ) } ),
-      Dom.el( "td" , { class: "text-nowrap text-end" , children: [ Dom.rowActions( video.title , [ add , button( "today.no_button" , "btn-outline-secondary" , false ) ] ) ] } ),
+      Dom.el( "td" , { class: "text-nowrap text-end" , children: [ Dom.rowActions( video.title , [ add , button( "today.no_button" , "btn-outline-secondary" , false ) , Menu.plus( title ) , Menu.dots( title ) ] , 4 ) ] } ),
     ] } );
   },
 
@@ -112,9 +122,9 @@ const Today = {
   },
 
   // Says also what made room in a daily playlist, as Lists.send does.
-  async addToOwn( video , target , passed ) {
+  async addToOwn( video , target , where , passed ) {
     const id = target.playlist_id;
-    const add = () => Api.answerSuggestion( video.id , true , "" , passed , id );
+    const add = () => Api.answerSuggestion( video.id , true , passed , { list: id , where: where } );
     let reply = await add();
     const words = Managed.words( "today.added" , { playlist: target.title } );
     Undo.record( {
@@ -134,16 +144,17 @@ const Today = {
     try {
       if ( yes ) {
         const target = this.playlists.find( ( each ) => each.playlist_id === Dom.get( "today-target" ).value );
-        if ( target.own ) await this.addToOwn( video , target , passed );
+        const where = Dom.get( "today-where" ).value;
+        if ( target.own ) await this.addToOwn( video , target , where , passed );
         else {
-          await Api.answerSuggestion( video.id , true , target.playlist_id , passed );
+          await Api.answerSuggestion( video.id , true , passed , { playlist_id: target.playlist_id , where: where } );
           Dom.toast( Managed.words( "today.added" , { playlist: target.title } ) , "ok" );
         }
       } else {
         await Undo.run( {
           label: I18n.get( "undo.suggestion_no" ),
           toast: true,
-          do: () => Api.answerSuggestion( video.id , false , "" , passed ),
+          do: () => Api.answerSuggestion( video.id , false , passed ),
           undo: async () => {
             await Api.forgetAnswer( video.id );
             await this.refresh();

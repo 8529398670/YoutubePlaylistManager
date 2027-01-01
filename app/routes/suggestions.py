@@ -158,6 +158,8 @@ class AnswerSuggestion( RequestType ):
     yes: Annotated[ bool , Meta( description="Yes adds it to the playlist right away. No never offers it again." ) ]
     playlist_id: Annotated[ str , Meta( max_length=64 , description="A managed playlist's id. Empty is your main one." ) ] = ""
     list: Annotated[ str , Meta( max_length=100 , description="Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP)." ) ] = ""
+    where: Annotated[ Literal[ "" , "top" , "end" ] , Meta( description="Where in the playlist it goes. Empty: where the app itself puts new videos." ) ] = ""
+    added: Annotated[ bool , Meta( description="With yes: it was added to a playlist some other way, so only remember the answer." ) ] = False
     passed: Annotated[ builtins.list[ VideoID ] , Meta( max_length=MOST , description="Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them." ) ] = []
 
 
@@ -184,10 +186,12 @@ def answer_suggestion( request: Request , body: AnswerSuggestion ) -> AnswerRepl
     video = offered.pop( body.video_id , None )
     if video is None:
         raise Refused( 404 , "no such suggestion" )
-    if body.yes and body.list:
+    if body.yes and body.added:
+        pass
+    elif body.yes and body.list:
         row = Catalog( store ).videos( [ body.video_id ] ).get( body.video_id )
         item = lists.new_item( body.video_id , "" , video[ "title" ] , video[ "channel" ] , ( row[ "duration" ] if row else 0 ) or video[ "duration" ] or 0 , "" )
-        _ , left = change( request , body.list , lambda tx , found: keeping.add_tx( tx , found , [ item ] , "" ) )
+        _ , left = change( request , body.list , lambda tx , found: keeping.add_tx( tx , found , [ item ] , body.where ) )
         reply = AnswerReply( ok=True , added=[ item[ "id" ] ] , left=[ each[ "id" ] for each in left ] )
     elif body.yes:
         managed = rules.of_person( store , user_id )
@@ -196,7 +200,7 @@ def answer_suggestion( request: Request , body: AnswerSuggestion ) -> AnswerRepl
             raise Refused( 409 , "that playlist is not managed" if body.playlist_id else "choose a playlist to manage first" )
         try:
             api = of_person( manager_from( request ).control )( store , user_id )
-            apply.add_one( store , api , target , body.video_id , video[ "title" ] , { "code": "homepage" if video.get( "homepage" ) else "hand" } )
+            apply.add_one( store , api , target , body.video_id , video[ "title" ] , { "code": "homepage" if video.get( "homepage" ) else "hand" } , top=body.where != "end" )
         except ( apply.ApplyError , ApiError , *apply.STOPS ) as error:
             raise Refused( 409 , str( error ) ) from None
     suggestions.answer( store , user_id , video , body.yes )

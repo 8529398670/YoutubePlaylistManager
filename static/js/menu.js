@@ -11,6 +11,8 @@
 //     youtube: false,   // no "Add to YouTube playlist": own has something better
 //     place: { id , name },     // the playlist the row is in
 //     refused: async () => [],  // its items to take out when not wanted
+//     added: { did , undone },  // what else happens when it is added to a
+//                               // playlist, and when that is undone
 //   };
 //
 // Opened on a ticked row, it is about all the ticked videos (Picks.make).
@@ -88,7 +90,7 @@ const Menu = {
   // The title of the row something is in. A field or a text that is marked
   // keeps the browser's menu.
   titleAt( target ) {
-    if ( !target.closest || target.closest( "input, textarea, select, .video-menu" ) || String( window.getSelection() ) ) return null;
+    if ( !target.closest || target.closest( "input, textarea, select, .video-menu, .row-grip" ) || String( window.getSelection() ) ) return null;
     const row = target.closest( "tr, .video" );
     const title = row && row.querySelector( ".video-title" );
     return title && title.video ? title : null;
@@ -97,17 +99,41 @@ const Menu = {
   // The button for a row's last cell.
   dots( title ) {
     const label = I18n.get( "ui.more_actions" ).replace( "{name}" , () => title.video.title || title.video.id );
+    return this.opener( label , "three-dots" , ( x , y , button ) => this.open( title , x , y , button ) );
+  },
+
+  // The button that opens the page to add it to a playlist.
+  plus( title ) {
+    const button = this.opener( I18n.get( "lists.add_to" ) + ": " + ( title.video.title || title.video.id ) , "plus-lg" , ( x , y , from ) => {
+      this.from = from;
+      this.at = { x: x , y: y };
+      this.many = null;
+      this.straight = true;
+      this.lists( title );
+    } );
+    button.setAttribute( "data-write" , "" );
+    return button;
+  },
+
+  // The dots at the end of a Videos.cell, for a table with no column for them.
+  beside( cell ) {
+    const title = cell.querySelector( ".video-title" );
+    if ( title.video ) cell.appendChild( Dom.el( "div" , { class: "ms-auto" , children: [ this.dots( title ) ] } ) );
+    return cell;
+  },
+
+  opener( label , icon , open ) {
     const button = Dom.el( "button" , {
       class: "btn btn-sm btn-outline-secondary row-menu-toggle",
       attrs: { type: "button" , "aria-haspopup": "menu" , "aria-label": label , title: label , "data-no-track": "" },
-      children: [ Dom.el( "i" , { class: "bi bi-three-dots" , attrs: { "aria-hidden": "true" } } ) ],
+      children: [ Dom.el( "i" , { class: "bi bi-" + icon , attrs: { "aria-hidden": "true" } } ) ],
     } );
     // The press on it closed the menu a moment ago, if it was open.
     let wasOpen = false;
     button.addEventListener( "pointerdown" , () => { wasOpen = this.shown() && this.from === button; } , true );
     button.addEventListener( "click" , () => {
       const at = button.getBoundingClientRect();
-      if ( !wasOpen ) this.open( title , at.right , at.bottom + 4 , button );
+      if ( !wasOpen ) open( at.right , at.bottom + 4 , button );
       wasOpen = false;
     } );
     return button;
@@ -168,7 +194,7 @@ const Menu = {
       ] : [],
       [
         item( "lists.add_to" , "plus-lg" , () => this.lists( title ) , { opens: true , write: true } ),
-        ...( onYouTube && more.youtube !== false ? [ item( "edits.add_to" , "youtube" , () => Edits.addToPlaylist( [ video.id ] ) , write ) ] : [] ),
+        ...( onYouTube && more.youtube !== false ? [ item( "edits.add_to" , "youtube" , () => Edits.addToPlaylist( [ video.id ] , more.added ) , write ) ] : [] ),
       ],
       onYouTube ? [
         item( "mixes.more_like" , "stars" , () => Mixes.say( [ video ] , "more" , more.place ) , write ),
@@ -222,22 +248,33 @@ const Menu = {
     if ( this.shown() && this.page.shown === shown ) this.draw( [ ...start , ...found.filter( ( part ) => part.length > 0 ) ] , title , key );
   },
 
+  // A press on a playlist adds at once, to the place chosen above it.
   lists( title ) {
     const video = title.video;
-    return this.page( "lists.add_to" , title , async () => [
-      ( await Cached.lists() ).map( ( list ) => ( {
-        words: list.name,
-        write: true,
-        run: async () => {
-          try {
-            await Lists.send( list.id , [ Lists.linkOf( video ) ] , { where: "" , stays: "" } );
-          } catch ( error ) {
-            App.showError( Dom.worded( error ) );
-          }
-        },
-      } ) ),
-      [ { key: "menu.more_choices" , icon: "sliders" , write: true , run: () => Lists.addTo( [ video ] ) } ],
-    ] );
+    const more = title.menu || {};
+    let where = "";
+    const add = ( words , act ) => ( { words: words , icon: "plus-lg" , write: true , run: async () => {
+      try {
+        await act();
+      } catch ( error ) {
+        App.showError( Dom.worded( error ) );
+      }
+    } } );
+    return this.page( "lists.add_to" , title , async () => {
+      const [ own , youtube ] = await Promise.all( [ Cached.lists() , video.url ? [] : Cached.youtube().catch( () => [] ) ] );
+      const others = youtube.filter( ( each ) => !more.place || each.id !== more.place.id );
+      const heading = ( key ) => ( { words: I18n.get( key ) , still: true } );
+      const parts = () => [
+        [ heading( "lists.where" ) , ...[ "" , "top" , "end" ].map( ( each ) => ( { key: "lists.where_" + ( each || "usual" ) , icon: each === where ? "check2" : "dot" , now: each === where , write: true , stays: true , run: () => {
+          where = each;
+          this.redraw( parts() );
+        } } ) ) ],
+        own.length > 0 ? [ heading( "today.target_own" ) , ...own.map( ( list ) => add( list.name , () => Lists.send( list.id , [ Lists.linkOf( video ) ] , { where: where , stays: "" } , more.added ) ) ) ] : [],
+        others.length > 0 ? [ heading( "today.target_youtube" ) , ...others.map( ( each ) => add( each.title , () => Edits.send( each.id , [ video.id ] , where , more.added ) ) ) ] : [],
+        [ { key: "menu.more_choices" , icon: "sliders" , write: true , run: () => Lists.addTo( [ video ] , more.added ) } ],
+      ].filter( ( part ) => part.length > 0 );
+      return parts();
+    } );
   },
 
   kinds( title ) {

@@ -24,6 +24,7 @@ from app.edits.job import JOB_NAME , TOPIC
 from app.library import owned
 from app.library.catalog import Catalog
 from app.models import to_iso , youtube_accounts
+from app.playlists import rules
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store
 from app.routes.logs import audit
@@ -274,6 +275,7 @@ class AddVideos( RequestType , kw_only=True ):
     playlist_id: PlaylistID
     videos: Annotated[ list[ VideoID ] , Meta( min_length=1 , max_length=1000 , description="Video ids. One that is in the playlist already is left out." ) ]
     top: Annotated[ bool , Meta( description="Put them at the top, below the pinned ones, rather than at the end." ) ] = False
+    where: Annotated[ Literal[ "" , "usual" , "top" , "end" ] , Meta( description="usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says." ) ] = ""
 
 
 @route(
@@ -283,7 +285,12 @@ class AddVideos( RequestType , kw_only=True ):
 )
 def add_videos( request: Request , body: AddVideos ) -> EditReply:
     playlist = playlist_of( request , body.playlist_id )
-    return submit( request , "add" , playlist.title , plans.add( get_store( request ) , playlist , body.videos , body.top ) )
+    store = get_store( request )
+    top = { "": body.top , "top": True , "end": False }.get( body.where )
+    if top is None:
+        managed = rules.get( store , playlist.user_id , playlist.id )
+        top = managed is not None and managed.on
+    return submit( request , "add" , playlist.title , plans.add( store , playlist , body.videos , top ) )
 
 
 class RemoveVideos( RequestType ):

@@ -280,6 +280,14 @@ class PlaylistEditsTest( EditsCase ):
         self.edit( "/api/playlists/PL1/videos/add" , videos=[ "y" , "z" ] , top=True )
         self.assertEqual( self.fake.videos( "PL1" ) , [ "a" , "y" , "z" , "b" , "c" , "d" , "b" ] )
 
+    def test_added_where_the_app_would_put_it( self ) -> None:
+        self.edit( "/api/playlists/PL1/videos/add" , videos=[ "y" ] , where="usual" )
+        self.assertEqual( self.fake.videos( "PL1" ) , [ "a" , "b" , "c" , "d" , "b" , "y" ] )
+        rules.switch( self.store , self.uid , "PL1" , True , pinned=[ "a" ] )
+        self.edit( "/api/playlists/PL1/videos/add" , videos=[ "z" ] , where="usual" )
+        self.edit( "/api/playlists/PL1/videos/add" , videos=[ "w" ] , where="end" )
+        self.assertEqual( self.fake.videos( "PL1" ) , [ "a" , "z" , "b" , "c" , "d" , "b" , "y" , "w" ] )
+
     def test_remove_one_copy_and_several_and_undo_restores_the_places( self ) -> None:
         entries = self.entries( "PL1" )
         made = self.edit( "/api/playlists/PL1/videos/remove" , entries=[ entries[ 0 ] , entries[ 1 ] , entries[ 4 ] ] )

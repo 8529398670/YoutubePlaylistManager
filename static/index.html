@@ -287,7 +287,14 @@
           <div id="today-notes" role="status"></div>
           <div id="today-target-box" class="mb-3" data-write hidden>
             <label for="today-target" class="form-label" data-i18n="today.target_label"></label>
-            <select id="today-target" class="form-select w-auto mw-100"></select>
+            <div class="d-flex flex-wrap gap-2">
+              <select id="today-target" class="form-select w-auto mw-100"></select>
+              <select id="today-where" class="form-select w-auto mw-100" data-i18n-attr="aria-label:lists.where">
+                <option value="" data-i18n="lists.where_usual"></option>
+                <option value="top" data-i18n="lists.where_top"></option>
+                <option value="end" data-i18n="lists.where_end"></option>
+              </select>
+            </div>
           </div>
           <section class="card">
             <div class="card-body">

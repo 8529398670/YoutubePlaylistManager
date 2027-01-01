@@ -110,7 +110,7 @@ const WatchHistory = {
 
   row( entry ) {
     return this.openable( Dom.el( "tr" , { attrs: { "data-day": entry.day , "data-key": entry.day + " " + entry.video.id } , children: [
-      Dom.el( "td" , { children: [ Videos.cell( entry.video , entry.video.channel_title , true ) ] } ),
+      Dom.el( "td" , { children: [ Menu.beside( Videos.cell( entry.video , entry.video.channel_title , true ) ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , children: Videos.watched( entry.video ) } ),
       Dom.el( "td" , { class: "text-nowrap" , children: this.times( entry ) } ),
     ] } ) , entry.video.id );
@@ -121,7 +121,7 @@ const WatchHistory = {
     const time = Dom.el( "td" , { class: "text-nowrap" , text: ( estimated ? "~" : "" ) + Charts.duration( entry.watch_seconds ) } );
     if ( estimated ) time.setAttribute( "title" , I18n.get( "history.time_estimated" ) );
     return this.openable( Dom.el( "tr" , { attrs: { "data-key": entry.video.id } , children: [
-      Dom.el( "td" , { children: [ Videos.cell( entry.video , entry.video.channel_title , true ) ] } ),
+      Dom.el( "td" , { children: [ Menu.beside( Videos.cell( entry.video , entry.video.channel_title , true ) ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , text: entry.plays.toLocaleString() } ),
       Dom.el( "td" , { class: "text-nowrap" , text: entry.days.toLocaleString() } ),
       Dom.el( "td" , { class: "text-nowrap" , children: [ this.moment( entry.last ) ] } ),
@@ -191,7 +191,7 @@ const WatchHistory = {
     ];
     if ( progress.length > 0 ) tiles.push( Charts.tile( I18n.get( "history.tile_progress" ) , Dom.el( "div" , { children: progress } ) , "" , look ) );
     const parts = [
-      Videos.cell( detail.video , detail.video.channel_title , true ),
+      Menu.beside( Videos.cell( detail.video , detail.video.channel_title , true ) ),
       Dom.el( "div" , { class: "row g-2 mt-2" , children: tiles } ),
     ];
     if ( detail.months.length > 0 ) {

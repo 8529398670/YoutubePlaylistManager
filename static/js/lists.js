@@ -37,6 +37,7 @@ const Lists = {
       refused: async ( keys ) => ( await this.items() ).filter( ( row ) => row.why && keys.includes( row.item ) ).map( ( row ) => row.item ),
       own: ( keys ) => [
         { key: "tools.move_top" , icon: "arrow-bar-up" , run: async () => this.move( await this.inOrder( keys ) , "" ) },
+        { key: "tools.move_bottom" , icon: "arrow-bar-down" , run: () => this.moveToEnd( keys ) },
         { key: "lists.stays" , icon: "pin" , run: () => this.stays( keys ) },
         { key: "lists.timing" , icon: "clock" , run: () => this.timing( keys ) },
         { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( keys ) , danger: true },
@@ -50,7 +51,7 @@ const Lists = {
       if ( await this.addTo( await this.videosOf( this.picks.keys() ) ) ) this.picks.clear();
     } );
     Changes.watch( this.TOPIC , { screen: "lists" , refresh: () => this.refresh() , hold: () => this.menuOpen() } );
-    Changes.watch( this.TOPIC , { screen: "list" , refresh: () => this.refreshList() , hold: () => this.picks.any() || this.menuOpen() } );
+    Changes.watch( this.TOPIC , { screen: "list" , refresh: () => this.refreshList() , hold: () => this.picks.any() || this.menuOpen() || Drag.busy() } );
     // Another playlist's address is the same screen, which no watcher hears.
     // And what was played since is not told as a change of the lists.
     window.addEventListener( "nav" , ( event ) => {
@@ -117,7 +118,7 @@ const Lists = {
   refreshUnfinished() {
     return Pager.load( "unfinished-table" , "unfinished" , ( offset ) => Api.unfinished( offset ) , ( each ) => {
       const video = { ...each.video , url: each.url };
-      this.add( "unfinished-table" , Dom.el( "td" , { children: [ Videos.cell( video , video.channel_title , true ) ] } ) , this.cell( Videos.length( Math.floor( each.spot ) ) ) , Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( each.last_at ) ] } ) ).dataset.key = video.id;
+      this.add( "unfinished-table" , Dom.el( "td" , { children: [ Menu.beside( Videos.cell( video , video.channel_title , true ) ) ] } ) , this.cell( Videos.length( Math.floor( each.spot ) ) ) , Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( each.last_at ) ] } ) ).dataset.key = video.id;
     } );
   },
 
@@ -128,7 +129,7 @@ const Lists = {
       why.value = each.why;
       why.addEventListener( "change" , () => this.act( () => Api.explainSkip( video.id , why.value ) ) );
       this.add( "skipped-table",
-        Dom.el( "td" , { children: [ Videos.cell( video , video.channel_title , true ) ] } ),
+        Dom.el( "td" , { children: [ Menu.beside( Videos.cell( video , video.channel_title , true ) ) ] } ),
         Dom.el( "td" , { children: [ why ] } ),
         Dom.el( "td" , { text: each.list_name } ),
         Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( each.at ) ] } ),
@@ -228,6 +229,7 @@ const Lists = {
     // What the mix put in goes at once when it is not wanted.
     title.menu = { place: list , refused: async () => ( row.why ? one : [] ) , own: [
       { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.move( one , "" ) },
+      { key: "tools.move_bottom" , icon: "arrow-bar-down" , run: () => this.moveToEnd( one ) },
       { key: "lists.stays" , icon: "pin" , run: () => this.stays( one , row ) },
       { key: "lists.timing" , icon: "clock" , run: () => this.timing( one , row ) },
       ...( row.url ? [ { key: "lists.rename_link" , icon: "pencil" , run: () => this.rename( row ) } ] : [] ),
@@ -245,7 +247,18 @@ const Lists = {
 
   async move( items , after ) {
     const id = this.now.id;
-    if ( await this.act( () => Api.moveItems( id , items , after ) ) ) this.picks.clear();
+    const done = await this.act( () => Api.moveItems( id , items , after ) );
+    if ( done ) this.picks.clear();
+    return done;
+  },
+
+  async moveToEnd( items ) {
+    const id = this.now.id;
+    if ( await this.act( async () => {
+      const all = ( await this.items() ).map( ( row ) => row.item );
+      const rest = all.filter( ( each ) => !items.includes( each ) );
+      await Api.moveItems( id , all.filter( ( each ) => items.includes( each ) ) , rest.length > 0 ? rest[ rest.length - 1 ] : "" );
+    } ) ) this.picks.clear();
   },
 
   // No question first: it can be put back.
@@ -351,17 +364,19 @@ const Lists = {
     const titles = await Titles.modeOf( list.id );
     return Dom.form( {
       title: I18n.get( "lists.edit" ),
-      fields: [
+      groups: [ { label: I18n.get( "lists.one_heading" ) , fields: [
         { name: "title" , label: I18n.get( "lists.name" ) , value: list.name , required: true , maxLength: 150 },
         { name: "slug" , label: I18n.get( "lists.slug" ) , help: I18n.get( "lists.slug_help" ) , value: list.slug , required: true , maxLength: 60 },
         this.kindField( list.kind ),
         { name: "percent" , type: "number" , label: I18n.get( "lists.percent" ) , help: I18n.get( "lists.percent_help" ) , value: list.percent , min: 10 , max: 100 , required: true },
         { name: "clear_watched" , type: "checkbox" , label: I18n.get( "lists.clear_watched" ) , value: list.clear_watched },
+      ] } , { label: I18n.get( "prefs.heading" ) , fields: [
         { name: "lock" , type: "checkbox" , label: I18n.get( "lists.lock" ) , help: I18n.get( "lists.lock_help" ) , value: list.lock },
         ...PlayerPrefs.fields( list ),
+      ] } , { label: I18n.get( "lists.edit_more" ) , fields: [
         ...( youtube.length > 1 && !list.link ? [ { name: "follow" , type: "select" , label: I18n.get( "lists.follow" ) , help: I18n.get( "lists.follow_help" ) , options: youtube , value: list.follow } ] : [] ),
         ...( titles === null ? [] : [ Titles.modeField( titles ) ] ),
-      ],
+      ] } ].filter( ( group ) => group.fields.length > 0 ),
       save: async ( values ) => {
         const { titles_mode: mode , ...wanted } = values;
         await Api.editList( list.id , { ...PlayerPrefs.split( wanted ) , slug: wanted.slug.trim().toLowerCase() } );
@@ -425,20 +440,24 @@ const Lists = {
     } );
   },
 
-  // Says also what made room, so nobody wonders where yesterday's went.
-  async send( id , videos , values ) {
+  // Says also what made room, so nobody wonders where yesterday's went. also
+  // is what a screen does with it: { did , undone }.
+  async send( id , videos , values , also = { did: async () => {} , undone: async () => {} } ) {
     const reply = await Api.addItems( id , { videos: videos , where: values.where , stays: values.stays } );
     const words = Managed.words( "lists.added" , { count: Videos.count( reply.added.length ) , name: reply.playlist.name } );
+    await also.did();
     Undo.record( {
       label: reply.left.length > 0 ? words + " " + Managed.words( "lists.made_room" , { count: Videos.count( reply.left.length ) } ) : words,
       toast: true,
       undo: async () => {
         await Api.removeItems( id , reply.added );
         if ( reply.left.length > 0 ) await Api.restoreItems( id , reply.left );
+        await also.undone();
       },
       redo: async () => {
         if ( reply.left.length > 0 ) await Api.removeItems( id , reply.left );
         await Api.restoreItems( id , reply.added );
+        await also.did();
       },
     } );
   },
@@ -447,7 +466,7 @@ const Lists = {
   linkOf( video ) { return { link: video.url || video.id , title: ( Videos.youtubeTitle( video ) || "" ).slice( 0 , 300 ) , channel: ( video.channel_title || "" ).slice( 0 , 300 ) }; },
 
   // Videos from any screen: { id , title , channel_title , url }.
-  async addTo( videos ) {
+  async addTo( videos , also ) {
     let found;
     try {
       found = await Cached.lists();
@@ -470,7 +489,7 @@ const Lists = {
         if ( !values.to && !values.new_title ) throw new Error( I18n.get( "edits.title_needed" ) );
         const id = values.to || ( await Api.createList( { name: values.new_title , kind: "keep" } ) ).playlist.id;
         this.chosen = id;
-        await this.send( id , videos.map( ( video ) => this.linkOf( video ) ) , values );
+        await this.send( id , videos.map( ( video ) => this.linkOf( video ) ) , values , also );
       },
     } ) );
   },

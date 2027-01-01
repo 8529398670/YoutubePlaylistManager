@@ -359,7 +359,7 @@ const Api = {
   createPlaylist( values )     { return this.post( "/api/playlists" , values ); },
   editPlaylist( id , values )  { return this.post( this.playlistPath( id , "/edit" ) , values ); },
   deletePlaylist( id )         { return this.post( this.playlistPath( id , "/delete" ) ); },
-  addVideos( id , videos , top ) { return this.post( this.playlistPath( id , "/videos/add" ) , { videos: videos , top: Boolean( top ) } ); },
+  addVideos( id , videos , where ) { return this.post( this.playlistPath( id , "/videos/add" ) , { videos: videos , where: where || "usual" } ); },
   removeVideos( id , entries ) { return this.post( this.playlistPath( id , "/videos/remove" ) , { entries: entries } ); },
   moveVideos( id , entries , after ) { return this.post( this.playlistPath( id , "/videos/move" ) , { entries: entries , after: after } ); },
   sendVideos( id , values )    { return this.post( this.playlistPath( id , "/videos/send" ) , values ); },
@@ -400,7 +400,7 @@ const Api = {
   suggestions()                { return this.request( "/api/suggestions" ); },
   suggestionTrends()           { return this.request( "/api/suggestions/trends" ); },
   // list: one of the app's own playlists, instead of a managed one.
-  answerSuggestion( video , yes , playlist , passed , list ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , playlist_id: playlist , list: list || "" , passed: passed } ); },
+  answerSuggestion( video , yes , passed , more ) { return this.post( "/api/suggestions/answer" , { video_id: video , yes: yes , passed: passed , ...more } ); },
   forgetAnswer( video )        { return this.post( "/api/suggestions/forget" , { video_id: video } ); },
 
   // The history, from Google Takeout and the browser extension, and how much

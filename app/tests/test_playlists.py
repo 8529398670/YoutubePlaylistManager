@@ -539,6 +539,18 @@ class RefreshTest( RoutesTestCase ):
         self.assertEqual( self.call( "GET" , "/api/suggestions" , cookie=self.user_cookie )[ 1 ][ "homepage" ] , [] )
         self.assertEqual( self.post( "/api/suggestions/answer" , self.admin_cookie , video_id="h1" , yes=True , list="now-playing" )[ 0 ] , 404 )
 
+    def test_a_yes_goes_where_it_is_asked_to( self ) -> None:
+        names = [ "h1" , "h2" , "h3" , "h4" ]
+        self.post( "/api/suggestions/homepage" , videos=[ { "video_id": name , "title": name , "channel": "Z" , "channel_id": "UCz" , "duration": 600 } for name in names ] )
+        self.post( "/api/lists" , name="Mine" , kind="keep" )
+        for name , where in zip( names , ( "" , "top" , "end" ) ):
+            self.assertEqual( self.post( "/api/suggestions/answer" , video_id=name , yes=True , list="mine" , where=where )[ 0 ] , 200 )
+        # Added some other way: only remembered.
+        self.assertEqual( self.post( "/api/suggestions/answer" , video_id="h4" , yes=True , added=True )[ 0 ] , 200 )
+        _ , found = self.call( "GET" , "/api/lists/mine" , cookie=self.user_cookie )
+        self.assertEqual( [ each[ "video" ][ "id" ] for each in found[ "items" ] ] , [ "h2" , "h1" , "h3" ] )
+        self.assertEqual( self.call( "GET" , "/api/suggestions" , cookie=self.user_cookie )[ 1 ][ "homepage" ] , [] )
+
     def test_unanswered_ones_are_forgotten_and_answers_kept( self ) -> None:
         suggestions.read_homepage( self.store , self.uid , [ { "video": "h1" } , { "video": "h2" } ] )
         suggestions.answer( self.store , self.uid , { "video": "h2" } , False )

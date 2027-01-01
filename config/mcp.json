@@ -284,6 +284,16 @@
             "maxItems": 1000,
             "minItems": 1,
             "type": "array"
+          },
+          "where": {
+            "description": "usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says.",
+            "enum": [
+              "",
+              "usual",
+              "top",
+              "end"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2451,6 +2461,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "added": {
+            "description": "With yes: it was added to a playlist some other way, so only remember the answer.",
+            "type": "boolean"
+          },
           "list": {
             "description": "Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP).",
             "maxLength": 100,
@@ -2472,6 +2486,15 @@
           },
           "video_id": {
             "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          },
+          "where": {
+            "description": "Where in the playlist it goes. Empty: where the app itself puts new videos.",
+            "enum": [
+              "",
+              "top",
+              "end"
+            ],
             "type": "string"
           },
           "yes": {

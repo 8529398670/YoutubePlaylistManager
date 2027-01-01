@@ -77,7 +77,7 @@ const Insights = {
     const body = Dom.get( "insights-videos" ).querySelector( "tbody" );
     body.replaceChildren( ...videos.map( ( entry , index ) => WatchHistory.openable( Dom.el( "tr" , { attrs: { "data-key": entry.video.id } , children: [
       this.rank( index + 1 ),
-      Dom.el( "td" , { children: [ Videos.cell( entry.video , entry.video.channel_title , true ) ] } ),
+      Dom.el( "td" , { children: [ Menu.beside( Videos.cell( entry.video , entry.video.channel_title , true ) ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , text: entry.plays.toLocaleString() } ),
       Dom.el( "td" , { class: "text-nowrap" , text: Charts.duration( entry.watch_seconds ) } ),
     ] } ) , entry.video.id ) ) );

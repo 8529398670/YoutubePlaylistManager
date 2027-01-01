@@ -190,7 +190,19 @@ const Edits = {
     return { to: values.to , new_title: values.to ? "" : values.new_title };
   },
 
-  async addToPlaylist( videos ) {
+  // Where added videos go. Lists.whereField has one place more.
+  whereField() {
+    return { name: "where" , type: "select" , label: I18n.get( "lists.where" ) , value: "" , options: [ "" , "top" , "end" ].map( ( each ) => ( { value: each , label: I18n.get( "lists.where_" + ( each || "usual" ) ) } ) ) };
+  },
+
+  // To one playlist, at once. also: see Lists.send.
+  async send( id , videos , where , also ) {
+    const sent = await this.run( () => Api.addVideos( id , videos , where ) );
+    if ( sent && also ) await also.did();
+    return sent;
+  },
+
+  async addToPlaylist( videos , also ) {
     let playlists;
     try {
       playlists = await this.playlists();
@@ -198,15 +210,17 @@ const Edits = {
       this.failed( error );
       return false;
     }
-    return this.form( {
+    const sent = await this.form( {
       title: Managed.words( "edits.add_heading" , { count: Videos.count( videos.length ) } ),
       submit: I18n.get( "edits.add_button" ),
-      fields: [ ...this.targetFields( playlists ) , { name: "top" , type: "checkbox" , label: I18n.get( "edits.top" ) } ],
+      fields: [ ...this.targetFields( playlists ) , this.whereField() ],
       save: ( values ) => {
         const target = this.target( values );
-        return target.to ? Api.addVideos( target.to , videos , values.top ) : Api.createPlaylist( { title: target.new_title , videos: videos } );
+        return target.to ? Api.addVideos( target.to , videos , values.where ) : Api.createPlaylist( { title: target.new_title , videos: videos } );
       },
     } );
+    if ( sent && also ) await also.did();
+    return sent;
   },
 };
 
@@ -293,58 +307,114 @@ const Picks = {
   },
 };
 
-// Dragging a table's rows to reorder them. Each row has data-entry. Answers a
-// function that makes the handle for a row's first cell.
+// Dragging a table's rows to reorder them, with a mouse, a finger or a pen.
+// Each row has data-entry. Answers a function that makes the handle for a
+// row's first cell.
 //
 //   const grip = Drag.make( "list-table" , picks , ( moving , after ) => ... );
 //
 // A ticked row takes the other ticked ones along. after is the entry they go
-// below, "" for the top.
+// below, "" for the top. The rows move at once, and go back if moved answers
+// false. A screen must not draw its table again while busy() is true.
 const Drag = {
+  // How far the pointer goes before it is a drag.
+  STARTS: 4,
+  // This close to the bottom or the top of the window, the page scrolls. The
+  // bars at the top take some of it.
+  EDGE: 80,
+  TOP: 140,
+  now: null,
+
+  busy() { return this.now !== null; },
+
   make( table , picks , moved ) {
-    const element = Dom.get( table );
-    const body = element.querySelector( "tbody" );
-    let dragged = null;
+    const body = Dom.get( table ).querySelector( "tbody" );
+    const rowsNow = () => Dom.all( "tr[data-entry]" , body );
 
     const mark = ( row , under ) => {
-      Dom.all( ".drop-over, .drop-under" , element ).forEach( ( each ) => each.classList.remove( "drop-over" , "drop-under" ) );
+      Dom.all( ".drop-over, .drop-under" , body ).forEach( ( each ) => each.classList.remove( "drop-over" , "drop-under" ) );
       if ( row ) row.classList.add( under ? "drop-under" : "drop-over" );
     };
-    const spot = ( event ) => {
-      const row = dragged ? event.target.closest( "tr[data-entry]" ) : null;
-      if ( !row ) return null;
-      event.preventDefault();
+
+    // The row nearest to the pointer, and which half of it.
+    const aim = ( drag ) => {
+      const rows = rowsNow();
+      const row = rows.find( ( each ) => drag.y < each.getBoundingClientRect().bottom ) || rows[ rows.length - 1 ];
+      if ( !row ) return;
       const box = row.getBoundingClientRect();
-      return { row: row , under: event.clientY > box.top + box.height / 2 };
+      drag.spot = { row: row , under: drag.y > box.top + box.height / 2 };
+      mark( row , drag.spot.under );
     };
-    body.addEventListener( "dragover" , ( event ) => {
-      const found = spot( event );
-      if ( found ) mark( found.row , found.under );
-    } );
-    body.addEventListener( "drop" , ( event ) => {
-      const found = spot( event );
-      if ( !found ) return;
-      const moving = picks.has( dragged ) ? picks.keys() : [ dragged ];
-      const rows = Dom.all( "tr[data-entry]" , body ).map( ( row ) => row.dataset.entry );
-      let at = rows.indexOf( found.row.dataset.entry ) - ( found.under ? 0 : 1 );
-      // Dropped next to one that moves as well: the nearest above that stays.
-      while ( at >= 0 && moving.includes( rows[ at ] ) ) at -= 1;
+
+    const scroll = ( drag ) => {
+      if ( this.now !== drag ) return;
+      const over = this.TOP - drag.y;
+      const under = drag.y - ( window.innerHeight - this.EDGE );
+      const by = over > 0 ? -over : under > 0 ? under : 0;
+      if ( by !== 0 ) {
+        window.scrollBy( { top: Math.max( -20 , Math.min( 20 , by / 4 ) ) , behavior: "instant" } );
+        aim( drag );
+      }
+      window.requestAnimationFrame( () => scroll( drag ) );
+    };
+
+    const begin = ( drag ) => {
+      drag.moving = picks.has( drag.entry ) ? picks.keys() : [ drag.entry ];
+      drag.on = true;
+      this.now = drag;
+      rowsNow().filter( ( row ) => drag.moving.includes( row.dataset.entry ) ).forEach( ( row ) => row.classList.add( "row-dragged" ) );
+      scroll( drag );
+    };
+
+    const end = () => {
+      this.now = null;
       mark( null );
-      moved( moving , at >= 0 ? rows[ at ] : "" );
-    } );
+      Dom.all( ".row-dragged" , body ).forEach( ( row ) => row.classList.remove( "row-dragged" ) );
+    };
+
+    const drop = async ( drag ) => {
+      const rows = rowsNow();
+      const names = rows.map( ( row ) => row.dataset.entry );
+      let at = names.indexOf( drag.spot.row.dataset.entry ) - ( drag.spot.under ? 0 : 1 );
+      // Dropped next to one that moves as well: the nearest above that stays.
+      while ( at >= 0 && drag.moving.includes( names[ at ] ) ) at -= 1;
+      const going = rows.filter( ( row ) => drag.moving.includes( row.dataset.entry ) );
+      const rest = rows.filter( ( row ) => !going.includes( row ) );
+      const place = at >= 0 ? rest.indexOf( rows[ at ] ) + 1 : 0;
+      const wanted = [ ...rest.slice( 0 , place ) , ...going , ...rest.slice( place ) ];
+      if ( drag.moving.length === going.length && wanted.every( ( row , n ) => row === rows[ n ] ) ) return;
+      body.prepend( ...wanted );
+      const done = await moved( drag.moving , at >= 0 ? names[ at ] : "" );
+      if ( done === false && rows.every( ( row ) => row.parentElement === body ) ) body.prepend( ...rows );
+    };
 
     return ( entry ) => {
-      const grip = Dom.el( "span" , { class: "row-grip" , attrs: { draggable: "true" , title: I18n.get( "tools.drag" ) , "aria-hidden": "true" } , children: [ Dom.el( "i" , { class: "bi bi-grip-vertical" } ) ] } );
-      grip.addEventListener( "dragstart" , ( event ) => {
-        dragged = entry;
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData( "text/plain" , "" );
-        event.dataTransfer.setDragImage( grip.closest( "tr" ) , 0 , 0 );
+      const grip = Dom.el( "span" , { class: "row-grip" , attrs: { title: I18n.get( "tools.drag" ) , "aria-hidden": "true" } , children: [ Dom.el( "i" , { class: "bi bi-grip-vertical" } ) ] } );
+      let drag = null;
+      const stop = () => {
+        const last = drag;
+        drag = null;
+        if ( last && last.on ) end();
+        return last;
+      };
+      grip.addEventListener( "pointerdown" , ( event ) => {
+        if ( event.button !== 0 || !event.isPrimary ) return;
+        event.preventDefault();
+        grip.setPointerCapture( event.pointerId );
+        drag = { entry: entry , from: event.clientY , y: event.clientY , on: false , spot: null , moving: [] };
       } );
-      grip.addEventListener( "dragend" , () => {
-        dragged = null;
-        mark( null );
+      grip.addEventListener( "pointermove" , ( event ) => {
+        if ( !drag ) return;
+        drag.y = event.clientY;
+        if ( !drag.on && Math.abs( drag.y - drag.from ) >= this.STARTS ) begin( drag );
+        if ( drag.on ) aim( drag );
       } );
+      grip.addEventListener( "pointerup" , () => {
+        const last = stop();
+        if ( last && last.on && last.spot ) drop( last );
+      } );
+      grip.addEventListener( "pointercancel" , stop );
+      grip.addEventListener( "lostpointercapture" , stop );
       return grip;
     };
   },

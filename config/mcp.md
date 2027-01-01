@@ -225,6 +225,7 @@ Adds videos to a playlist on YouTube, in the order given.
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `top` | boolean | no |  | Put them at the top, below the pinned ones, rather than at the end. |
 | `videos` | array of string | yes |  | Video ids. One that is in the playlist already is left out. |
+| `where` | string | no | one of ``, `usual`, `top`, `end` | usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says. |
 
 ## admin_cancel_login_link
 
@@ -1087,10 +1088,12 @@ Yes adds a suggested video right away: to a managed playlist on YouTube, below t
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `added` | boolean | no |  | With yes: it was added to a playlist some other way, so only remember the answer. |
 | `list` | string | no | at most 100 characters | Instead of playlist_id: one of the app's own playlists, by its id or address, from GET /api/lists (list_own_playlists over MCP). |
 | `passed` | array of string | no |  | Suggestions the person saw above this one and left unanswered. They stay on offer, and count a little toward what is not added. Leave it out unless a person looked at them. |
 | `playlist_id` | string | no | at most 64 characters | A managed playlist's id. Empty is your main one. |
 | `video_id` | string | yes |  |  |
+| `where` | string | no | one of ``, `top`, `end` | Where in the playlist it goes. Empty: where the app itself puts new videos. |
 | `yes` | boolean | yes |  | Yes adds it to the playlist right away. No never offers it again. |
 
 ## cancel_my_login_link

@@ -24,6 +24,7 @@ const PlaylistTools = {
       place: () => this.place(),
       own: ( keys ) => [
         { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( keys , "" ) },
+        { key: "tools.move_bottom" , icon: "arrow-bar-down" , run: () => this.moveToEnd( keys ) },
         { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( keys ) },
         { key: "tools.send" , icon: "youtube" , run: () => this.send( keys ) },
         { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( keys ) , danger: true },
@@ -131,9 +132,9 @@ const PlaylistTools = {
       submit: I18n.get( "edits.add_button" ),
       fields: [
         { name: "links" , type: "textarea" , label: I18n.get( "tools.links" ) , help: I18n.get( "tools.links_help" ) , required: true },
-        { name: "top" , type: "checkbox" , label: I18n.get( "edits.top" ) },
+        Edits.whereField(),
       ],
-      save: ( values ) => Api.addVideos( id , this.idsIn( values.links ) , values.top ),
+      save: ( values ) => Api.addVideos( id , this.idsIn( values.links ) , values.where ),
     } );
   },
 
@@ -224,7 +225,9 @@ const PlaylistTools = {
 
   // Runs a change of the ticked videos, which are done with once it is accepted.
   async change( work ) {
-    if ( await Edits.run( work ) ) this.picks.clear();
+    const done = await Edits.run( work );
+    if ( done ) this.picks.clear();
+    return done;
   },
 
   // Ticked in any order, they go in the order they have in the playlist.
@@ -237,6 +240,15 @@ const PlaylistTools = {
   moveAfter( entries , after ) {
     const id = this.now.id;
     return this.change( async () => Api.moveVideos( id , await this.inOrder( entries ) , after ) );
+  },
+
+  moveToEnd( entries ) {
+    const id = this.now.id;
+    return this.change( async () => {
+      const all = await this.entries();
+      const rest = all.filter( ( each ) => !entries.includes( each ) );
+      return Api.moveVideos( id , all.filter( ( each ) => entries.includes( each ) ) , rest.length > 0 ? rest[ rest.length - 1 ] : "" );
+    } );
   },
 
   async moveTo( entries ) {
@@ -289,6 +301,7 @@ const PlaylistTools = {
   buttons( video , title ) {
     title.menu = { youtube: false , place: this.place() , own: [
       { key: "tools.move_top" , icon: "arrow-bar-up" , run: () => this.moveAfter( [ video.entry ] , "" ) },
+      { key: "tools.move_bottom" , icon: "arrow-bar-down" , run: () => this.moveToEnd( [ video.entry ] ) },
       { key: "tools.move" , icon: "arrow-down-up" , run: () => this.moveTo( [ video.entry ] ) },
       { key: "tools.send" , icon: "youtube" , run: () => this.send( [ video.entry ] ) },
       { key: "tools.remove" , icon: "trash" , run: () => this.takeOut( [ video.entry ] ) , danger: true },

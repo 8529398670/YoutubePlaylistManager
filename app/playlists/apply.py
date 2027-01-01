@@ -331,8 +331,9 @@ def _learn( store: Store , api: YouTube , video: str ) -> None:
         pass
 
 
-def add_one( store: Store , api: YouTube , managed: Managed , video: str , title: str , reason: dict[ str , Any ] ) -> bool:
-    """A video someone asked for, right now. False when it is there already."""
+def add_one( store: Store , api: YouTube , managed: Managed , video: str , title: str , reason: dict[ str , Any ] , top: bool = True ) -> bool:
+    """A video someone asked for, right now: below the pinned ones, or at the
+    end. False when it is there already."""
     user_id , playlist_id = managed.user_id , managed.playlist_id
     with owned.changing( store , user_id ):
         playlist = owned.playlist( store , user_id , playlist_id )
@@ -343,7 +344,7 @@ def add_one( store: Store , api: YouTube , managed: Managed , video: str , title
             return False
         run = runs.new( user_id , playlist_id , runs.KIND_HAND )
         writer = _Writer( store , api , playlist , run )
-        place = None if managed.sorted_by_youtube else planner.top( playlist.items , set( managed.pinned ) )
+        place = None if managed.sorted_by_youtube or not top else planner.top( playlist.items , set( managed.pinned ) )
         if not writer.add( video , title , place , reason ):
             raise ApplyError( f"YouTube did not take that video: {run.refused[ -1 ][ 'error' ]}" )
 

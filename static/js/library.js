@@ -46,7 +46,7 @@ const Library = {
     Changes.watch( "youtube" , { screen: "library" , refresh: () => this.refreshVideos() , hold: () => this.videos.any() } );
     Changes.watch( "youtube" , { screen: "subscriptions" , refresh: () => this.refreshSubscriptions() , hold: () => this.channels.any() } );
     Changes.watch( "youtube" , { screen: "playlists" , refresh: () => this.refreshPlaylists() } );
-    Changes.watch( "youtube" , { screen: "playlist" , refresh: () => this.refreshPlaylist() , hold: () => PlaylistTools.picks.any() } );
+    Changes.watch( "youtube" , { screen: "playlist" , refresh: () => this.refreshPlaylist() , hold: () => PlaylistTools.picks.any() || Drag.busy() } );
     // Another playlist's address is the same screen, which no watcher hears.
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "playlist" && Nav.under() !== this.playlist.address ) this.refreshPlaylist();
@@ -72,7 +72,8 @@ const Library = {
       ( video ) => {
         const row = Videos.row( video );
         row.prepend( this.videos.cell( video.id , video.title ) );
-        row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ Menu.dots( row.querySelector( ".video-title" ) ) ] } ) );
+        const title = row.querySelector( ".video-title" );
+        row.appendChild( Dom.el( "td" , { class: "text-end" , children: [ Dom.rowActions( video.title , [ Menu.plus( title ) , Menu.dots( title ) ] ) ] } ) );
         Dom.get( "videos-table" ).querySelector( "tbody" ).appendChild( row );
       } );
     if ( page ) Dom.text( Dom.get( "videos-count" ) , I18n.get( "library.count" ).replace( "{count}" , page.total.toLocaleString() ) );

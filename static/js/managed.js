@@ -220,7 +220,7 @@ const Managed = {
   fill( table , videos ) {
     const element = Dom.get( table );
     Dom.swap( element.querySelector( "tbody" ) , ...videos.map( ( video ) => Dom.el( "tr" , { attrs: { "data-key": video.id } , children: [
-      Dom.el( "td" , { children: [ Videos.cell( { ...video , kind: "video" } , video.channel_title , true ) ] } ),
+      Dom.el( "td" , { children: [ Menu.beside( Videos.cell( { ...video , kind: "video" } , video.channel_title , true ) ) ] } ),
       Dom.el( "td" , { text: this.reason( video.reason ) } ),
     ] } ) ) );
     if ( videos.length === 0 ) Pager.empty( element );
