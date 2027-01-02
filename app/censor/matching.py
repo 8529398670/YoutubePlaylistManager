@@ -85,6 +85,9 @@ class _Matcher:
         self.lists = lists
         self.words = words
         self.keys = [ plain( word.text ) for word in words ]
+        # What every entry begins with. Most words begin none, and then there is
+        # no need to put them together with the next ones.
+        self.begun = { key[ :end ] for entries in ( lists.rules , lists.allow ) for key in entries for end in range( 1 , len( key ) + 1 ) }
 
     def starts_sentence( self , at: int ) -> bool:
         return at == 0 or bool( _SENTENCE_ENDS.search( self.words[ at - 1 ].text ) ) or self.words[ at ].start - self.words[ at - 1 ].end > PAUSE
@@ -109,6 +112,8 @@ class _Matcher:
                 break
             joined += self.keys[ last ]
             out.append( ( last , joined ) )
+            if joined not in self.begun:
+                break
         return out[ ::-1 ]
 
     def rule_at( self , first: int , last: int , key: str ) -> Rule | None:

@@ -162,7 +162,10 @@ const Menu = {
       }
     } } );
     return [
-      [ { key: "menu.sound" , icon: "volume-down" , run: () => this.sound( null ) , opens: true , write: true } ],
+      [
+        { key: "menu.sound" , icon: "volume-down" , run: () => this.sound( null ) , opens: true , write: true },
+        { key: "censor.bad_words" , icon: "chat-square-dots" , run: () => this.censor( null ) , opens: true , write: true },
+      ],
       [
         add( "lists.add_to" , "plus-lg" , ( videos ) => Lists.addTo( videos ) ),
         ...( picks.acts.youtube !== false ? [ add( "edits.add_to" , "youtube" , ( videos ) => Edits.addToPlaylist( videos.filter( ( video ) => !video.url ).map( ( video ) => video.id ) ) ) ] : [] ),
@@ -191,6 +194,7 @@ const Menu = {
         item( "menu.from_start" , "arrow-counterclockwise" , () => Player.playAt( title , 0 ) ),
         item( "menu.places" , "signpost" , () => this.places( title ) , { opens: true } ),
         item( "menu.sound" , "volume-down" , () => this.sound( title ) , { opens: true , write: true } ),
+        ...( onYouTube ? [ item( "censor.bad_words" , "chat-square-dots" , () => this.censor( title ) , { opens: true , write: true } ) ] : [] ),
       ] : [],
       [
         item( "lists.add_to" , "plus-lg" , () => this.lists( title ) , { opens: true , write: true } ),
@@ -328,6 +332,69 @@ const Menu = {
             ...Volume.CAPTIONS.map( ( each ) => line( "captions" , each , { key: "player.captions_" + ( each || "usual" ) } ) ),
           ],
         ] : [] ),
+      ];
+      return parts();
+    } );
+  },
+
+  // Whether bad words are censored in it, and how. It stays open.
+  censor( title ) {
+    const picks = this.many;
+    return this.page( "censor.bad_words" , title , async () => {
+      const videos = ( picks ? await picks.acts.videos( picks.keys() ) : [ title.video ] ).filter( ( video ) => !video.url );
+      let found = picks ? null : await Api.videoCensor( title.video.id );
+      const now = found ? { on: found.set_on , sound: found.set_sound } : {};
+      const again = ( answer ) => {
+        found = answer;
+        this.redraw( parts() );
+      };
+      const ask = async ( work ) => {
+        try {
+          again( await work() );
+        } catch ( error ) {
+          App.showError( Dom.worded( error ) );
+        }
+      };
+      const heading = ( words ) => ( { words: words , still: true } );
+      const line = ( name , value ) => ( { key: "censor." + name + "_" + ( value || "usual" ) , icon: now[ name ] === value ? "check2" : "dot" , now: now[ name ] === value , write: true , stays: true , run: async () => {
+        now[ name ] = value;
+        this.redraw( parts() );
+        await Censor.set( videos , { [ name ]: value } );
+        if ( found ) await ask( () => Api.videoCensor( title.video.id ) );
+      } } );
+      const parts = () => [
+        [ ...( found ? [ heading( Censor.state( found ) ) ] : [] ) , ...[ "" , "on" , "off" ].map( ( each ) => line( "on" , each ) ) ],
+        [ heading( I18n.get( "censor.sound" ) ) , ...[ "" , "voice" , "bleep" , "silence" ].map( ( each ) => line( "sound" , each ) ) ],
+        found ? [
+          ...( found.available && [ "none" , "failed" , "done" ].includes( found.status ) ? [ { key: found.status === "done" ? "censor.scan_again" : "censor.scan" , icon: "ear" , write: true , stays: true , run: () => ask( () => Api.scanVideo( title.video.id , { again: found.status === "done" } ) ) } ] : [] ),
+          ...( found.cuts.length > 0 ? [ { key: "censor.found" , icon: "list-ul" , opens: true , run: () => this.badWords( title ) } ] : [] ),
+        ] : [],
+        found && found.channel_id ? [
+          heading( I18n.get( "censor.channel" ) ),
+          ...[ "" , "on" , "off" ].map( ( each ) => ( { key: "censor.on_" + ( each || "usual" ) , icon: found.set_channel === each ? "check2" : "dot" , now: found.set_channel === each , write: true , stays: true , run: () => ask( async () => {
+            await Api.setChannelCensor( found.channel_id , each );
+            return Api.videoCensor( title.video.id );
+          } ) } ) ),
+        ] : [],
+      ].filter( ( part ) => part.length > 0 );
+      return parts();
+    } );
+  },
+
+  // What was found in it. A press says it is no bad word after all, or is one.
+  badWords( title ) {
+    return this.page( "censor.found" , title , async () => {
+      let found = await Api.videoCensor( title.video.id );
+      const parts = () => [
+        [ { words: I18n.get( "censor.found_about" ) , still: true } ],
+        found.cuts.slice( 0 , Censor.LISTED ).map( ( cut ) => ( { words: Videos.length( Math.floor( cut.start / 1000 ) ) + "  " + Censor.said( cut ) , note: cut.clean ? I18n.get( "censor.played" ) : cut.instead , icon: cut.clean ? "dot" : "check2" , now: !cut.clean , write: true , stays: true , run: async () => {
+          try {
+            found = await Api.markCut( title.video.id , cut.start , !cut.clean );
+            this.redraw( parts() );
+          } catch ( error ) {
+            App.showError( Dom.worded( error ) );
+          }
+        } } ) ),
       ];
       return parts();
     } );

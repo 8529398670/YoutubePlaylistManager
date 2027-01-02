@@ -356,6 +356,7 @@ const App = {
     loading.push( Notices.init( me ) );
     loading.push( TitlesAccount.init( me ) );
     loading.push( TitlesSetup.init( me ) );
+    loading.push( CensorSettings.init( me ) );
     // The owner's control session holds no instance's data: no files, no
     // MCP, no accounts but the owner's (spec INST-8).
     const inControl = me.scope === "c";

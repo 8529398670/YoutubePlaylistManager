@@ -42,6 +42,7 @@ const Library = {
     this.channels = Picks.make( "subscriptions-table" , "subscriptions-picked" , async () =>
       ( await Picks.all( "subscriptions" , ( offset ) => Api.subscriptions( offset , Pager.params( "subscriptions-table" ) ) ) ).map( ( channel ) => channel.channel_id ) );
     Dom.onPress( Dom.get( "subscriptions-picked-remove" ) , () => this.unsubscribe() );
+    Dom.onPress( Dom.get( "subscriptions-picked-censor" ) , () => this.censorChannels() );
     // A redraw while rows are ticked would fold "Load more" back up.
     Changes.watch( "youtube" , { screen: "library" , refresh: () => this.refreshVideos() , hold: () => this.videos.any() } );
     Changes.watch( "youtube" , { screen: "subscriptions" , refresh: () => this.refreshSubscriptions() , hold: () => this.channels.any() } );
@@ -91,6 +92,26 @@ const Library = {
     const channels = this.channels.keys();
     if ( !await Dom.confirm( Managed.words( "subscriptions.remove_confirm" , { count: Videos.count( channels.length ) } ) ) ) return;
     if ( await Edits.run( () => Api.unsubscribe( channels ) ) ) this.channels.clear();
+  },
+
+  // Whether bad words are censored in all videos of the ticked channels.
+  async censorChannels() {
+    const channels = this.channels.keys();
+    let now = "";
+    try {
+      if ( channels.length === 1 ) now = ( await Api.channelCensor( channels[ 0 ] ) ).on;
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+      return;
+    }
+    const done = await Dom.form( {
+      title: I18n.get( "censor.bad_words" ),
+      fields: [ { name: "on" , type: "select" , label: Managed.words( "censor.of_channels" , { count: Videos.count( channels.length ) } ) , help: I18n.get( "censor.of_channels_help" ) , value: now , options: [ "" , "on" , "off" ].map( ( each ) => ( { value: each , label: I18n.get( "censor.on_" + ( each || "usual" ) ) } ) ) } ],
+      save: async ( values ) => { for ( const channel of channels ) await Api.setChannelCensor( channel , values.on ); },
+    } );
+    if ( !done ) return;
+    Dom.toast( I18n.get( "ui.saved" ) , "ok" );
+    this.channels.clear();
   },
 
   async refreshSubscriptions() {

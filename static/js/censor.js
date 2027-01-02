@@ -22,6 +22,9 @@ const Censor = {
   PASS_MS: 20000,
   FASTEST: 1.4,
   CLIPS_MS: 90000,
+  // How many videos one request sets, and how many words a list shows.
+  MOST: 5000,
+  LISTED: 400,
   // The most that can be on its way to the ears (headphones without a wire).
   LATEST_MS: 500,
   TOLD_MS: 280,
@@ -54,6 +57,8 @@ const Censor = {
   init() {
     Changes.watch( "censor" , { refresh: () => this.refresh() } );
     Dom.onPress( Dom.get( "player-censor-anyway" ) , () => this.playAnyway() );
+    Dom.onPress( Dom.get( "player-words-button" ) , () => this.showWords( true ) );
+    Dom.onPress( Dom.get( "player-words-close" ) , () => this.showWords( false ) );
     const choice = Dom.get( "player-censor" );
     choice.replaceChildren( ...[ "" , "on" , "off" ].map( ( each ) => Dom.el( "option" , { text: I18n.get( "censor.on_" + ( each || "usual" ) ) , attrs: { value: each } } ) ) );
     choice.addEventListener( "change" , () => this.choose( { on: choice.value } ) );
@@ -93,6 +98,7 @@ const Censor = {
     this.mutedAt = null;
     this.askedFor = null;
     this.jumping = 0;
+    this.showWords( false );
     this.paint();
   },
 
@@ -128,6 +134,75 @@ const Censor = {
       App.showError( Dom.worded( error ) );
       this.paint();
     }
+  },
+
+  // For videos on any screen, with a way back.
+  async set( videos , values ) {
+    const ids = [ ...new Set( videos.map( ( video ) => video.id ) ) ];
+    if ( ids.length === 0 ) return;
+    const send = async ( field , rows , rest ) => {
+      const before = [];
+      for ( let from = 0 ; from < rows.length ; from += this.MOST ) before.push( ...( await Api.setVideosCensor( { [ field ]: rows.slice( from , from + this.MOST ) , ...rest } ) ).before );
+      this.refresh();
+      return before;
+    };
+    try {
+      const before = await send( "videos" , ids , values );
+      Undo.record( {
+        label: ids.length === 1 ? I18n.get( "censor.saved" ) : Managed.words( "censor.saved_many" , { count: Videos.count( ids.length ) } ),
+        toast: true,
+        undo: () => send( "each" , before , {} ),
+        redo: () => send( "videos" , ids , values ),
+      } );
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+    }
+  },
+
+  // How far the server is with a video, in words.
+  state( found ) {
+    if ( found.status === "done" ) return Managed.words( found.cuts.length > 0 ? "censor.status_done" : "censor.status_clean" , { count: Videos.count( found.cuts.length ) } );
+    if ( found.status === "failed" ) return this.why( found );
+    if ( found.status === "none" && !found.available ) return I18n.get( "censor.unavailable" );
+    const heard = found.covered.reduce( ( sum , [ from , to ] ) => sum + to - from , 0 );
+    return Managed.words( "censor.status_" + found.status , { percent: found.seconds > 0 ? Math.min( 99 , Math.round( heard / found.seconds / 10 ) ) : 0 } );
+  },
+
+  why( found ) { return I18n.get( "censor.why_" + found.why ) || I18n.get( "censor.why_error" ); },
+
+  said( cut ) { return cut.said.replace( /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu , "" ) || I18n.get( "censor.hidden_word" ); },
+
+  // ---- The words found, in the player ----
+
+  showWords( open ) {
+    const box = Dom.get( "player-words" );
+    Dom.show( box , open );
+    if ( !open ) return;
+    if ( Player.more ) Player.showMore( false );
+    Player.showPlaces( false );
+    Dom.text( Dom.get( "player-words-state" ) , this.state( this.found ) );
+    const list = Dom.get( "player-words-list" );
+    list.replaceChildren( ...this.found.cuts.slice( 0 , this.LISTED ).map( ( cut ) => {
+      const time = Videos.length( Math.floor( cut.start / 1000 ) );
+      const clean = Dom.el( "button" , { class: "btn btn-sm btn-outline-light" , text: I18n.get( cut.clean ? "censor.mark_bad" : "censor.mark_clean" ) , attrs: { type: "button" , "data-write": "" } , on: { click: async () => {
+        try {
+          const found = await Api.markCut( this.item.id , cut.start , !cut.clean );
+          this.take( { ...found , on: this.found.on , because: this.found.because } );
+          const top = list.scrollTop;
+          this.showWords( true );
+          list.scrollTop = top;
+        } catch ( error ) {
+          Player.say( Dom.worded( error ) );
+        }
+      } } } );
+      return Dom.el( "div" , { class: "player-word-row" , children: [
+        Dom.el( "button" , { class: "btn player-place" , attrs: { type: "button" } , on: { click: () => {
+          Player.seek( Math.max( 0 , cut.start / 1000 - 3 ) );
+          Player.driver.play();
+        } } , children: [ Dom.el( "span" , { class: "player-place-time" , text: time } ) , Dom.el( "span" , { text: this.said( cut ) } ) ] } ),
+        clean,
+      ] } );
+    } ) );
   },
 
   // ---- Places, in milliseconds ----
@@ -371,7 +446,7 @@ const Censor = {
 
   // What to say while it waits.
   words() {
-    if ( this.found.status === "failed" ) return I18n.get( "censor.why_" + this.found.why ) || I18n.get( "censor.why_error" );
+    if ( this.found.status === "failed" ) return this.why( this.found );
     if ( !this.found.available ) return I18n.get( "censor.unavailable" );
     return I18n.get( this.found.status === "waiting" ? "censor.hold_waiting" : "censor.hold" );
   },
@@ -382,5 +457,6 @@ const Censor = {
     Dom.show( Dom.get( "player-censor-box" ) , Boolean( this.found ) );
     if ( !this.found ) return;
     Dom.get( "player-censor" ).value = this.found.set_on;
+    Dom.show( Dom.get( "player-words-button" ) , this.found.cuts.length > 0 );
   },
 };

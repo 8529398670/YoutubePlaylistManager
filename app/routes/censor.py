@@ -2,6 +2,8 @@
 who watches it, what is censored at all, and each person's words."""
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from typing import Annotated , Any , ClassVar , Literal
 
 import msgspec
@@ -56,6 +58,36 @@ def _lists( request: Request , person: Any ) -> lists.Lists:
     return lists.merge( _file( request ) , store.settings( manager_from( request ).control ) , person )
 
 
+class _Known:
+    """The cuts of the videos last asked for. A player asks every few seconds,
+    and looking through the words of a long video takes a moment."""
+
+    MOST = 32
+
+    def __init__( self ) -> None:
+        self._kept: OrderedDict[ tuple[ Any , ... ] , tuple[ lists.Lists , list[ matching.Cut ] ] ] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def cuts( self , db: Store , record: Any , wanted: lists.Lists ) -> list[ matching.Cut ]:
+        # round is another one when a video is listened to again, and the same
+        # lists put together are the same object, which is kept here with its id.
+        key = ( record[ "video" ] , record[ "round" ] , str( record[ "pieces" ] ) , record[ "captions" ] , id( wanted ) )
+        with self._lock:
+            found = self._kept.get( key )
+            if found is not None:
+                self._kept.move_to_end( key )
+                return found[ 1 ]
+        cuts = matching.cuts( wanted , *store.words_of( db , record ) )
+        with self._lock:
+            self._kept[ key ] = ( wanted , cuts )
+            while len( self._kept ) > self.MOST:
+                self._kept.popitem( last=False )
+        return cuts
+
+
+_known = _Known()
+
+
 # -- one video ----------------------------------------------------------------
 
 
@@ -85,6 +117,8 @@ class VideoCensor( Reply ):
     covered: Annotated[ list[ list[ int ] ] , Meta( description="The stretches that were listened to, each as its start and end in milliseconds." ) ]
     cuts: list[ Cut ]
     available: Annotated[ bool , Meta( description="Whether this server can listen to videos now." ) ]
+    channel_id: Annotated[ str , Meta( description="Whose video it is. Empty while that is not known here." ) ]
+    set_channel: Annotated[ On , Meta( description="What you said about all videos of that channel." ) ]
 
 
 class ShowVideoCensor( RequestType , kw_only=True ):
@@ -96,7 +130,8 @@ def _reply( request: Request , video: str , playlist: str = "" ) -> VideoCensor:
     db , user_id = get_store( request ) , _me( request )
     person = store.person( db , user_id )
     row = Catalog( db ).traits( [ video ] ).get( video ) or {}
-    rule = rules.of_person( db , user_id ).of( video , row.get( "channel_id" ) or "" , rules.of_playlist( db , user_id , playlist ) )
+    channel = row.get( "channel_id" ) or ""
+    rule = rules.of_person( db , user_id ).of( video , channel , rules.of_playlist( db , user_id , playlist ) )
     said , wanted = person[ "videos" ].get( video , {} ) , _lists( request , person )
     record , now = store.scan_of( db , video ) , _scanner( request ).now
     status = "none" if record is None else record[ "status" ]
@@ -107,6 +142,7 @@ def _reply( request: Request , video: str , playlist: str = "" ) -> VideoCensor:
         on=rule.on , because=rule.because , set_on=said.get( "on" , "" ) , set_sound=said.get( "sound" , "" ) , sound=said.get( "sound" ) or wanted.sound , voice=wanted.voice ,  # type: ignore[arg-type]
         status=status , why=record[ "why" ] if record is not None else "" , seconds=( record[ "seconds" ] if record is not None else 0 ) or row.get( "duration" ) or 0 ,  # type: ignore[arg-type]
         covered=store.covered( record ) if record is not None else [] , available=_scanner( request ).link.is_up() ,
+        channel_id=channel , set_channel=person[ "channels" ].get( channel , "" ) ,
         cuts=[ Cut( start=cut.start , end=cut.end , said=cut.said , instead=cut.instead , group=cut.group , clean=store.is_marked( marks , cut.start ) ) for cut in _cuts( db , record , wanted ) ] ,
     )
 
@@ -115,7 +151,7 @@ def _cuts( db: Store , record: Any , wanted: lists.Lists ) -> list[ matching.Cut
     if record is None:
         return []
     store.used( db , record )
-    return matching.cuts( wanted , *store.words_of( db , record ) )
+    return _known.cuts( db , record , wanted )
 
 
 @route(

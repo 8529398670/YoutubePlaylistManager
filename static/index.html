@@ -103,6 +103,7 @@
             <a class="nav-link" href="/owner/instances" data-nav="instances"><i class="bi bi-building" aria-hidden="true"></i><span data-i18n="nav.instances"></span></a>
             <a class="nav-link" href="/owner/youtube" data-nav="youtube-setup"><i class="bi bi-youtube" aria-hidden="true"></i><span data-i18n="nav.youtube_setup"></span></a>
             <a class="nav-link" href="/owner/notifications" data-nav="notices-setup"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notices_setup"></span></a>
+            <a class="nav-link" href="/owner/censor" data-nav="censor-setup"><i class="bi bi-chat-square-dots" aria-hidden="true"></i><span data-i18n="censor.bad_words"></span></a>
             <a class="nav-link" href="/owner/titles" data-nav="titles-setup"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span data-i18n="nav.titles_setup"></span></a>
           </div>
           <!-- The owner, inside an instance: the way back to Instances (js/instances.js). -->
@@ -450,6 +451,7 @@
               </div>
               <div id="subscriptions-picked" class="pick-bar" data-write hidden>
                 <span class="pick-count" role="status"></span>
+                <button type="button" id="subscriptions-picked-censor" class="btn btn-sm btn-outline-secondary" data-write data-i18n="censor.bad_words"></button>
                 <button id="subscriptions-picked-remove" type="button" class="btn btn-sm btn-danger" data-i18n="subscriptions.remove"></button>
                 <button type="button" class="btn btn-sm btn-link pick-clear" data-i18n="edits.pick_none"></button>
               </div>
@@ -1272,9 +1274,17 @@
           <section class="card" data-write>
             <div class="card-body">
               <div class="row"><div id="player-prefs" class="col-md-8 col-xl-6"></div></div>
+              <p id="censor-settings-link" hidden><a href="/bad-words" class="btn btn-outline-secondary btn-sm"><i class="bi bi-chat-square-dots" aria-hidden="true"></i> <span data-i18n="censor.settings_button"></span></a></p>
               <p class="small text-body-secondary mb-0" data-i18n="prefs.order"></p>
             </div>
           </section>
+        </section>
+
+        <!-- What a person changed about them. See js/censor_settings.js. -->
+        <section class="view" data-view="bad-words" data-path="/bad-words" data-nav-as="player" id="censor-mine-panel" hidden>
+          <h2 class="view-title" data-i18n="censor.bad_words"></h2>
+          <p class="view-description" data-i18n="censor.mine_description"></p>
+          <div id="censor-mine-body" class="view-cards"></div>
         </section>
 
         <section class="view" data-view="connections" data-path="/connections" id="connections-panel" hidden>
@@ -2428,6 +2438,13 @@
           </section>
         </section>
 
+        <!-- The bad words for everyone. See js/censor_settings.js. -->
+        <section class="view" data-view="censor-setup" data-path="/owner/censor" id="censor-owner-panel" hidden>
+          <h2 class="view-title" data-i18n="censor.bad_words"></h2>
+          <p class="view-description" data-i18n="censor.owner_description"></p>
+          <div id="censor-owner-body" class="view-cards"></div>
+        </section>
+
         <section class="view" data-view="titles-setup" data-path="/owner/titles" id="titles-owner-panel" hidden>
           <h2 class="view-title" data-i18n="titles.owner_heading"></h2>
           <p class="view-description" data-i18n="titles.owner_description"></p>
@@ -2836,6 +2853,7 @@
       <div class="player-tools player-in-full">
         <button id="player-skip" type="button" class="btn btn-outline-light" data-i18n-attr="title:skips.button_title"><i class="bi bi-hand-thumbs-down" aria-hidden="true"></i> <span data-i18n="skips.button"></span></button>
         <button id="player-takeback" type="button" class="btn btn-outline-light"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i> <span data-i18n="player.take_back"></span></button>
+        <button id="player-words-button" type="button" class="btn btn-outline-light" hidden><i class="bi bi-chat-square-dots" aria-hidden="true"></i> <span data-i18n="censor.found"></span></button>
         <button id="player-places-button" type="button" class="btn btn-outline-light" aria-expanded="false" aria-controls="player-places"><i class="bi bi-signpost-split" aria-hidden="true"></i> <span data-i18n="player.places"></span></button>
         <button id="player-fullscreen" type="button" class="btn btn-outline-light player-in-full" data-i18n-attr="aria-label:player.fullscreen,title:player.fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> <span class="player-word" data-i18n="player.fullscreen"></span></button>
         <button id="player-lock" type="button" class="btn btn-outline-light player-in-full" aria-pressed="false" data-i18n-attr="title:player.lock_title"><i class="bi bi-unlock" aria-hidden="true"></i> <span data-i18n="player.lock"></span></button>
@@ -2864,6 +2882,11 @@
         <div class="player-sheet-head"><span data-i18n="player.places"></span><button id="player-places-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close_more,title:player.close_more"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
         <p class="player-under" data-i18n="player.places_description"></p>
         <div id="player-places-list"></div>
+      </div>
+      <div id="player-words" class="player-places" hidden>
+        <div class="player-sheet-head"><span data-i18n="censor.found"></span><button id="player-words-close" type="button" class="btn player-small" data-i18n-attr="aria-label:player.close_more,title:player.close_more"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+        <p id="player-words-state" class="player-under"></p>
+        <div id="player-words-list"></div>
       </div>
     </div>
   </section>
@@ -2941,6 +2964,7 @@
   <script src="/js/titles_screen.js"></script>
   <script src="/js/titles_account.js"></script>
   <script src="/js/titles_setup.js"></script>
+  <script src="/js/censor_settings.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

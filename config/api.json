@@ -5339,6 +5339,10 @@
             ],
             "type": "string"
           },
+          "channel_id": {
+            "description": "Whose video it is. Empty while that is not known here.",
+            "type": "string"
+          },
           "covered": {
             "description": "The stretches that were listened to, each as its start and end in milliseconds.",
             "items": {
@@ -5362,6 +5366,15 @@
           "seconds": {
             "description": "How long the video is, or 0 while that is not known.",
             "type": "integer"
+          },
+          "set_channel": {
+            "description": "What you said about all videos of that channel.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
           },
           "set_on": {
             "description": "What you said about this video alone.",
@@ -5416,10 +5429,12 @@
         "required": [
           "available",
           "because",
+          "channel_id",
           "covered",
           "cuts",
           "on",
           "seconds",
+          "set_channel",
           "set_on",
           "set_sound",
           "sound",

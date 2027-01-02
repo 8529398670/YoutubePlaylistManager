@@ -572,6 +572,7 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 .view .card-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.75rem; }
 /* Prose keeps its measure, however wide the screen: a line past ~70
    characters is hard to follow back to its start. */
+.view-cards { display: grid; gap: 1rem; }
 .view-description, .view .card-text, .view .form-text, .view .alert p { max-width: 70ch; }
 /* An old link to a card (#two-factor) scrolls to it; clear the sticky navbar. */
 .view .card { scroll-margin-top: calc(var(--app-navbar-height) + 1rem); }
@@ -1005,6 +1006,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-offer[hidden] { display: none; }
 .player-hold { align-items: center; }
 .player-hold-words { color: #ffd479; }
+.player-word-row { display: flex; align-items: center; gap: 0.5rem; }
+.player-word-row .player-place { flex: 1 1 auto; min-width: 0; }
+.censor-word { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.375rem 0; }
 .schedule-minutes { width: 7rem; }
 .player-part, .player-part-waits { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: #b4b9bd; font-size: 0.875rem; }
 .player-part[hidden], .player-part-waits[hidden] { display: none; }

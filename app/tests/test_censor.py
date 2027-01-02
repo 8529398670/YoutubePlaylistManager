@@ -213,6 +213,18 @@ class CensorRoutes( RoutesTestCase ):
         self.assertEqual( [ cut[ "said" ] for cut in theirs[ "cuts" ] ] , [ "damn" ] )
         self.ask( "POST" , "/api/censor/settings" , { "off": [ "!!" ] , "add": [ { "words": [ "..." ] } ] } , status=400 )
 
+    def test_more_is_heard_and_a_list_changes( self ) -> None:
+        said = lambda: [ cut[ "said" ] for cut in self.ask( "GET" , f"/api/censor/videos/{VIDEO}" )[ "cuts" ] ]
+        self.heard( VIDEO , ( 1000 , "damn" ) )
+        with mock.patch.object( matching , "cuts" , wraps=matching.cuts ) as looked:
+            self.assertEqual( ( said() , said() , looked.call_count ) , ( [ "damn" ] , [ "damn" ] , 1 ) )
+        store.save_piece( self.store , VIDEO , store.Piece( 30000 , 60000 , [ [ Word( 31000 , 31300 , "hell" ) ] ] ) )
+        self.assertEqual( said() , [ "damn" , "hell" ] )
+        self.ask( "POST" , "/api/censor/settings" , { "off": [ "damn" ] } )
+        self.assertEqual( said() , [ "hell" ] )
+        self.ask( "POST" , "/api/censor/settings" , { "off": [] } )
+        self.assertEqual( said() , [ "damn" , "hell" ] )
+
     def test_the_owners_words_are_everyones( self ) -> None:
         self.heard( VIDEO , ( 1000 , "damn" ) )
         self.ask( "POST" , "/api/owner/censor" , { "groups": { "mild": False } } , status=404 )
@@ -233,6 +245,7 @@ class CensorRoutes( RoutesTestCase ):
             self.ask( "POST" , f"/api/censor/channels/{CHANNEL}" , { "on": "off" } )
             self.assertEqual( self.ask( "GET" , f"/api/censor/channels/{CHANNEL}" ) , { "on": "off" } )
             self.assertEqual( self.ask( "GET" , f"/api/censor/videos/{VIDEO}" )[ "because" ] , "channel" )
+            self.assertEqual( [ self.ask( "GET" , where )[ name ] for name in ( "channel_id" , "set_channel" ) ] , [ CHANNEL , "off" ] )
             self.assertEqual( self.ask( "GET" , where )[ "because" ] , "playlist" )
             self.ask( "POST" , f"/api/censor/videos/{VIDEO}" , { "on": "on" } )
             found = self.ask( "GET" , where )

@@ -11104,10 +11104,12 @@ One of these:
 |---|---|---|---|---|
 | `available` | boolean | yes |  | Whether this server can listen to videos now. |
 | `because` | string | yes | one of `video`, `playlist`, `channel`, `all`, `usual` | What says so. |
+| `channel_id` | string | yes |  | Whose video it is. Empty while that is not known here. |
 | `covered` | array of array of integer | yes |  | The stretches that were listened to, each as its start and end in milliseconds. |
 | `cuts` | array of [`Cut`](#cut) | yes |  |  |
 | `on` | boolean | yes |  | Whether this video is censored for you. |
 | `seconds` | integer | yes |  | How long the video is, or 0 while that is not known. |
+| `set_channel` | string | yes | one of ``, `on`, `off` | What you said about all videos of that channel. |
 | `set_on` | string | yes | one of ``, `on`, `off` | What you said about this video alone. |
 | `set_sound` | string | yes | one of ``, `voice`, `silence`, `bleep` | The sound you chose for this video alone. |
 | `sound` | string | yes | one of `voice`, `silence`, `bleep` |  |

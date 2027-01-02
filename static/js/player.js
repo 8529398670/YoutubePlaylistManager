@@ -104,10 +104,10 @@ const Player = {
   // Where the buttons are: under the video, or in one of the designs over it.
   arranged: "",
   PLACES: {
-    under: { words: [] , buttons: [ "previous" , "back60" , "back15" , "play" , "forward15" , "forward60" , "next" ] , tools: [ "skip" , "takeback" , "places" , "fullscreen" , "lock" , "together" , "more" ] , acts: [] },
-    calm: { words: [ "lock" , "together" , "more" ] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
-    bar: { words: [] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "more" , "fullscreen" ] , acts: [ "takeback" , "places" , "back60" , "forward60" ] },
-    big: { words: [] , buttons: [ "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "fullscreen" , "more" ] , acts: [ "takeback" , "places" , "previous" , "back60" , "forward60" ] },
+    under: { words: [] , buttons: [ "previous" , "back60" , "back15" , "play" , "forward15" , "forward60" , "next" ] , tools: [ "skip" , "takeback" , "places" , "words" , "fullscreen" , "lock" , "together" , "more" ] , acts: [] },
+    calm: { words: [ "lock" , "together" , "more" ] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "fullscreen" ] , acts: [ "takeback" , "places" , "words" , "back60" , "forward60" ] },
+    bar: { words: [] , buttons: [ "previous" , "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "more" , "fullscreen" ] , acts: [ "takeback" , "places" , "words" , "back60" , "forward60" ] },
+    big: { words: [] , buttons: [ "back15" , "play" , "forward15" , "next" ] , tools: [ "skip" , "lock" , "together" , "fullscreen" , "more" ] , acts: [ "takeback" , "places" , "words" , "previous" , "back60" , "forward60" ] },
   },
   // The pauses undone lately, and the place an accidental scrub goes back to.
   undone: [],
@@ -899,6 +899,7 @@ const Player = {
     }
     if ( this.more ) this.showMore( false );
     else if ( this.isOver() && !Dom.get( "player-places" ).hidden ) this.showPlaces( false );
+    else if ( this.isOver() && !Dom.get( "player-words" ).hidden ) Censor.showWords( false );
     else if ( PlayerPrefs.get( "buttons" ) !== "always" && !box.classList.contains( "player-idle" ) && this.driver && this.driver.playing() ) this.setIdle( true );
     else this.touched();
   },
@@ -940,7 +941,7 @@ const Player = {
   // Looked at while it plays: is it time to lock, or to put the buttons away?
   settle() {
     const still = Date.now() - this.touchedAt;
-    const asking = this.offered || !Dom.get( "player-why" ).hidden || !Dom.get( "player-places" ).hidden;
+    const asking = this.offered || !Dom.get( "player-why" ).hidden || !Dom.get( "player-places" ).hidden || !Dom.get( "player-words" ).hidden;
     if ( asking || this.scrubbing || this.oneClick ) return;
     if ( this.more ) {
       if ( still > this.MORE_AFTER_MS ) this.showMore( false );
@@ -1715,6 +1716,7 @@ const Player = {
   async showPlaces( open ) {
     const box = Dom.get( "player-places" );
     Dom.show( box , open );
+    if ( open ) Censor.showWords( false );
     Dom.get( "player-places-button" ).setAttribute( "aria-expanded" , String( open ) );
     if ( !open || !this.item ) return;
     if ( this.more ) this.showMore( false );
@@ -1748,7 +1750,7 @@ const Player = {
     this.arranged = design + cold;
     const box = Dom.get( "player" );
     const held = box.contains( document.activeElement ) ? document.activeElement : null;
-    const named = { previous: "player-previous" , play: "player-play" , next: "player-next" , skip: "player-skip" , takeback: "player-takeback" , places: "player-places-button" , fullscreen: "player-fullscreen" , lock: "player-lock" , together: "player-together-button" , more: "player-more" };
+    const named = { previous: "player-previous" , play: "player-play" , next: "player-next" , skip: "player-skip" , takeback: "player-takeback" , places: "player-places-button" , words: "player-words-button" , fullscreen: "player-fullscreen" , lock: "player-lock" , together: "player-together-button" , more: "player-more" };
     const jumps = { back60: -60 , back15: -15 , forward15: 15 , forward60: 60 };
     const find = ( name ) => ( named[ name ] ? Dom.get( named[ name ] ) : box.querySelector( `[data-player-jump="${ jumps[ name ] }"]` ) );
     const places = this.PLACES[ design ];
