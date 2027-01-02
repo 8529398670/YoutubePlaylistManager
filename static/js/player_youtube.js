@@ -33,6 +33,11 @@ const PlayerYouTube = {
   // What to do once the player is there: { id , at , play }.
   waiting: null,
   blockedTimer: null,
+  // Muted for a bad word (censor.js), when that was last changed, and whether
+  // it was muted in YouTube's own player before.
+  hushed: false,
+  hushedAt: 0,
+  mutedByHand: false,
   heard: () => {},
 
   // The script finds the current build of the player and calls the global
@@ -98,6 +103,10 @@ const PlayerYouTube = {
     this.player = new YT.Player( frame , { host: host , events: {
       onReady: () => {
         this.ready = true;
+        // The page was left in the middle of a word, and YouTube kept that.
+        if ( this.hushed ) this.player.mute();
+        else if ( Player.setting( "hushed" , "" ) ) this.player.unMute();
+        Player.remember( "hushed" , this.hushed ? "1" : "" );
         this.heard( "other" );
         const next = this.waiting;
         if ( !next ) return;
@@ -147,9 +156,34 @@ const PlayerYouTube = {
     this.player.playVideo();
   },
 
+  // Its sound comes back, but not in the middle of a bad word.
+  unMute() { if ( !this.hushed ) this.player.unMute(); },
+
+  hush( quiet ) {
+    if ( quiet === this.hushed ) return;
+    // What the player tells is old for a moment after a change.
+    if ( quiet && this.ready && !Player.silent && performance.now() - this.hushedAt > 2000 ) this.mutedByHand = this.player.isMuted();
+    this.hushed = quiet;
+    this.hushedAt = performance.now();
+    if ( !this.ready ) return;
+    Player.remember( "hushed" , quiet ? "1" : "" );
+    if ( quiet ) {
+      this.player.mute();
+      return;
+    }
+    if ( Player.silent || this.warmth || this.mutedByHand ) return;
+    // Started by an address and muted from the beginning, so no browser asked
+    // for a click yet. Sound without one would pause it.
+    if ( navigator.userActivation && !navigator.userActivation.hasBeenActive ) {
+      Player.heldBack();
+      return;
+    }
+    this.player.unMute();
+  },
+
   // Only after a tap or a key: without one the browser pauses it.
   sound() {
-    this.player.unMute();
+    this.unMute();
     this.player.playVideo();
   },
 
@@ -157,7 +191,7 @@ const PlayerYouTube = {
   coolDown() {
     this.warmth = "";
     this.refused = true;
-    this.player.unMute();
+    this.unMute();
   },
 
   // Only in a tap on our page.
@@ -167,7 +201,7 @@ const PlayerYouTube = {
       return;
     }
     this.warmth = "";
-    this.player.unMute();
+    this.unMute();
     this.player.playVideo();
     this.watchForBlock();
   },
@@ -199,7 +233,7 @@ const PlayerYouTube = {
       }
       this.warmth = "";
       this.soundAt = Date.now();
-      this.player.unMute();
+      this.unMute();
     }
     // Safari paused it for the sound: that needs one more tap after all.
     if ( state === 2 && this.soundAt > 0 && Date.now() - this.soundAt < 1000 ) {
@@ -213,7 +247,7 @@ const PlayerYouTube = {
       if ( state !== 1 ) return;
       // Started with YouTube's own button.
       this.warmth = "";
-      this.player.unMute();
+      this.unMute();
     }
     if ( state === 1 ) this.started = true;
     if ( state === 1 || state === 3 ) window.clearTimeout( this.blockedTimer );
@@ -292,7 +326,7 @@ const PlayerYouTube = {
   stop() {
     this.waiting = null;
     window.clearTimeout( this.blockedTimer );
-    if ( this.warmth ) this.player.unMute();
+    if ( this.warmth ) this.unMute();
     this.warmth = "";
     if ( this.ready ) this.player.stopVideo();
   },

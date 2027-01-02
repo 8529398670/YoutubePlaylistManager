@@ -31,6 +31,10 @@ from app.core.request_log import RequestLog
 from app.core.security import LoadActor , ViewOnly
 from app.core.static_files import StaticServer
 from app.core.skill_origin import skill_origin
+from app.censor import link as censor_link
+from app.censor import lists as censor_lists
+from app.censor import rules as censor_rules
+from app.censor import scanner as censor_scanner
 from app.edits import job as edits_job
 from app.library import parts  # noqa: F401 - registers the library's parts of an account's data
 from app.library import sync
@@ -124,6 +128,8 @@ def build_app(
     registry.register( edits_job.JOB_NAME , edits_job.JOB_SECONDS , edits_job.job( manager , notifier ) )
     finder = title_job.Finder( manager , settings , notifier )
     registry.register( title_job.JOB_NAME , title_job.JOB_SECONDS , finder.run )
+    censor = censor_scanner.Scanner( manager , censor_link.Link( cfg.config_file.parent / censor_link.FILE_NAME ) , notifier )
+    registry.register( censor_rules.JOB_NAME , censor_rules.JOB_SECONDS , censor_rules.job( manager , censor ) )
     sender = notices.Sender( manager , settings )
     sender.registry , sender.language = registry , lang
     registry.register( notices.JOB_NAME , notices.JOB_SECONDS , sender.run )
@@ -143,6 +149,7 @@ def build_app(
             logger.system( logs.LEVEL_WARN , "secret key moved to secret.key" , { "config": str( cfg.config_file ) , "secret": str( cfg.secret_file ) } )
         watcher = asyncio.create_task( config_watch( settings ) )
         registry.start()
+        censor.start()
         try:
             yield
         finally:
@@ -150,6 +157,7 @@ def build_app(
             # on_stop). Jobs next, since they write to the log; the log last.
             watcher.cancel()
             dispatcher.loop = sender.loop = None
+            await run_in_threadpool( censor.stop )
             await registry.stop()
             notifier.loop = None
             notifier.close()
@@ -194,6 +202,8 @@ def build_app(
     app.state.webhooks = dispatcher
     app.state.notices = sender
     app.state.titles = finder
+    app.state.censor = censor
+    app.state.censor_lists = censor_lists.load( cfg.app_dir )
     app.state.changes = notifier
     # Devices playing one playlist in step (app/lists/together.py).
     app.state.together = together.Rooms()

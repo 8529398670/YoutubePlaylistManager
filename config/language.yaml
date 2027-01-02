@@ -1031,6 +1031,31 @@ prefs:
   notices_help: "Whether your phone is told when a playlist starts, stops or finishes. Set up a service on the Account screen first."
   notices_on: "On"
   notices_off: "Off"
+  censor: "Censor bad words"
+  censor_help: "On does it in everything you play, and listens ahead to what is next in your playlists. A video, a playlist or a channel can say otherwise. What counts as a bad word is under Bad words in Settings."
+  censor_on: "On"
+  censor_off: "Only where you switched it on"
+
+# Bad words in videos (static/js/censor.js).
+censor:
+  bad_words: "Bad words"
+  on_usual: "As in your settings"
+  on_on: "Censor"
+  on_off: "Leave in"
+  anyway: "Play anyway"
+  # While the player waits for the server to have listened far enough.
+  hold: "Listening for bad words. It plays in a moment."
+  hold_waiting: "Waiting to listen for bad words. Another video is first."
+  unavailable: "This server cannot listen for bad words right now."
+  unknown: "The list of bad words could not be loaded, so nothing is censored here."
+  why_age: "YouTube asks for an age check here, so this video cannot be listened to for bad words."
+  why_private: "This video is private or for members, so it cannot be listened to for bad words."
+  why_gone: "YouTube no longer has this video, so it cannot be listened to for bad words."
+  why_live: "Live videos cannot be listened to for bad words."
+  why_long: "This video is too long to be listened to for bad words."
+  why_blocked: "YouTube would not let the server listen to this video for bad words."
+  why_download: "The sound of this video could not be downloaded to listen for bad words."
+  why_error: "Something went wrong while listening for bad words."
 
 # On the person's phone, by Pushover or iPB (static/js/notices.js). The first
 # part is what is sent (app/core/notices.py).

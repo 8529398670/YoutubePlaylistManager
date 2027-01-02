@@ -124,6 +124,15 @@ BUCKET_YT_EDITS = "yt_edits"
 # Videos from each person's YouTube homepage, and their yes or no to any
 # video offered. See app/library/suggestions.py.
 BUCKET_YT_OFFERS = "yt_offers"
+# The words heard in each video and how far it was listened to, what each person
+# and the owner said about censoring, the minutes listened to per day on a paid
+# service, and the spoken replacements. See app/censor/store.py.
+BUCKET_CENSOR_SCANS = "censor_scans"
+BUCKET_CENSOR_WORDS = "censor_words"
+BUCKET_CENSOR_PEOPLE = "censor_people"
+BUCKET_CENSOR_SETTINGS = "censor_settings"
+BUCKET_CENSOR_USE = "censor_use"
+BUCKET_CENSOR_VOICES = "censor_voices"
 
 BUCKETS = (
     BUCKET_USERS ,
@@ -172,6 +181,12 @@ BUCKETS = (
     BUCKET_YT_RUNS ,
     BUCKET_YT_EDITS ,
     BUCKET_YT_OFFERS ,
+    BUCKET_CENSOR_SCANS ,
+    BUCKET_CENSOR_WORDS ,
+    BUCKET_CENSOR_PEOPLE ,
+    BUCKET_CENSOR_SETTINGS ,
+    BUCKET_CENSOR_USE ,
+    BUCKET_CENSOR_VOICES ,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

@@ -476,6 +476,28 @@ const Api = {
   // each: videos that get their own.
   setSounds( values )          { return this.post( "/api/volumes" , values ); },
   setVolume( video , values )  { return this.post( "/api/volumes/" + encodeURIComponent( video ) , values ); },
+  // Bad words in a video (censor.js), and what is one (censor_settings.js).
+  videoCensor( video , playlist )      { return this.request( "/api/censor/videos/" + encodeURIComponent( video ) + this.query( { playlist: playlist || undefined } ) ); },
+  setVideoCensor( video , values )     { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) , values ); },
+  // videos: ids that all get the on and sound beside them. each: videos that
+  // get their own.
+  setVideosCensor( values )            { return this.post( "/api/censor/videos" , values ); },
+  scanVideo( video , options )         { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) + "/scan" , options ); },
+  markCut( video , at , clean )        { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) + "/mark" , { at: at , clean: clean } ); },
+  channelCensor( channel )             { return this.request( "/api/censor/channels/" + encodeURIComponent( channel ) ); },
+  setChannelCensor( channel , on )     { return this.post( "/api/censor/channels/" + encodeURIComponent( channel ) , { on: on } ); },
+  censorSettings()                     { return this.request( "/api/censor/settings" ); },
+  setCensorSettings( values )          { return this.post( "/api/censor/settings" , values ); },
+  setCensorModal( id , secret )        { return this.post( "/api/censor/settings/modal" , { id: id , secret: secret } ); },
+  ownerCensor()                        { return this.request( "/api/owner/censor" ); },
+  setOwnerCensor( values )             { return this.post( "/api/owner/censor" , values ); },
+  setOwnerCensorModal( id , secret )   { return this.post( "/api/owner/censor/modal" , { id: id , secret: secret } ); },
+  // A spoken word, as the bytes of an MP3.
+  async censorVoice( text , voice ) {
+    const response = await fetch( "/api/censor/voice" + this.query( { text: text , voice: voice } ) , { credentials: "same-origin" } );
+    if ( !response.ok ) throw new Error( String( response.status ) );
+    return response.arrayBuffer();
+  },
   sendPlaces( reports , leaving ) {
     return this.request( "/api/places" , { method: "POST" , body: { reports: reports , csrf_token: this.csrfToken } , keepalive: leaving } );
   },

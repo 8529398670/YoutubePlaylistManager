@@ -42,7 +42,7 @@ COPY static ./static
 COPY extension ./extension
 # The language file and the defaults the app reads; never config.yaml or
 # secret.key, which .dockerignore keeps out of the build context entirely.
-COPY config/language.yaml config/defaults.yaml config/example_header.yaml ./config/
+COPY config/language.yaml config/censor.yaml config/defaults.yaml config/example_header.yaml ./config/
 COPY config/api.json config/api.md ./config/
 COPY config/mcp.json config/mcp.md ./config/
 

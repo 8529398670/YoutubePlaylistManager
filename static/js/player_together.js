@@ -222,7 +222,9 @@ const Together = {
   tell() {
     this.timer = null;
     const driver = Player.driver;
-    if ( !this.list || !driver || !Player.item || Player.loading ) return;
+    // Waiting for the censor is nobody's pause: the others find out for
+    // themselves, and it says where it is once it goes on.
+    if ( !this.list || !driver || !Player.item || Player.loading || Censor.holding ) return;
     if ( this.owed ) {
       this.apply();
       return;
@@ -309,7 +311,7 @@ const Together = {
     if ( Math.abs( driver.rate() - state.rate ) > 0.01 ) driver.setRate( state.rate );
     if ( !state.playing ) driver.pause();
     if ( Math.abs( this.expected() - driver.time() ) > 0.6 ) this.goTo( this.expected() + ( state.playing ? this.lag : 0 ) );
-    if ( state.playing && driver.paused() ) {
+    if ( state.playing && driver.paused() && !Censor.holding ) {
       this.starts();
       driver.play();
     }

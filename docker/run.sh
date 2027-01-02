@@ -2,11 +2,12 @@
 # Build (via docker/lib.sh) and run the container. If docker/ship.sh sent an
 # image for this commit, that one is used and nothing is built.
 #
-# There is deliberately no docker-compose here. This app is one container, so
-# compose would add a second configuration format that hides the same flags
-# behind YAML keys you have to look up. A single `docker run` you can read top
-# to bottom is easier to audit, and every hardening choice below is visible on
-# the line where it takes effect.
+# There is deliberately no docker-compose here. This app is one container, with
+# a worker that it can do without (docker/worker.sh), so compose would add a
+# second configuration format that hides the same flags behind YAML keys you
+# have to look up. A single `docker run` you can read top to bottom is easier
+# to audit, and every hardening choice below is visible on the line where it
+# takes effect.
 #
 # Every value below comes from config/config.yaml: the docker: section for how the
 # container runs, and server.port for the container side of the published
@@ -35,6 +36,7 @@ for arg in "$@"; do
 done
 
 source docker/lib.sh
+source docker/worker.sh
 build_image
 
 # First run on this checkout: config.yaml is gitignored, so a fresh clone has
@@ -263,6 +265,12 @@ if command -v lsof >/dev/null 2>&1; then
   fi
 fi
 
+# The worker's address and token, for both containers (docker/worker.sh).
+WORKER_KEY_MOUNT=()
+if write_worker_key; then
+  WORKER_KEY_MOUNT=( -v "${WORKER_KEY}:/app/config/worker.key:ro" )
+fi
+
 echo "Starting ${docker_container} on ${docker_bind_address}:${docker_host_port}..."
 # --stop-timeout: `docker stop` allows 10 seconds by default, and the server can
 # need 15 -- 10 for requests to finish, 5 for a background job -- so the default
@@ -275,6 +283,7 @@ docker run -d \
   -v "${DATA_DIR}:/app/data" \
   -v "${CONFIG_FILE}:${CONTAINER_CONFIG}" \
   -v "${SECRET_FILE}:${CONTAINER_SECRET}:ro" \
+  ${WORKER_KEY_MOUNT[@]+"${WORKER_KEY_MOUNT[@]}"} \
   --read-only \
   --tmpfs "/tmp:rw,noexec,nosuid,size=${docker_tmpfs_size}" \
   --cap-drop ALL \
@@ -291,6 +300,11 @@ prune_shipped_images
 
 mkdir -p .run
 printf '%s\n' "$DOCKER_SETTINGS" > "$DOCKER_LAST"
+
+# After the app answers, so a worker that takes long to build holds up nothing.
+if [ "${#WORKER_KEY_MOUNT[@]}" -gt 0 ]; then
+  start_worker || echo "WARNING: the worker did not start. Videos cannot be scanned for bad words." >&2
+fi
 
 cat <<NOTE
 

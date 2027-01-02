@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+#
+# What listens to videos for bad words (worker/). docker/run.sh builds it and
+# starts it beside the app. It is an image of its own because it is large and
+# because it opens files from the internet: it holds nothing of the app's.
+#
+# Debian and not the app's Alpine: the speech models' library has no musl build.
+FROM python:3.12-slim-bookworm
+
+RUN groupadd -g 10001 app \
+ && useradd -u 10001 -g app -d /app -s /usr/sbin/nologin -M app \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates ffmpeg unzip \
+ && rm -rf /var/lib/apt/lists/*
+
+# yt-dlp needs it for YouTube's own scripts.
+ADD --checksum=sha256:8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63 \
+    https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-unknown-linux-gnu.zip /tmp/deno.zip
+RUN unzip -q /tmp/deno.zip -d /usr/local/bin && chmod 755 /usr/local/bin/deno && rm /tmp/deno.zip
+
+COPY worker/requirements.txt /tmp/
+RUN pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt && rm /tmp/requirements.txt
+
+# The models are downloaded once, into a volume, which takes its owner from
+# this folder.
+RUN mkdir /models && chown app:app /models
+
+WORKDIR /app
+COPY worker ./worker
+RUN python -m compileall -q worker
+
+USER app
+ENV HOME=/tmp \
+    DENO_DIR=/tmp/deno \
+    HF_HOME=/models/hub \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health', timeout=4)"]
+
+ENTRYPOINT ["python", "-m", "worker.server", "--key-file", "/app/worker.key"]

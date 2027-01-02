@@ -300,7 +300,7 @@ def json_content( schema_: dict[ str , Any ] ) -> dict[ str , Any ]:
 
 # Bodies and replies that are bytes rather than text: an upload's piece, a
 # download, and a transfer bundle (app/models/transfer.py).
-BINARY_TYPES = ( "application/octet-stream" , "application/x-transfer+gzip" )
+BINARY_TYPES = ( "application/octet-stream" , "audio/mpeg" , "application/x-transfer+gzip" )
 
 
 def raw_schema( content_type: str ) -> dict[ str , Any ]:

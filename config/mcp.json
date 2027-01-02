@@ -20,6 +20,10 @@
       "route": "GET /api/api.md"
     },
     {
+      "reason": "It is a sound, for the player.",
+      "route": "GET /api/censor/voice"
+    },
+    {
       "reason": "A browser extension, for a person to install.",
       "route": "GET /api/extension.zip"
     },
@@ -62,6 +66,10 @@
     {
       "reason": "Makes an API key, which no MCP tool does.",
       "route": "POST /api/admin/users/{user_id}/keys"
+    },
+    {
+      "reason": "Keys are entered in the app, by the person they belong to.",
+      "route": "POST /api/censor/settings/modal"
     },
     {
       "reason": "File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key.",
@@ -2897,6 +2905,18 @@
                       "null"
                     ]
                   },
+                  "censor": {
+                    "description": "Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "design": {
                     "description": "How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm.",
                     "enum": [
@@ -3607,6 +3627,50 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Show your bad words"
+      },
+      "description": "Which words are censored for you and what is said instead.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_censor_settings",
+      "route": "GET /api/censor/settings",
+      "title": "Show your bad words"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show the censoring of a channel"
+      },
+      "description": "What you said about all its videos.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "pattern": "^UC[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_channel_censor",
+      "route": "GET /api/censor/channels/{channel_id}",
+      "title": "Show the censoring of a channel"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Show an edit"
       },
       "description": "How far one edit is, and each of its changes.",
@@ -3936,6 +4000,38 @@
       "name": "get_title_settings",
       "route": "GET /api/title-settings",
       "title": "Your settings for real titles"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show what is censored in a video"
+      },
+      "description": "Whether bad words are censored in it for you, and where they are, by your own words. The words are found by listening to it, which has to be asked for once: see POST /api/censor/videos/{video_id}/scan.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist": {
+            "description": "The id or address of the playlist of yours that it plays in.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "video_id": {
+            "description": "The id of a video on YouTube.",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_video_censor",
+      "route": "GET /api/censor/videos/{video_id}",
+      "title": "Show what is censored in a video"
     },
     {
       "adminOnly": false,
@@ -4893,6 +4989,45 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Say that something is no bad word"
+      },
+      "description": "For one place in one video, and for you alone. A word that is never bad to you goes in the allow of POST /api/censor/settings.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "The start of the cut.",
+            "maximum": 1000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "clean": {
+            "description": "true: it is no bad word, and is played. false: it is censored again.",
+            "type": "boolean"
+          },
+          "video_id": {
+            "description": "The id of a video on YouTube.",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "clean",
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "mark_cut",
+      "route": "POST /api/censor/videos/{video_id}/mark",
+      "title": "Say that something is no bad word"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Merge playlists"
       },
       "description": "Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.",
@@ -5710,6 +5845,43 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Look for bad words in a video"
+      },
+      "description": "Has the server listen to the video and write down every word with its time. It is done once for everyone here, and each person's own words are looked up in that. It comes before what is only looked for ahead of time. Asked again while it is under way, it goes on from the new place.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "description": "Forget what was heard and listen to all of it again, for everyone here.",
+            "type": "boolean"
+          },
+          "at": {
+            "description": "Where to begin, such as the place it plays at. The rest follows.",
+            "maximum": 1000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "video_id": {
+            "description": "The id of a video on YouTube.",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "scan_video",
+      "route": "POST /api/censor/videos/{video_id}/scan",
+      "title": "Look for bad words in a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Search YouTube"
       },
@@ -5834,6 +6006,204 @@
       "name": "send_to_playlist",
       "route": "POST /api/playlists/{playlist_id}/videos/send",
       "title": "Move or copy videos to another playlist"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change your bad words"
+      },
+      "description": "What is left out stays. A list or map that is given replaces the one before, so send all of it. Videos that were listened to follow at once.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "description": "Words of your own.",
+            "oneOf": [
+              {
+                "items": {
+                  "properties": {
+                    "instead": {
+                      "description": "What the voice says. Empty: nothing.",
+                      "maxLength": 60,
+                      "pattern": "^[\\w' ,.!-]*$",
+                      "type": "string"
+                    },
+                    "words": {
+                      "items": {
+                        "maxLength": 60,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 50,
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "words"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow": {
+            "description": "Names and sayings that are never censored.",
+            "oneOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "description": "The groups to switch, by name. All others are as usual.",
+            "oneOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "maxProperties": 20,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instead": {
+            "description": "What is said in place of a word, where that is not the usual.",
+            "oneOf": [
+              {
+                "additionalProperties": {
+                  "description": "What the voice says. Empty: nothing.",
+                  "maxLength": 60,
+                  "pattern": "^[\\w' ,.!-]*$",
+                  "type": "string"
+                },
+                "maxProperties": 500,
+                "propertyNames": {
+                  "maxLength": 60,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modal": {
+            "description": "off: your videos are never listened to on Modal.",
+            "enum": [
+              "",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "off": {
+            "description": "Words that are not censored after all.",
+            "oneOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voice": {
+            "description": "Who says it. Empty: as usual.",
+            "enum": [
+              "",
+              "woman",
+              "man"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_censor_settings",
+      "route": "POST /api/censor/settings",
+      "title": "Change your bad words"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the censoring of a channel"
+      },
+      "description": "For all its videos, for you. What is said about a video or a playlist comes first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "pattern": "^UC[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          },
+          "on": {
+            "description": "Empty: as the playlist, the channel or your player settings say.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "set_channel_censor",
+      "route": "POST /api/censor/channels/{channel_id}",
+      "title": "Set the censoring of a channel"
     },
     {
       "adminOnly": false,
@@ -6275,6 +6645,18 @@
           },
           "captions": {
             "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "censor": {
+            "description": "Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off.",
             "enum": [
               "",
               "on",
@@ -6839,6 +7221,58 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Set the censoring of a video"
+      },
+      "description": "For you, on all your devices. What is left out stays as it was. With on set to on it is also listened to, if nobody asked for that before.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "Empty: as the playlist, the channel or your player settings say.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "video_id": {
+            "description": "The id of a video on YouTube.",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "set_video_censor",
+      "route": "POST /api/censor/videos/{video_id}",
+      "title": "Set the censoring of a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Say what kind a video is"
       },
       "description": "Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.",
@@ -6939,6 +7373,101 @@
       "name": "set_video_volume",
       "route": "POST /api/volumes/{video_id}",
       "title": "Set the sound and captions of a video"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the censoring of many videos"
+      },
+      "description": "Like POST /api/censor/videos/{video_id} (set_video_censor over MCP), for up to 5,000 at once: all of them change, or none.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "each": {
+            "description": "Videos that each get their own, such as the before of an earlier call to undo it.",
+            "items": {
+              "properties": {
+                "on": {
+                  "description": "Empty: as the playlist, the channel or your player settings say.",
+                  "enum": [
+                    "",
+                    "on",
+                    "off"
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sound": {
+                  "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                  "enum": [
+                    "",
+                    "voice",
+                    "silence",
+                    "bleep"
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "video_id": {
+                  "pattern": "^[A-Za-z0-9_-]{11}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "video_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "on": {
+            "description": "Empty: as the playlist, the channel or your player settings say.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "videos": {
+            "description": "The videos that all get what is given here.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_videos_censor",
+      "route": "POST /api/censor/videos",
+      "title": "Set the censoring of many videos"
     },
     {
       "adminOnly": false,

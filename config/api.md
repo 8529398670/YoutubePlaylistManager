@@ -19,6 +19,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Owner](#owner)
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
+- [Censoring](#censoring)
 - [Find on YouTube](#find-on-youtube)
 - [Instances](#instances)
 - [Managed playlists](#managed-playlists)
@@ -4912,6 +4913,389 @@ Prometheus metrics
 
 Text, as `text/plain`.
 
+## Censoring
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/censor/channels/{channel_id}`](#get-apicensorchannelschannel_id) | Show the censoring of a channel | browser session or API key, anyone signed in |
+| POST | [`/api/censor/channels/{channel_id}`](#post-apicensorchannelschannel_id) | Set the censoring of a channel | browser session or API key, anyone signed in |
+| GET | [`/api/censor/settings`](#get-apicensorsettings) | Show your bad words | browser session or API key, anyone signed in |
+| POST | [`/api/censor/settings`](#post-apicensorsettings) | Change your bad words | browser session or API key, anyone signed in |
+| POST | [`/api/censor/settings/modal`](#post-apicensorsettingsmodal) | Set your Modal token | browser session or API key, anyone signed in |
+| POST | [`/api/censor/videos`](#post-apicensorvideos) | Set the censoring of many videos | browser session or API key, anyone signed in |
+| GET | [`/api/censor/videos/{video_id}`](#get-apicensorvideosvideo_id) | Show what is censored in a video | browser session or API key, anyone signed in |
+| POST | [`/api/censor/videos/{video_id}`](#post-apicensorvideosvideo_id) | Set the censoring of a video | browser session or API key, anyone signed in |
+| POST | [`/api/censor/videos/{video_id}/mark`](#post-apicensorvideosvideo_idmark) | Say that something is no bad word | browser session or API key, anyone signed in |
+| POST | [`/api/censor/videos/{video_id}/scan`](#post-apicensorvideosvideo_idscan) | Look for bad words in a video | browser session or API key, anyone signed in |
+| GET | [`/api/censor/voice`](#get-apicensorvoice) | Hear a replacement | browser session or API key, anyone signed in |
+| GET | [`/api/owner/censor`](#get-apiownercensor) | Show everyone's bad words | browser session only, the owner |
+| POST | [`/api/owner/censor`](#post-apiownercensor) | Change everyone's bad words | browser session only, the owner |
+| POST | [`/api/owner/censor/modal`](#post-apiownercensormodal) | Set the Modal token for everyone | browser session only, the owner |
+
+### GET /api/censor/channels/{channel_id}
+
+Show the censoring of a channel
+
+What you said about all its videos.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_channel_censor`](mcp.md#get_channel_censor) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `channel_id` | path | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | string | yes | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+
+### POST /api/censor/channels/{channel_id}
+
+Set the censoring of a channel
+
+For all its videos, for you. What is said about a video or a playlist comes first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_channel_censor`](mcp.md#set_channel_censor) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `channel_id` | path | string | yes |  |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `on` | string | yes | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | string | yes | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+
+### GET /api/censor/settings
+
+Show your bad words
+
+Which words are censored for you and what is said instead.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_censor_settings`](mcp.md#get_censor_settings) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`PersonCensorSettings`](#personcensorsettings).
+
+### POST /api/censor/settings
+
+Change your bad words
+
+What is left out stays. A list or map that is given replaces the one before, so send all of it. Videos that were listened to follow at once.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_censor_settings`](mcp.md#set_censor_settings) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of object or null | no |  | Words of your own. |
+| `add[].instead` | string | no | at most 60 characters | What the voice says. Empty: nothing. |
+| `add[].words` | array of string | yes |  |  |
+| `allow` | array of string or null | no |  | Names and sayings that are never censored. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `groups` | map of boolean or null | no |  | The groups to switch, by name. All others are as usual. |
+| `instead` | map of string or null | no |  | What is said in place of a word, where that is not the usual. |
+| `modal` | string or null | no | one of ``, `off` | off: your videos are never listened to on Modal. |
+| `off` | array of string or null | no |  | Words that are not censored after all. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `voice` | string or null | no | one of ``, `woman`, `man` | Who says it. Empty: as usual. |
+
+**Reply 200**: Success
+
+[`PersonCensorSettings`](#personcensorsettings).
+
+### POST /api/censor/settings/modal
+
+Set your Modal token
+
+What you ask for is then listened to on modal.com, on your account, which is quicker and misses less. Stored encrypted and never shown again.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Keys are entered in the app, by the person they belong to. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `id` | string | yes |  | It starts with ak-. Empty forgets the token. |
+| `secret` | string | yes |  | It starts with as-. |
+
+**Reply 200**: Success
+
+[`PersonCensorSettings`](#personcensorsettings).
+
+### POST /api/censor/videos
+
+Set the censoring of many videos
+
+Like POST /api/censor/videos/{video_id} (set_video_censor over MCP), for up to 5,000 at once: all of them change, or none.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_videos_censor`](mcp.md#set_videos_censor) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `each` | array of object | no |  | Videos that each get their own, such as the before of an earlier call to undo it. |
+| `each[].on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `each[].sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `each[].video_id` | string | yes |  |  |
+| `on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `videos` | array of string | no |  | The videos that all get what is given here. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `before` | array of [`CensorBefore`](#censorbefore) | yes |  | What each was set to, to put it back. |
+
+### GET /api/censor/videos/{video_id}
+
+Show what is censored in a video
+
+Whether bad words are censored in it for you, and where they are, by your own words. The words are found by listening to it, which has to be asked for once: see POST /api/censor/videos/{video_id}/scan.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_video_censor`](mcp.md#get_video_censor) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The id of a video on YouTube. |
+| `playlist` | query | string | no | at most 100 characters | The id or address of the playlist of yours that it plays in. |
+
+**Reply 200**: Success
+
+[`VideoCensor`](#videocensor).
+
+### POST /api/censor/videos/{video_id}
+
+Set the censoring of a video
+
+For you, on all your devices. What is left out stays as it was. With on set to on it is also listened to, if nobody asked for that before.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_video_censor`](mcp.md#set_video_censor) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The id of a video on YouTube. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+
+**Reply 200**: Success
+
+[`VideoCensor`](#videocensor).
+
+### POST /api/censor/videos/{video_id}/mark
+
+Say that something is no bad word
+
+For one place in one video, and for you alone. A word that is never bad to you goes in the allow of POST /api/censor/settings.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`mark_cut`](mcp.md#mark_cut) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The id of a video on YouTube. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | integer | yes | 0 to 1000000000 | The start of the cut. |
+| `clean` | boolean | yes |  | true: it is no bad word, and is played. false: it is censored again. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`VideoCensor`](#videocensor).
+
+### POST /api/censor/videos/{video_id}/scan
+
+Look for bad words in a video
+
+Has the server listen to the video and write down every word with its time. It is done once for everyone here, and each person's own words are looked up in that. It comes before what is only looked for ahead of time. Asked again while it is under way, it goes on from the new place.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`scan_video`](mcp.md#scan_video) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  | The id of a video on YouTube. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `again` | boolean | no |  | Forget what was heard and listen to all of it again, for everyone here. |
+| `at` | integer | no | 0 to 1000000000 | Where to begin, such as the place it plays at. The rest follows. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`VideoCensor`](#videocensor).
+
+### GET /api/censor/voice
+
+Hear a replacement
+
+An MP3 of one of the replacements in your lists, spoken.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: It is a sound, for the player. |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `text` | query | string | no | at most 60 characters |  |
+| `voice` | query | string | no | one of `woman`, `man`; default `woman` |  |
+
+**Reply 200**: The sound
+
+Raw bytes, as `audio/mpeg`.
+
+### GET /api/owner/censor
+
+Show everyone's bad words
+
+Which words are censored for everyone who did not say otherwise, in every instance.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`OwnerCensorSettings`](#ownercensorsettings).
+
+### POST /api/owner/censor
+
+Change everyone's bad words
+
+What is left out stays. A list or map that is given replaces the one before.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of object or null | no |  | Words of your own. |
+| `add[].instead` | string | no | at most 60 characters | What the voice says. Empty: nothing. |
+| `add[].words` | array of string | yes |  |  |
+| `allow` | array of string or null | no |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `groups` | map of boolean or null | no |  | The groups to switch, by name. All others are as usual. |
+| `instead` | map of string or null | no |  | What is said in place of a word, where that is not the usual. |
+| `minutes` | integer or null | no | 0 to 10000 | How many minutes of video a day it listens to for each person. After that it is done on this server. |
+| `off` | array of string or null | no |  |  |
+| `share` | boolean or null | no |  | Whether your Modal token is used for everyone who has none. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `voice` | string or null | no | one of ``, `woman`, `man` | Who says it. Empty: as usual. |
+
+**Reply 200**: Success
+
+[`OwnerCensorSettings`](#ownercensorsettings).
+
+### POST /api/owner/censor/modal
+
+Set the Modal token for everyone
+
+Stored encrypted and never shown again.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `id` | string | yes |  | It starts with ak-. Empty forgets the token. |
+| `secret` | string | yes |  | It starts with as-. |
+
+**Reply 200**: Success
+
+[`OwnerCensorSettings`](#ownercensorsettings).
+
 ## Find on YouTube
 
 | Method | Path | Summary | Who may call |
@@ -6390,6 +6774,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player` | object or null | no |  | The player's settings while it plays. An empty one goes back to your own settings. |
 | `player.buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
 | `player.captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `player.censor` | string or null | no | one of ``, `on`, `off` | Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off. |
 | `player.design` | string or null | no | one of ``, `calm`, `bar`, `big` | How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm. |
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
@@ -8920,6 +9305,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 |---|---|---|---|---|
 | `buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
 | `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `censor` | string or null | no | one of ``, `on`, `off` | Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `design` | string or null | no | one of ``, `calm`, `bar`, `big` | How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm. |
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
@@ -9528,6 +9914,30 @@ The shapes the routes above refer to by name.
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
 
+### CensorBefore
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | string | yes | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `sound` | string | yes | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `video_id` | string | yes |  |  |
+
+### CensorGroup
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes |  |  |
+| `on` | boolean | yes |  |  |
+| `usual` | boolean | yes |  | Whether it is on when you do not say otherwise. |
+
+### CensorWord
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `group` | string | yes |  |  |
+| `usual` | string | yes |  | What is said instead when you do not say otherwise. |
+| `words` | string | yes |  |  |
+
 ### ChannelCount
 
 | Field | Type | Required | Limits | Description |
@@ -9573,6 +9983,17 @@ The shapes the routes above refer to by name.
 | `syncing` | boolean | yes |  |  |
 | `thumbnail` | string | yes |  |  |
 | `title` | string | yes |  |  |
+
+### Cut
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clean` | boolean | yes |  | You said this is no bad word, so it is played. |
+| `end` | integer | yes |  |  |
+| `group` | string | yes |  |  |
+| `instead` | string | yes |  | What the voice says there. Empty: nothing, it is silent. |
+| `said` | string | yes |  | What was heard. Empty where YouTube's captions hide a word that was not made out. |
+| `start` | integer | yes |  |  |
 
 ### Edit
 
@@ -10106,6 +10527,52 @@ One of these:
 | `waiting` | boolean | yes |  | Changes are on their way to YouTube; GET /api/edits has them. |
 | `way` | string | yes | one of `both`, `in`, `out` | both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way. |
 
+### OwnerCensorSettings
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of object | yes |  |  |
+| `add[].instead` | string | no | at most 60 characters | What the voice says. Empty: nothing. |
+| `add[].words` | array of string | yes |  |  |
+| `allow` | array of string | yes |  | Names and sayings that are never censored, such as Moby Dick. |
+| `available` | boolean | yes |  | Whether this server can listen to videos now. |
+| `groups` | array of [`CensorGroup`](#censorgroup) | yes |  |  |
+| `instead` | map of string | yes |  | What is said in place of a word, where you changed it. |
+| `minutes` | integer | yes |  |  |
+| `modal_error` | string | yes |  | Why it last did not work. Empty: it did. |
+| `modal_set` | boolean | yes |  | Whether a Modal token is set here. It is never shown. |
+| `off` | array of string | yes |  | Words that are not censored after all. |
+| `share` | boolean | yes |  |  |
+| `sound` | string | yes | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `usual_sound` | string | yes | one of `voice`, `silence`, `bleep` |  |
+| `usual_voice` | string | yes | one of `woman`, `man` |  |
+| `voice` | string | yes | one of ``, `woman`, `man` | Who says it. Empty: as usual. |
+| `words` | array of [`CensorWord`](#censorword) | yes |  | Every word there is, censored or not. |
+
+### PersonCensorSettings
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of object | yes |  |  |
+| `add[].instead` | string | no | at most 60 characters | What the voice says. Empty: nothing. |
+| `add[].words` | array of string | yes |  |  |
+| `allow` | array of string | yes |  | Names and sayings that are never censored, such as Moby Dick. |
+| `available` | boolean | yes |  | Whether this server can listen to videos now. |
+| `groups` | array of [`CensorGroup`](#censorgroup) | yes |  |  |
+| `instead` | map of string | yes |  | What is said in place of a word, where you changed it. |
+| `minutes` | integer | yes |  | How many minutes of video a day the owner's token listens to for you. |
+| `minutes_used` | integer | yes |  |  |
+| `modal` | string | yes | one of ``, `off` | off: your videos are never listened to on Modal. |
+| `modal_error` | string | yes |  | Why it last did not work. Empty: it did. |
+| `modal_set` | boolean | yes |  | Whether a Modal token is set here. It is never shown. |
+| `modal_shared` | boolean | yes |  | Whether the owner shares a Modal token, which is used when you have none. |
+| `off` | array of string | yes |  | Words that are not censored after all. |
+| `sound` | string | yes | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `usual_sound` | string | yes | one of `voice`, `silence`, `bleep` |  |
+| `usual_voice` | string | yes | one of `woman`, `man` |  |
+| `voice` | string | yes | one of ``, `woman`, `man` | Who says it. Empty: as usual. |
+| `words` | array of [`CensorWord`](#censorword) | yes |  | Every word there is, censored or not. |
+
 ### PlaceForVideo
 
 | Field | Type | Required | Limits | Description |
@@ -10141,6 +10608,7 @@ One of these:
 |---|---|---|---|---|
 | `buttons` | string | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
 | `captions` | string | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `censor` | string | no | one of ``, `on`, `off` | Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off. |
 | `design` | string | no | one of ``, `calm`, `bar`, `big` | How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm. |
 | `effect` | string | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
@@ -10629,6 +11097,23 @@ One of these:
 | `url` | string | no |  | In your history, the address of a direct link. Empty for a video on YouTube, and for a link that no playlist remembers. |
 | `views` | integer or null | yes |  |  |
 | `watched` | [`Watched`](#watched) or null | yes |  | Null until the browser extension has seen you play it. |
+
+### VideoCensor
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `available` | boolean | yes |  | Whether this server can listen to videos now. |
+| `because` | string | yes | one of `video`, `playlist`, `channel`, `all`, `usual` | What says so. |
+| `covered` | array of array of integer | yes |  | The stretches that were listened to, each as its start and end in milliseconds. |
+| `cuts` | array of [`Cut`](#cut) | yes |  |  |
+| `on` | boolean | yes |  | Whether this video is censored for you. |
+| `seconds` | integer | yes |  | How long the video is, or 0 while that is not known. |
+| `set_on` | string | yes | one of ``, `on`, `off` | What you said about this video alone. |
+| `set_sound` | string | yes | one of ``, `voice`, `silence`, `bleep` | The sound you chose for this video alone. |
+| `sound` | string | yes | one of `voice`, `silence`, `bleep` |  |
+| `status` | string | yes | one of `none`, `waiting`, `listening`, `done`, `failed` | none: nobody asked for it yet. waiting: others are before it. |
+| `voice` | string | yes | one of `woman`, `man` |  |
+| `why` | string | yes |  | Why it failed: age, private, gone, live, long, blocked, download or error. |
 
 ### ViewLink
 

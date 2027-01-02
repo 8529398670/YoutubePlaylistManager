@@ -25,6 +25,9 @@ so a copy, a move to another instance, and a person's own export and import
   playlists show real titles for every video or for none. What the account
   says already stays.
   Their MediaTracker is left out: a file is no place for its key.
+- censor: the person's words, and which videos and channels are censored, one
+  line each. What the account says already stays. Their Modal token is left
+  out, and so is what was heard in the videos: it can be listened to again.
 - notices: what they are told on their phone, without the keys for it.
 - offers: videos offered from the YouTube homepage, each yes or no, and those
   passed over.
@@ -37,7 +40,9 @@ import re
 from datetime import datetime
 from typing import Any , Callable , Iterable
 
-from app.core.db import BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_NOTICES , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_TITLE_PEOPLE , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
+from app.censor import lists as censor_lists
+from app.censor import store as censor
+from app.core.db import BUCKET_CENSOR_PEOPLE , BUCKET_HISTORY , BUCKET_HISTORY_COMPLETE , BUCKET_HISTORY_HEARD , BUCKET_KINDS , BUCKET_LISTS , BUCKET_NOTICES , BUCKET_PLACES , BUCKET_SCHEDULES , BUCKET_SKIPS , BUCKET_TITLE_PEOPLE , BUCKET_VOLUMES , BUCKET_WATCHED , BUCKET_YT_MANAGED , BUCKET_YT_OFFERS , BUCKET_YT_PLAYLISTS , BUCKET_YT_SUBSCRIPTIONS , Transaction
 from app.library import history , places , player , volumes , watched
 from app.lists import schedules , sessions , skips
 from app.lists import store as lists
@@ -650,6 +655,52 @@ def left_titles( tx: Transaction , user: User ) -> None:
     media_tracker.forget_tx( tx , user.id )
 
 
+def export_censor( tx: Transaction , user: User , out: Any ) -> None:
+    """Not the token: a file is no place for it."""
+    record = censor.person_tx( tx , user.id )
+    mine = censor_lists.layer( record )
+    if mine != censor_lists.layer( {} ):
+        out.write( { "settings": mine } )
+    for channel , on in sorted( record[ "channels" ].items() ):
+        out.write( { "channel": channel , "on": on } )
+    for video in sorted( record[ "videos" ].keys() | record[ "marks" ].keys() ):
+        out.write( { "video": video , **record[ "videos" ].get( video , {} ) , "marks": record[ "marks" ].get( video , [] ) } )
+
+
+def import_censor( tx: Transaction , user: User , reader: Iterable[ dict[ str , Any ] ] , ids: IDMap , options: CopyOptions ) -> PartReport:
+    report = PartReport()
+    record = censor.person_tx( tx , user.id )
+    for line in reader:
+        if "settings" in line:
+            taken = censor_lists.layer( record ) == censor_lists.layer( {} )
+            if taken:
+                record.update( censor_lists.clean( line[ "settings" ] ) )
+        elif "channel" in line:
+            channel = line[ "channel" ]
+            taken = isinstance( channel , str ) and bool( PLAYLIST_ID.match( channel ) ) and line.get( "on" ) in ( "on" , "off" ) and channel not in record[ "channels" ]
+            if taken:
+                record[ "channels" ][ channel ] = line[ "on" ]
+        else:
+            video , marks = line.get( "video" ) , line.get( "marks" )
+            if not isinstance( video , str ) or not VIDEO_ID.match( video ):
+                raise _bad( "censor" , "a line has no video id" )
+            taken = video not in record[ "videos" ] and video not in record[ "marks" ] and len( record[ "videos" ] ) < censor.MOST_VIDEOS
+            if taken:
+                said = { name: line[ name ] for name , allowed in ( ( "on" , ( "on" , "off" ) ) , ( "sound" , censor_lists.SOUNDS ) ) if line.get( name ) in allowed }
+                times = [ int( at ) for at in marks if isinstance( at , int ) and at >= 0 ][ :censor.MOST_MARKS ] if isinstance( marks , list ) else []
+                record[ "videos" ].update( { video: said } if said else {} )
+                record[ "marks" ].update( { video: times } if times else {} )
+        report.copied += taken
+        report.skipped += not taken
+    if report.copied:
+        tx.put( BUCKET_CENSOR_PEOPLE , user.id , record )
+    return report
+
+
+def left_censor( tx: Transaction , user: User ) -> None:
+    censor.forget_tx( tx , user.id )
+
+
 def export_notices( tx: Transaction , user: User , out: Any ) -> None:
     """Not the keys: a file is no place for them."""
     if tx.get( BUCKET_NOTICES , user.id ) is not None:
@@ -729,6 +780,7 @@ register_user_data( "kinds" , _copy_by_export( export_kinds , import_kinds ) , e
 register_user_data( "volumes" , _copy_by_export( export_volumes , import_volumes ) , export=export_volumes , import_=import_volumes , left=left_volumes , not_mirrored="each account's own" )
 register_user_data( "notices" , _copy_by_export( export_notices , import_notices ) , export=export_notices , import_=import_notices , left=left_notices , not_mirrored="each account's own" )
 register_user_data( "titles" , _copy_by_export( export_titles , import_titles ) , export=export_titles , import_=import_titles , left=left_titles , not_mirrored="each account's own" )
+register_user_data( "censor" , _copy_by_export( export_censor , import_censor ) , export=export_censor , import_=import_censor , left=left_censor , not_mirrored="each account's own" )
 register_user_data( "playlists" , _copy_by_export( export_playlists , import_playlists ) , export=export_playlists , import_=import_playlists , left=left_playlists , not_mirrored="synced from YouTube for each account" )
 register_user_data( "subscriptions" , _copy_by_export( export_subscriptions , import_subscriptions ) , export=export_subscriptions , import_=import_subscriptions , left=left_subscriptions , not_mirrored="synced from YouTube for each account" )
 register_user_data( "managed" , _copy_by_export( export_managed , import_managed ) , export=export_managed , import_=import_managed , left=left_managed , not_mirrored="each account looks after its own YouTube playlists" )

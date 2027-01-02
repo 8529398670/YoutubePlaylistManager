@@ -84,6 +84,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
 | [`find_title`](#find_title) | [`POST /api/titles/{video_id}/find`](api.md#post-apititlesvideo_idfind) | any key | Look a video's title up again |
 | [`forget_answer`](#forget_answer) | [`POST /api/suggestions/forget`](api.md#post-apisuggestionsforget) | any key | Take back a no |
+| [`get_censor_settings`](#get_censor_settings) | [`GET /api/censor/settings`](api.md#get-apicensorsettings) | any key | Show your bad words |
+| [`get_channel_censor`](#get_channel_censor) | [`GET /api/censor/channels/{channel_id}`](api.md#get-apicensorchannelschannel_id) | any key | Show the censoring of a channel |
 | [`get_edit`](#get_edit) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | Show an edit |
 | [`get_history_video`](#get_history_video) | [`GET /api/history/videos/{video_id}`](api.md#get-apihistoryvideosvideo_id) | any key | Show a watched video's history |
 | [`get_managed`](#get_managed) | [`GET /api/playlists/{playlist_id}/managed`](api.md#get-apiplaylistsplaylist_idmanaged) | any key | A playlist's rules |
@@ -97,6 +99,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_playlist`](#get_playlist) | [`GET /api/playlists/{playlist_id}`](api.md#get-apiplaylistsplaylist_id) | any key | Show a playlist |
 | [`get_title`](#get_title) | [`GET /api/titles/{video_id}`](api.md#get-apititlesvideo_id) | any key | Show a video's real title |
 | [`get_title_settings`](#get_title_settings) | [`GET /api/title-settings`](api.md#get-apititle-settings) | any key | Your settings for real titles |
+| [`get_video_censor`](#get_video_censor) | [`GET /api/censor/videos/{video_id}`](api.md#get-apicensorvideosvideo_id) | any key | Show what is censored in a video |
 | [`get_video_kind`](#get_video_kind) | [`GET /api/kinds`](api.md#get-apikinds) | any key | Show what kind a video is |
 | [`history_insights`](#history_insights) | [`GET /api/history/insights`](api.md#get-apihistoryinsights) | any key | Sum up the watch history |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
@@ -123,6 +126,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
 | [`make_own_playlist_mix`](#make_own_playlist_mix) | [`POST /api/lists/{name}/mix/make`](api.md#post-apilistsnamemixmake) | any key | Make a playlist's mix anew |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
+| [`mark_cut`](#mark_cut) | [`POST /api/censor/videos/{video_id}/mark`](api.md#post-apicensorvideosvideo_idmark) | any key | Say that something is no bad word |
 | [`merge_playlists`](#merge_playlists) | [`POST /api/playlists/merge`](api.md#post-apiplaylistsmerge) | any key | Merge playlists |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`move_in_own_playlist`](#move_in_own_playlist) | [`POST /api/lists/{name}/items/move`](api.md#post-apilistsnameitemsmove) | any key | Reorder a playlist of your own |
@@ -145,9 +149,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
 | [`say_video_taste`](#say_video_taste) | [`POST /api/taste/{video}`](api.md#post-apitastevideo) | any key | Say more or less like this |
 | [`say_videos_taste`](#say_videos_taste) | [`POST /api/taste`](api.md#post-apitaste) | any key | Say more or less like these |
+| [`scan_video`](#scan_video) | [`POST /api/censor/videos/{video_id}/scan`](api.md#post-apicensorvideosvideo_idscan) | any key | Look for bad words in a video |
 | [`search_youtube`](#search_youtube) | [`GET /api/youtube/search`](api.md#get-apiyoutubesearch) | any key | Search YouTube |
 | [`send_test_notification`](#send_test_notification) | [`POST /api/notices/test`](api.md#post-apinoticestest) | any key | Send a test notification |
 | [`send_to_playlist`](#send_to_playlist) | [`POST /api/playlists/{playlist_id}/videos/send`](api.md#post-apiplaylistsplaylist_idvideossend) | any key | Move or copy videos to another playlist |
+| [`set_censor_settings`](#set_censor_settings) | [`POST /api/censor/settings`](api.md#post-apicensorsettings) | any key | Change your bad words |
+| [`set_channel_censor`](#set_channel_censor) | [`POST /api/censor/channels/{channel_id}`](api.md#post-apicensorchannelschannel_id) | any key | Set the censoring of a channel |
 | [`set_managed_rules`](#set_managed_rules) | [`POST /api/playlists/{playlist_id}/managed/rules`](api.md#post-apiplaylistsplaylist_idmanagedrules) | any key | Change a playlist's rules |
 | [`set_notifications`](#set_notifications) | [`POST /api/notices`](api.md#post-apinotices) | any key | Choose what you are told |
 | [`set_own_playlist_mix`](#set_own_playlist_mix) | [`POST /api/lists/{name}/mix`](api.md#post-apilistsnamemix) | any key | Change how a playlist fills itself |
@@ -160,8 +167,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
 | [`set_title`](#set_title) | [`POST /api/titles/{video_id}`](api.md#post-apititlesvideo_id) | any key | Say what a video's title is |
 | [`set_title_settings`](#set_title_settings) | [`POST /api/title-settings`](api.md#post-apititle-settings) | any key | Change your settings for real titles |
+| [`set_video_censor`](#set_video_censor) | [`POST /api/censor/videos/{video_id}`](api.md#post-apicensorvideosvideo_id) | any key | Set the censoring of a video |
 | [`set_video_kind`](#set_video_kind) | [`POST /api/kinds`](api.md#post-apikinds) | any key | Say what kind a video is |
 | [`set_video_volume`](#set_video_volume) | [`POST /api/volumes/{video_id}`](api.md#post-apivolumesvideo_id) | any key | Set the sound and captions of a video |
+| [`set_videos_censor`](#set_videos_censor) | [`POST /api/censor/videos`](api.md#post-apicensorvideos) | any key | Set the censoring of many videos |
 | [`set_videos_sound`](#set_videos_sound) | [`POST /api/volumes`](api.md#post-apivolumes) | any key | Set the sound and captions of many videos |
 | [`skip_video`](#skip_video) | [`POST /api/lists/{name}/skip`](api.md#post-apilistsnameskip) | any key | Skip a video |
 | [`sort_playlist`](#sort_playlist) | [`POST /api/playlists/{playlist_id}/sort`](api.md#post-apiplaylistsplaylist_idsort) | any key | Sort a playlist |
@@ -1259,6 +1268,7 @@ Changes its name, address, kind or settings. What is not sent stays.
 | `player` | object or null | no |  | The player's settings while it plays. An empty one goes back to your own settings. |
 | `player.buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
 | `player.captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `player.censor` | string or null | no | one of ``, `on`, `off` | Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off. |
 | `player.design` | string or null | no | one of ``, `calm`, `bar`, `big` | How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm. |
 | `player.effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `player.fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
@@ -1533,6 +1543,37 @@ Forgets your answer to a suggestion, so it can be offered again. A video you sai
 |---|---|---|---|---|
 | `video_id` | string | yes |  |  |
 
+## get_censor_settings
+
+Which words are censored for you and what is said instead.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/censor/settings`](api.md#get-apicensorsettings) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## get_channel_censor
+
+What you said about all its videos.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/censor/channels/{channel_id}`](api.md#get-apicensorchannelschannel_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_id` | string | yes |  |  |
+
 ## get_edit
 
 How far one edit is, and each of its changes.
@@ -1740,6 +1781,23 @@ Your words for the AI, your own settings and keys, what you have from the owner,
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## get_video_censor
+
+Whether bad words are censored in it for you, and where they are, by your own words. The words are found by listening to it, which has to be asked for once: see POST /api/censor/videos/{video_id}/scan.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/censor/videos/{video_id}`](api.md#get-apicensorvideosvideo_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | string | no | at most 100 characters | The id or address of the playlist of yours that it plays in. |
+| `video_id` | string | yes |  | The id of a video on YouTube. |
 
 ## get_video_kind
 
@@ -2202,6 +2260,24 @@ Every refresh of a playlist in the last 90 days that changed something, newest f
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 
+## mark_cut
+
+For one place in one video, and for you alone. A word that is never bad to you goes in the allow of POST /api/censor/settings.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/videos/{video_id}/mark`](api.md#post-apicensorvideosvideo_idmark) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | integer | yes | 0 to 1000000000 | The start of the cut. |
+| `clean` | boolean | yes |  | true: it is no bad word, and is played. false: it is censored again. |
+| `video_id` | string | yes |  | The id of a video on YouTube. |
+
 ## merge_playlists
 
 Puts every video of some playlists in one, each once. Send it with preview first, then again with the plan's name.
@@ -2584,6 +2660,24 @@ The same as for one video, for many at once.
 | `say` | string | yes | one of `more`, `less`, `` | more: more like this. less: not interested, and it is never chosen again, in any playlist. Empty takes back what was said last. |
 | `videos` | array of string | yes |  |  |
 
+## scan_video
+
+Has the server listen to the video and write down every word with its time. It is done once for everyone here, and each person's own words are looked up in that. It comes before what is only looked for ahead of time. Asked again while it is under way, it goes on from the new place.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/videos/{video_id}/scan`](api.md#post-apicensorvideosvideo_idscan) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `again` | boolean | no |  | Forget what was heard and listen to all of it again, for everyone here. |
+| `at` | integer | no | 0 to 1000000000 | Where to begin, such as the place it plays at. The rest follows. |
+| `video_id` | string | yes |  | The id of a video on YouTube. |
+
 ## search_youtube
 
 Searches all of YouTube, 25 results a page. Everyone using the app shares 100 searches a day, and each page is one. For videos from your subscriptions use GET /api/library/videos (list_videos over MCP), which is free.
@@ -2638,6 +2732,48 @@ Puts entries in another playlist, or a new one. Each leaves this one only once i
 | `new_title` | string | no | at most 150 characters | Make a new playlist with this title instead of naming one. |
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `to` | string | no | at most 200 characters | The other playlist's id or slug. |
+
+## set_censor_settings
+
+What is left out stays. A list or map that is given replaces the one before, so send all of it. Videos that were listened to follow at once.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/settings`](api.md#post-apicensorsettings) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `add` | array of object or null | no |  | Words of your own. |
+| `add[].instead` | string | no | at most 60 characters | What the voice says. Empty: nothing. |
+| `add[].words` | array of string | yes |  |  |
+| `allow` | array of string or null | no |  | Names and sayings that are never censored. |
+| `groups` | map of boolean or null | no |  | The groups to switch, by name. All others are as usual. |
+| `instead` | map of string or null | no |  | What is said in place of a word, where that is not the usual. |
+| `modal` | string or null | no | one of ``, `off` | off: your videos are never listened to on Modal. |
+| `off` | array of string or null | no |  | Words that are not censored after all. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `voice` | string or null | no | one of ``, `woman`, `man` | Who says it. Empty: as usual. |
+
+## set_channel_censor
+
+For all its videos, for you. What is said about a video or a playlist comes first.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/channels/{channel_id}`](api.md#post-apicensorchannelschannel_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel_id` | string | yes |  |  |
+| `on` | string | yes | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
 
 ## set_managed_rules
 
@@ -2770,6 +2906,7 @@ For everything you play, on all your devices. What is left out stays as it was. 
 |---|---|---|---|---|
 | `buttons` | string or null | no | one of ``, `over`, `fold`, `always` | over: on top of the video, gone a few seconds after the last touch. fold: under the video, folded into a strip meanwhile. always: under the video. Empty: as usual, which is over. |
 | `captions` | string or null | no | one of ``, `on`, `off` | Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. |
+| `censor` | string or null | no | one of ``, `on`, `off` | Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off. |
 | `design` | string or null | no | one of ``, `calm`, `bar`, `big` | How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm. |
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `fullscreen` | string or null | no | one of ``, `on`, `off` | Whether playing goes to fullscreen, where the browser can. Empty: as usual, which is on. |
@@ -2911,6 +3048,24 @@ What is left out stays. A setting you never set, or name in inherit, is the owne
 | `service` | string or null | no | one of ``, `claude`, `openai`, `gemini`, `muse` |  |
 | `steps` | integer or null | no | 2 to 20 | The most times the AI is asked for one video. |
 
+## set_video_censor
+
+For you, on all your devices. What is left out stays as it was. With on set to on it is also listened to, if nobody asked for that before.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/videos/{video_id}`](api.md#post-apicensorvideosvideo_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `video_id` | string | yes |  | The id of a video on YouTube. |
+
 ## set_video_kind
 
 Corrects what the mixes take a video, or its whole channel, for. It holds until you change it.
@@ -2947,6 +3102,28 @@ Kept for this video, on all your devices. It lowers the video below the device's
 | `effect` | string or null | no | one of ``, `stable`, `voice`, `off` | Which of YouTube's sound settings this video gets: Stable volume, Voice boost, or neither (off). Empty: as the playlist that plays says, or else the person's player settings, or else YouTube. Only the browser extension can switch them, where YouTube offers them. |
 | `video_id` | string | yes |  | The video's id. |
 | `volume` | integer or null | no | -1 to 100 | In percent of the device's volume. 100: as loud as the device is set. -1: as usual, which is as the playlist that plays says, or else the person's player settings. |
+
+## set_videos_censor
+
+Like POST /api/censor/videos/{video_id} (set_video_censor over MCP), for up to 5,000 at once: all of them change, or none.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/censor/videos`](api.md#post-apicensorvideos) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `each` | array of object | no |  | Videos that each get their own, such as the before of an earlier call to undo it. |
+| `each[].on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `each[].sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `each[].video_id` | string | yes |  |  |
+| `on` | string or null | no | one of ``, `on`, `off` | Empty: as the playlist, the channel or your player settings say. |
+| `sound` | string or null | no | one of ``, `voice`, `silence`, `bleep` | voice: a spoken word in its place, such as darn. Empty: as usual. |
+| `videos` | array of string | no |  | The videos that all get what is given here. |
 
 ## set_videos_sound
 
@@ -3350,6 +3527,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/admin/users/{user_id}/keys`](api.md#get-apiadminusersuser_idkeys) | Manages API keys, which no MCP tool does. |
 | [`GET /api/api.json`](api.md#get-apiapijson) | The API reference itself; GET /api/mcp.json is the MCP one. |
 | [`GET /api/api.md`](api.md#get-apiapimd) | The API reference itself, for people; GET /api/api.json is the same as JSON. |
+| [`GET /api/censor/voice`](api.md#get-apicensorvoice) | It is a sound, for the player. |
 | [`GET /api/extension.zip`](api.md#get-apiextensionzip) | A browser extension, for a person to install. |
 | [`GET /api/lists/{name}/together`](api.md#get-apilistsnametogether) | The player holds this open to stay in step with your other devices. |
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
@@ -3361,6 +3539,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
+| [`POST /api/censor/settings/modal`](api.md#post-apicensorsettingsmodal) | Keys are entered in the app, by the person they belong to. |
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |

@@ -232,6 +232,8 @@ YouTubeHistory = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="of
 InStep = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether your devices that have the same playlist open play in step. A device where it was switched on or off in the player keeps its own choice. Empty: as usual, which is on." ) ]
 Notices = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether you are told on your phone when a playlist starts, stops or finishes, once a service is set up (GET /api/notices). Empty: as usual, which is on." ) ]
 
+Censor = Annotated[ Literal[ "" , "on" , "off" ] , Meta( description="Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off." ) ]
+
 
 class PlayerSettings( Reply ):
     """How the player behaves. Empty in a playlist: as the person's own settings say."""
@@ -246,6 +248,7 @@ class PlayerSettings( Reply ):
     history: YouTubeHistory = ""
     together: InStep = ""
     notices: Notices = ""
+    censor: Censor = ""
 
 
 class PlayerChanges( msgspec.Struct ):
@@ -260,6 +263,7 @@ class PlayerChanges( msgspec.Struct ):
     history: YouTubeHistory | None = None
     together: InStep | None = None
     notices: Notices | None = None
+    censor: Censor | None = None
 
 
 class PlayerReply( Reply ):
@@ -289,6 +293,7 @@ class SetPlayer( RequestType , kw_only=True ):
     history: YouTubeHistory | None = None
     together: InStep | None = None
     notices: Notices | None = None
+    censor: Censor | None = None
 
 
 @route(

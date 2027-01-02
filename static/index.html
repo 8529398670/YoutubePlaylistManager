@@ -2803,6 +2803,10 @@
         <button id="player-offer-back" type="button" class="btn btn-warning"></button>
         <button id="player-offer-next" type="button" class="btn btn-outline-light" data-i18n="player.offer_next"></button>
       </div>
+      <div id="player-hold" class="player-offer player-hold" role="status" hidden>
+        <span id="player-hold-words" class="player-hold-words"></span>
+        <button id="player-censor-anyway" type="button" class="btn btn-outline-light" data-i18n="censor.anyway"></button>
+      </div>
       <div id="player-why" class="player-offer" role="group" data-i18n-attr="aria-label:skips.why_label" hidden></div>
       <div id="player-part" class="player-part player-in-full" hidden>
         <span id="player-part-on"></span>
@@ -2846,6 +2850,7 @@
         <div class="player-choice" data-write role="group" data-i18n-attr="title:player.volume_title,aria-label:player.volume"><i class="bi bi-volume-up player-sign" aria-hidden="true"></i><span data-i18n="player.volume"></span> <input id="player-volume" type="range" class="form-range player-volume" min="0" max="100" step="1" data-i18n-attr="aria-label:player.volume"> <input id="player-volume-now" type="number" class="form-control form-control-sm player-volume-now" min="0" max="100" step="1" inputmode="numeric" data-i18n-attr="aria-label:player.volume_field"><span aria-hidden="true">%</span> <button id="player-volume-usual" type="button" class="btn player-small" data-i18n-attr="aria-label:player.volume_usual,title:player.volume_usual" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button></div>
         <label id="player-effect-box" class="player-choice" data-write hidden><i class="bi bi-soundwave player-sign" aria-hidden="true"></i><span data-i18n="player.effect"></span> <select id="player-effect" class="form-select form-select-sm"></select></label>
         <label id="player-captions-box" class="player-choice" data-write><i class="bi bi-badge-cc player-sign" aria-hidden="true"></i><span data-i18n="player.captions"></span> <select id="player-captions" class="form-select form-select-sm"></select></label>
+        <label id="player-censor-box" class="player-choice" data-write hidden><i class="bi bi-chat-square-dots player-sign" aria-hidden="true"></i><span data-i18n="censor.bad_words"></span> <select id="player-censor" class="form-select form-select-sm"></select></label>
         <label class="player-choice"><i class="bi bi-speedometer2 player-sign" aria-hidden="true"></i><span data-i18n="player.rate"></span> <select id="player-rate" class="form-select form-select-sm"></select></label>
         <label class="player-choice"><i class="bi bi-moon player-sign" aria-hidden="true"></i><span data-i18n="player.sleep"></span> <select id="player-sleep" class="form-select form-select-sm"></select></label>
         <label id="player-screen-box" class="player-choice"><i class="bi bi-display player-sign" aria-hidden="true"></i><span data-i18n="player.screen"></span> <select id="player-screen" class="form-select form-select-sm"></select></label>
@@ -2908,6 +2913,7 @@
   <script src="/js/mixes.js"></script>
   <script src="/js/player_prefs.js"></script>
   <script src="/js/volume.js"></script>
+  <script src="/js/censor.js"></script>
   <script src="/js/schedules.js"></script>
   <script src="/js/player_youtube.js"></script>
   <script src="/js/player_media.js"></script>

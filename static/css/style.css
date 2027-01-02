@@ -1003,6 +1003,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-blocked .player-says { font-size: 1.125rem; font-weight: 600; }
 .player-offer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .player-offer[hidden] { display: none; }
+.player-hold { align-items: center; }
+.player-hold-words { color: #ffd479; }
 .schedule-minutes { width: 7rem; }
 .player-part, .player-part-waits { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: #b4b9bd; font-size: 0.875rem; }
 .player-part[hidden], .player-part-waits[hidden] { display: none; }
@@ -1032,7 +1034,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .player-lockbar { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3rem; }
 .player-lockbar[hidden] { display: none; }
 .player-lockbar .form-range { flex: 1; max-width: 20rem; height: 2.75rem; }
-.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer, .player-locked .player-part .btn, .player-locked .player-seek { display: none; }
+.player-locked .player-buttons, .player-locked .player-tools, .player-locked .player-small, .player-locked .player-offer:not(.player-hold), .player-locked .player-hold .btn, .player-locked .player-part .btn, .player-locked .player-seek { display: none; }
 .player .player-strip { display: none; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.25rem; border: 0; color: #b4b9bd; }
 .player-why-title { flex-basis: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .player[data-mode="full"][data-buttons="fold"].player-idle .player-panel > * { display: none; }

@@ -121,6 +121,7 @@ const Player = {
     PlayerMedia.init();
     PlayerPrefs.init();
     Volume.init();
+    Censor.init();
     [ PlayerYouTube , PlayerMedia ].forEach( ( driver ) => {
       driver.heard = ( what , detail ) => { if ( this.driver === driver ) this.onHeard( what , detail ); };
     } );
@@ -375,6 +376,13 @@ const Player = {
     this.fullDue = false;
     this.say( "" );
     this.paint();
+  },
+
+  // It plays without sound until the first click.
+  heldBack() {
+    this.silent = true;
+    this.oneClick = true;
+    this.sayOneClick();
   },
 
   unsilence() {
@@ -947,7 +955,7 @@ const Player = {
   playOn() {
     const opening = this.opening;
     window.setTimeout( () => {
-      if ( !this.locked || Together.pausedByOthers() || opening !== this.opening || document.hidden || !this.driver || this.driver.playing() ) return;
+      if ( !this.locked || Censor.holding || Together.pausedByOthers() || opening !== this.opening || document.hidden || !this.driver || this.driver.playing() ) return;
       const length = this.driver.length();
       if ( length > 0 && length - this.driver.time() < 1 ) return;
       const now = Date.now();
@@ -1012,6 +1020,7 @@ const Player = {
     this.showPlaces( false );
     this.paint();
     if ( !item.url && !item.title ) this.retitleNow();
+    const censored = Censor.begin( item , opening );
     let place = null;
     try {
       place = this.ahead && this.ahead.id === item.id && this.ahead.place ? this.ahead.place : await this.ask( () => Api.place( item.id ) , opening );
@@ -1021,6 +1030,7 @@ const Player = {
     }
     // On a new device: nothing may play before the history setting is known.
     await PlayerPrefs.loaded;
+    await censored;
     if ( opening !== this.opening ) return;
     const waiting = this.waitingSpot( item.id );
     const left = waiting !== null ? waiting : place ? place.spot : 0;
@@ -1039,6 +1049,7 @@ const Player = {
     Dom.show( Dom.get( "player-youtube" ) , driver === PlayerYouTube );
     PlayerMedia.show( driver === PlayerMedia );
     Volume.begin( place );
+    Censor.load( at );
     try {
       await driver.load( item , at , options.play || this.asked , this.screen() !== "apple" );
     } catch ( error ) {
@@ -1117,6 +1128,7 @@ const Player = {
     this.setLocked( false );
     this.lockOn = false;
     this.opening += 1;
+    Censor.end();
     if ( this.driver ) this.driver.stop();
     this.leaveFullscreen();
     this.item = null;
@@ -1162,6 +1174,7 @@ const Player = {
     const length = this.driver.length();
     const place = Math.max( 0 , length > 0 ? Math.min( to , length - 1 ) : to );
     this.meant = { place: place , at: performance.now() };
+    Censor.going( place );
     this.driver.seek( place );
     this.offer( false );
     Together.acted( true );
@@ -1171,6 +1184,7 @@ const Player = {
   follow( to ) {
     this.meant = { place: to , at: performance.now() };
     this.returning = true;
+    Censor.going( to );
     this.driver.seek( Math.max( 0 , to ) );
   },
 
@@ -1221,6 +1235,7 @@ const Player = {
   // ---- Following what plays ----
 
   onHeard( what , detail ) {
+    Censor.look();
     // On an iPhone or iPad trying would spoil the tap that starts it.
     if ( what === "blocked" && this.oneClick && !this.silent && !this.apple() ) {
       this.silent = true;
@@ -1287,6 +1302,7 @@ const Player = {
     // Also while it loads: captions can be there before the picture.
     Volume.useCaptions();
     if ( this.loading || this.going ) return;
+    Censor.look();
     if ( this.sleepAt > 0 && Date.now() >= this.sleepAt ) this.fallAsleep();
     Together.tick();
     Volume.heed();
@@ -1667,6 +1683,7 @@ const Player = {
   // Set here, on the Player screen or on another device.
   prefsChanged() {
     Volume.prefsChanged();
+    Censor.refresh();
     Together.sync();
     if ( !this.item || !this.driver ) return;
     this.touched();

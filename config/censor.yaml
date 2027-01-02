@@ -1,0 +1,160 @@
+# What the player censors, and what it says instead.
+#
+# This file ships with the app. A copy beside config.yaml in the server's own
+# folder is used in its place. The owner and every person can change all of it
+# for themselves on the Settings screen. Only what they changed is kept, so a
+# later version of this file still reaches them.
+#
+# A rule is a list of words and what is said in their place:
+#
+#   - { words: [darn it, darned], instead: gosh }
+#
+# words      a word or several, in any case. Only the whole word counts, so
+#            "ass" leaves "class" alone. Words with a space are found one after
+#            the other, and also written together.
+# instead    what the voice says. Without it the word is silenced.
+# name_ok    true: left alone where it is written as a name, so Dick Tracy
+#            stays and the other meaning does not.
+# alone      true: only as an exclamation, with nothing before or after it in
+#            the same sentence.
+#
+# inside     in a group: found anywhere within a word, so new compounds are
+#            caught as well. Only for letters that no innocent word has.
+
+# voice, silence or bleep.
+sound: voice
+
+# woman or man.
+voice: woman
+
+# Milliseconds added before and after each word.
+padding: { before: 80 , after: 60 }
+
+# YouTube's own captions hide some words as [ __ ]. They count as one of these
+# groups, and are silenced where the word itself was not made out.
+hidden: [strong, slurs]
+
+groups:
+  strong:
+    on: true
+    inside:
+      - { words: [fuck], instead: freak }
+      - { words: [shit], instead: crud }
+    words:
+      - { words: [fuck, fucks, fuk, fock], instead: freak }
+      - { words: [fucked], instead: freaked }
+      - { words: [fucker, fuckers], instead: freaker }
+      - { words: [fucking, fuckin, "fuckin'", effing], instead: freaking }
+      - { words: [fuck you, fuck off, go fuck yourself], instead: forget you }
+      - { words: [what the fuck, the fuck], instead: the heck }
+      - { words: [motherfuck, motherfucker, motherfuckers, mother fucker, mother fuckers, mofo], instead: mother lover }
+      - { words: [motherfucking, motherfuckin, mother fucking], instead: monkey flipping }
+      - { words: [clusterfuck, cluster fuck], instead: big mess }
+      - { words: [wtf, stfu] }
+      - { words: [shit, shits, shite], instead: shoot }
+      - { words: [shitty, shittier, shittiest], instead: crummy }
+      - { words: [shitting, shitted], instead: kidding }
+      - { words: [bullshit, bull shit, horseshit, horse shit], instead: baloney }
+      - { words: [bullshitting], instead: fibbing }
+      - { words: [piece of shit], instead: piece of junk }
+      - { words: [holy shit], instead: holy cow }
+      - { words: [no shit], instead: no kidding }
+      - { words: [oh shit], instead: oh shoot }
+      - { words: [shithead, shitheads, shit head, dipshit, dipshits, dumbshit], instead: dummy }
+      - { words: [shithole, shit hole], instead: dump }
+      - { words: [cunt, cunts, cunty] }
+      - { words: [asshole, assholes, ass hole, arsehole, arseholes], instead: jerk }
+      - { words: [bitch, bitches, biatch], instead: witch }
+      - { words: [bitching, bitchin], instead: whining }
+      - { words: [bitchy], instead: cranky }
+      - { words: [son of a bitch, sons of bitches, son of a bitches], instead: son of a gun }
+      - { words: [cocksucker, cocksuckers, cock sucker], instead: creep }
+      - { words: [dickhead, dickheads, dick head], instead: knucklehead }
+      - { words: [twat, twats, wanker, wankers, tosser, bellend], instead: twit }
+  slurs:
+    on: true
+    words:
+      - { words: [nigger, niggers, nigga, niggas, niggaz, niggah] }
+      - { words: [faggot, faggots, fag, fags, dyke, dykes, tranny, trannies], name_ok: true }
+      - { words: [kike, kikes, spic, spics, chink, chinks, gook, gooks, wetback, wetbacks, beaner, beaners, paki, pakis, raghead, ragheads, towelhead, towelheads, jigaboo, darkie, darkies, coon, coons], name_ok: true }
+      - { words: [retard, retards], instead: goof }
+      - { words: [retarded], instead: silly }
+      - { words: [whore, whores, slut, sluts, skank, skanks], instead: tramp }
+      - { words: [slutty, whorish], instead: trashy }
+      - { words: [dick, dicks], name_ok: true, instead: jerk }
+      - { words: [cock, cocks], name_ok: true }
+      - { words: [pussy, pussies], instead: wimp }
+      - { words: [prick, pricks], instead: jerk }
+      - { words: [tit, tits, titties, titty, boobs, boobies, boob] }
+      - { words: [penis, penises, vagina, vaginas, clit, clitoris, dildo, dildos, boner, boners, ballsack, nutsack, ball sack, nut sack] }
+      - { words: [cum, cumming, cumshot, jizz, creampie, blowjob, blowjobs, blow job, blow jobs, handjob, handjobs, hand job, rimjob, jerk off, jerking off, jack off, jacking off, wank, wanking] }
+      - { words: [orgasm, orgasms, masturbate, masturbates, masturbated, masturbating, masturbation, ejaculate, ejaculation, deepthroat, gangbang, threesome] }
+      - { words: [horny], instead: frisky }
+  mild:
+    on: true
+    words:
+      - { words: [damn, damns], instead: darn }
+      - { words: [damned], instead: darned }
+      - { words: [dammit, damnit, damn it], instead: darn it }
+      - { words: [goddamn, god damn, goddamned, god damned], instead: gosh darn }
+      - { words: [goddammit, goddamnit, god dammit, god damn it], instead: gosh darn it }
+      - { words: [hell], instead: heck }
+      - { words: [what the hell, the hell], instead: the heck }
+      - { words: [crap, craps], instead: crud }
+      - { words: [crappy], instead: crummy }
+      - { words: [ass, asses, arse, arses], instead: butt }
+      - { words: [badass, bad ass, badasses], instead: tough }
+      - { words: [dumbass, dumb ass, dumbasses, jackass, jackasses, jack ass, asshat, asswipe], instead: dummy }
+      - { words: [smartass, smart ass], instead: smarty }
+      - { words: [kick ass, kickass], instead: kick butt }
+      - { words: [half ass, half assed, half-assed], instead: half baked }
+      - { words: [piss], instead: tick }
+      - { words: [pissed, pissed off], instead: ticked off }
+      - { words: [pissing, pissing off], instead: ticking off }
+      - { words: [piss off], instead: buzz off }
+      - { words: [bastard, bastards], instead: rascal }
+      - { words: [douche, douchebag, douche bag, douchebags], instead: doofus }
+      - { words: [sucks ass], instead: stinks }
+      - { words: [bollocks], instead: baloney }
+      - { words: [bugger], instead: bother }
+  religious:
+    on: true
+    words:
+      - { words: [oh my god, omg], instead: oh my gosh }
+      - { words: [my god], alone: true, instead: my gosh }
+      - { words: [oh god], alone: true, instead: oh gosh }
+      - { words: [good god, dear god], alone: true, instead: good gosh }
+      - { words: [god], alone: true, instead: gosh }
+      - { words: ["for god's sake", "for god's sakes", "for christ's sake", "for christ sake"], instead: "for goodness' sake" }
+      - { words: [i swear to god, swear to god], instead: i promise you }
+      - { words: [honest to god], instead: honest }
+      - { words: [jesus christ, jesus fucking christ, christ almighty, jesus h christ], alone: true, instead: jeepers }
+      - { words: [jesus, christ, oh jesus, oh christ], alone: true, instead: jeez }
+      - { words: [goddamn, god damn, goddamned, god damned], instead: gosh darn }
+      - { words: [goddammit, goddamnit, god dammit, god damn it], instead: gosh darn it }
+
+# Never censored, also where a rule above would find them.
+allow:
+  - Dick Van Dyke
+  - Dick Dale
+  - Dick Cheney
+  - Dick Clark
+  - Dick Tracy
+  - Dick Grayson
+  - Philip K Dick
+  - Moby Dick
+  - spotted dick
+  - pussy willow
+  - pussy willows
+  - pussy cat
+  - pussy riot
+  - Scunthorpe
+  - hell's kitchen
+  - shitake
+  - cock a doodle doo
+  - summa cum laude
+  - magna cum laude
+  - cum laude
+  - blue tit
+  - great tit
+  - flame retardant

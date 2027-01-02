@@ -9,6 +9,7 @@ from typing import Callable
 
 from app.core import encryption
 from app.core.db import Record
+from app.core.db import BUCKET_CENSOR_PEOPLE , BUCKET_CENSOR_SETTINGS
 from app.core.db import BUCKET_FILES
 from app.core.db import BUCKET_MEDIA_TRACKERS , BUCKET_TITLE_PEOPLE , BUCKET_TITLE_SETTINGS
 from app.core.db import BUCKET_NOTICES
@@ -17,6 +18,8 @@ from app.core.db import BUCKET_WEBHOOKS
 from app.core.db import BUCKET_YT_ACCOUNTS , BUCKET_YT_CLIENT
 
 TITLE_KEYS = { each + "_key": encryption.PURPOSE_TITLES for each in ( "claude" , "openai" , "gemini" , "muse" , "tmdb" , "omdb" , "youtube" , "search" ) }
+
+CENSOR_KEYS = { each: encryption.PURPOSE_CENSOR for each in ( "modal_id" , "modal_secret" ) }
 
 # Every field sealed on its own, by bucket, with the purpose whose subkey of
 # secret.key seals it (see encryption.subkey). Anything else that seals a field
@@ -29,6 +32,8 @@ SEALED_FIELDS: dict[ str , dict[ str , str ] ] = {
     BUCKET_NOTICES: { each: encryption.PURPOSE_NOTICES for each in ( "pushover_user" , "pushover_token" , "ipb_user" , "ipb_token" ) } ,
     BUCKET_TITLE_SETTINGS: TITLE_KEYS ,
     BUCKET_TITLE_PEOPLE: TITLE_KEYS ,
+    BUCKET_CENSOR_SETTINGS: CENSOR_KEYS ,
+    BUCKET_CENSOR_PEOPLE: CENSOR_KEYS ,
     BUCKET_MEDIA_TRACKERS: { "key": encryption.PURPOSE_TITLES } ,
     BUCKET_YT_ACCOUNTS: { "token": encryption.PURPOSE_YOUTUBE } ,
 }

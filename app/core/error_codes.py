@@ -25,6 +25,7 @@ CODE_MAINTENANCE = "maintenance"  # a 503: the app is in maintenance mode
 CODE_OWNER_SEAT = "owner_seat"  # 409: the owner's seat has no password, PIN, two-factor or own link
 CODE_INSTANCE_FULL = "instance_full"  # 409: the instance is at its account limit
 CODE_INSTANCE_QUOTA = "instance_quota"  # 413: the instance is at its storage limit
+CODE_NO_WORKER = "no_worker"  # 503: what listens to videos does not run (app/censor/link.py)
 CODE_INSTANCE_OFFLINE = "instance_offline"  # 503: the instance is being restored
 CODE_INSTANCE_PURGED = "instance_purged"  # 410: the instance was deleted for good
 CODE_TWO_FACTOR_NEEDED = "two_factor_needed"  # 403: the owner must turn two-factor on first
@@ -41,7 +42,7 @@ CODE_TOO_LARGE = "too_large"  # 413: past transfer.max_bytes, as sent or unpacke
 ERROR_CODES = (
     CODE_NOT_AUTHENTICATED , CODE_NOT_ADMIN , CODE_VIEW_ONLY , CODE_SESSION_ONLY , CODE_OWNER_REQUIRED ,
     CODE_OWNER_PROTECTED , CODE_KEY_MINTING_OFF , CODE_SERVICE_ACCOUNT , CODE_NOT_FOUND , CODE_INVALID ,
-    CODE_CONFLICT , CODE_RATE_LIMITED , CODE_FORBIDDEN , CODE_MAINTENANCE ,
+    CODE_CONFLICT , CODE_RATE_LIMITED , CODE_FORBIDDEN , CODE_MAINTENANCE , CODE_NO_WORKER ,
     CODE_OWNER_SEAT , CODE_INSTANCE_FULL , CODE_INSTANCE_QUOTA , CODE_INSTANCE_OFFLINE , CODE_INSTANCE_PURGED ,
     CODE_TWO_FACTOR_NEEDED ,
     CODE_BAD_BUNDLE , CODE_FORMAT_UNSUPPORTED , CODE_APP_MISMATCH , CODE_UNKNOWN_PART , CODE_TOO_LARGE ,

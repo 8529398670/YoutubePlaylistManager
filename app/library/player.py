@@ -20,6 +20,7 @@ from app.library import volumes
 # YouTube may add what plays to its own watch history; this app keeps its own.
 # together: whether devices on the same playlist play in step. Each device can
 # choose for itself, which it remembers and which comes before both.
+# censor: whether bad words are censored (app/censor/rules.py).
 # notices: whether the person is told on their phone when a playlist starts,
 # stops or finishes (app/models/notices.py).
 CHOICES: dict[ str , tuple[ str , ... ] ] = {
@@ -32,6 +33,7 @@ CHOICES: dict[ str , tuple[ str , ... ] ] = {
     "history": ( "" , "on" , "off" ) ,
     "together": ( "" , "on" , "off" ) ,
     "notices": ( "" , "on" , "off" ) ,
+    "censor": ( "" , "on" , "off" ) ,
 }
 
 

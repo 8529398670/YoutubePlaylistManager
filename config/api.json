@@ -350,6 +350,78 @@
         ],
         "type": "object"
       },
+      "CensorBefore": {
+        "properties": {
+          "on": {
+            "description": "Empty: as the playlist, the channel or your player settings say.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "sound",
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "CensorGroup": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "usual": {
+            "description": "Whether it is on when you do not say otherwise.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "on",
+          "usual"
+        ],
+        "type": "object"
+      },
+      "CensorWord": {
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "usual": {
+            "description": "What is said instead when you do not say otherwise.",
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "usual",
+          "words"
+        ],
+        "type": "object"
+      },
       "ChannelCount": {
         "properties": {
           "channel": {
@@ -497,6 +569,40 @@
           "syncing",
           "thumbnail",
           "title"
+        ],
+        "type": "object"
+      },
+      "Cut": {
+        "properties": {
+          "clean": {
+            "description": "You said this is no bad word, so it is played.",
+            "type": "boolean"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "group": {
+            "type": "string"
+          },
+          "instead": {
+            "description": "What the voice says there. Empty: nothing, it is silent.",
+            "type": "string"
+          },
+          "said": {
+            "description": "What was heard. Empty where YouTube's captions hide a word that was not made out.",
+            "type": "string"
+          },
+          "start": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clean",
+          "end",
+          "group",
+          "instead",
+          "said",
+          "start"
         ],
         "type": "object"
       },
@@ -2739,6 +2845,291 @@
         ],
         "type": "object"
       },
+      "OwnerCensorSettings": {
+        "properties": {
+          "add": {
+            "items": {
+              "properties": {
+                "instead": {
+                  "description": "What the voice says. Empty: nothing.",
+                  "maxLength": 60,
+                  "pattern": "^[\\w' ,.!-]*$",
+                  "type": "string"
+                },
+                "words": {
+                  "items": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "words"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "allow": {
+            "description": "Names and sayings that are never censored, such as Moby Dick.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "available": {
+            "description": "Whether this server can listen to videos now.",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CensorGroup"
+            },
+            "type": "array"
+          },
+          "instead": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What is said in place of a word, where you changed it.",
+            "type": "object"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "modal_error": {
+            "description": "Why it last did not work. Empty: it did.",
+            "type": "string"
+          },
+          "modal_set": {
+            "description": "Whether a Modal token is set here. It is never shown.",
+            "type": "boolean"
+          },
+          "off": {
+            "description": "Words that are not censored after all.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "share": {
+            "type": "boolean"
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "usual_sound": {
+            "enum": [
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "usual_voice": {
+            "enum": [
+              "woman",
+              "man"
+            ],
+            "type": "string"
+          },
+          "voice": {
+            "description": "Who says it. Empty: as usual.",
+            "enum": [
+              "",
+              "woman",
+              "man"
+            ],
+            "type": "string"
+          },
+          "words": {
+            "description": "Every word there is, censored or not.",
+            "items": {
+              "$ref": "#/components/schemas/CensorWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "add",
+          "allow",
+          "available",
+          "groups",
+          "instead",
+          "minutes",
+          "modal_error",
+          "modal_set",
+          "off",
+          "share",
+          "sound",
+          "usual_sound",
+          "usual_voice",
+          "voice",
+          "words"
+        ],
+        "type": "object"
+      },
+      "PersonCensorSettings": {
+        "properties": {
+          "add": {
+            "items": {
+              "properties": {
+                "instead": {
+                  "description": "What the voice says. Empty: nothing.",
+                  "maxLength": 60,
+                  "pattern": "^[\\w' ,.!-]*$",
+                  "type": "string"
+                },
+                "words": {
+                  "items": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "words"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "allow": {
+            "description": "Names and sayings that are never censored, such as Moby Dick.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "available": {
+            "description": "Whether this server can listen to videos now.",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CensorGroup"
+            },
+            "type": "array"
+          },
+          "instead": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What is said in place of a word, where you changed it.",
+            "type": "object"
+          },
+          "minutes": {
+            "description": "How many minutes of video a day the owner's token listens to for you.",
+            "type": "integer"
+          },
+          "minutes_used": {
+            "type": "integer"
+          },
+          "modal": {
+            "description": "off: your videos are never listened to on Modal.",
+            "enum": [
+              "",
+              "off"
+            ],
+            "type": "string"
+          },
+          "modal_error": {
+            "description": "Why it last did not work. Empty: it did.",
+            "type": "string"
+          },
+          "modal_set": {
+            "description": "Whether a Modal token is set here. It is never shown.",
+            "type": "boolean"
+          },
+          "modal_shared": {
+            "description": "Whether the owner shares a Modal token, which is used when you have none.",
+            "type": "boolean"
+          },
+          "off": {
+            "description": "Words that are not censored after all.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sound": {
+            "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "usual_sound": {
+            "enum": [
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "usual_voice": {
+            "enum": [
+              "woman",
+              "man"
+            ],
+            "type": "string"
+          },
+          "voice": {
+            "description": "Who says it. Empty: as usual.",
+            "enum": [
+              "",
+              "woman",
+              "man"
+            ],
+            "type": "string"
+          },
+          "words": {
+            "description": "Every word there is, censored or not.",
+            "items": {
+              "$ref": "#/components/schemas/CensorWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "add",
+          "allow",
+          "available",
+          "groups",
+          "instead",
+          "minutes",
+          "minutes_used",
+          "modal",
+          "modal_error",
+          "modal_set",
+          "modal_shared",
+          "off",
+          "sound",
+          "usual_sound",
+          "usual_voice",
+          "voice",
+          "words"
+        ],
+        "type": "object"
+      },
       "PlaceForVideo": {
         "properties": {
           "count": {
@@ -2876,6 +3267,15 @@
           },
           "captions": {
             "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "censor": {
+            "description": "Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off.",
             "enum": [
               "",
               "on",
@@ -4919,6 +5319,113 @@
           "title",
           "views",
           "watched"
+        ],
+        "type": "object"
+      },
+      "VideoCensor": {
+        "properties": {
+          "available": {
+            "description": "Whether this server can listen to videos now.",
+            "type": "boolean"
+          },
+          "because": {
+            "description": "What says so.",
+            "enum": [
+              "video",
+              "playlist",
+              "channel",
+              "all",
+              "usual"
+            ],
+            "type": "string"
+          },
+          "covered": {
+            "description": "The stretches that were listened to, each as its start and end in milliseconds.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "cuts": {
+            "items": {
+              "$ref": "#/components/schemas/Cut"
+            },
+            "type": "array"
+          },
+          "on": {
+            "description": "Whether this video is censored for you.",
+            "type": "boolean"
+          },
+          "seconds": {
+            "description": "How long the video is, or 0 while that is not known.",
+            "type": "integer"
+          },
+          "set_on": {
+            "description": "What you said about this video alone.",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "set_sound": {
+            "description": "The sound you chose for this video alone.",
+            "enum": [
+              "",
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "sound": {
+            "enum": [
+              "voice",
+              "silence",
+              "bleep"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "none: nobody asked for it yet. waiting: others are before it.",
+            "enum": [
+              "none",
+              "waiting",
+              "listening",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "woman",
+              "man"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it failed: age, private, gone, live, long, blocked, download or error.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "because",
+          "covered",
+          "cuts",
+          "on",
+          "seconds",
+          "set_on",
+          "set_sound",
+          "sound",
+          "status",
+          "voice",
+          "why"
         ],
         "type": "object"
       },
@@ -13203,6 +13710,1040 @@
       },
       "x-feature": "files"
     },
+    "/api/censor/channels/{channel_id}": {
+      "get": {
+        "description": "What you said about all its videos.",
+        "operationId": "get_api_censor_channels_channel_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^UC[A-Za-z0-9_-]{22}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "on": {
+                      "description": "Empty: as the playlist, the channel or your player settings say.",
+                      "enum": [
+                        "",
+                        "on",
+                        "off"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "on"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show the censoring of a channel",
+        "tags": [
+          "Censoring"
+        ]
+      },
+      "post": {
+        "description": "For all its videos, for you. What is said about a video or a playlist comes first.",
+        "operationId": "post_api_censor_channels_channel_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^UC[A-Za-z0-9_-]{22}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "Empty: as the playlist, the channel or your player settings say.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "on": {
+                      "description": "Empty: as the playlist, the channel or your player settings say.",
+                      "enum": [
+                        "",
+                        "on",
+                        "off"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "on"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set the censoring of a channel",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/settings": {
+      "get": {
+        "description": "Which words are censored for you and what is said instead.",
+        "operationId": "get_api_censor_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show your bad words",
+        "tags": [
+          "Censoring"
+        ]
+      },
+      "post": {
+        "description": "What is left out stays. A list or map that is given replaces the one before, so send all of it. Videos that were listened to follow at once.",
+        "operationId": "post_api_censor_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "add": {
+                    "description": "Words of your own.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "instead": {
+                              "description": "What the voice says. Empty: nothing.",
+                              "maxLength": 60,
+                              "pattern": "^[\\w' ,.!-]*$",
+                              "type": "string"
+                            },
+                            "words": {
+                              "items": {
+                                "maxLength": 60,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 50,
+                              "minItems": 1,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "words"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "allow": {
+                    "description": "Names and sayings that are never censored.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "groups": {
+                    "description": "The groups to switch, by name. All others are as usual.",
+                    "oneOf": [
+                      {
+                        "additionalProperties": {
+                          "type": "boolean"
+                        },
+                        "maxProperties": 20,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "instead": {
+                    "description": "What is said in place of a word, where that is not the usual.",
+                    "oneOf": [
+                      {
+                        "additionalProperties": {
+                          "description": "What the voice says. Empty: nothing.",
+                          "maxLength": 60,
+                          "pattern": "^[\\w' ,.!-]*$",
+                          "type": "string"
+                        },
+                        "maxProperties": 500,
+                        "propertyNames": {
+                          "maxLength": 60,
+                          "minLength": 1
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "modal": {
+                    "description": "off: your videos are never listened to on Modal.",
+                    "enum": [
+                      "",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "off": {
+                    "description": "Words that are not censored after all.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sound": {
+                    "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "voice",
+                      "silence",
+                      "bleep"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "voice": {
+                    "description": "Who says it. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "woman",
+                      "man"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change your bad words",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/settings/modal": {
+      "post": {
+        "description": "What you ask for is then listened to on modal.com, on your account, which is quicker and misses less. Stored encrypted and never shown again.",
+        "operationId": "post_api_censor_settings_modal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "It starts with ak-. Empty forgets the token.",
+                    "pattern": "^[!-~]{0,200}$",
+                    "type": "string"
+                  },
+                  "secret": {
+                    "description": "It starts with as-.",
+                    "pattern": "^[!-~]{0,200}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "secret"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your Modal token",
+        "tags": [
+          "Censoring"
+        ],
+        "x-mcp-http": "Keys are entered in the app, by the person they belong to."
+      }
+    },
+    "/api/censor/videos": {
+      "post": {
+        "description": "Like POST /api/censor/videos/{video_id} (set_video_censor over MCP), for up to 5,000 at once: all of them change, or none.",
+        "operationId": "post_api_censor_videos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "each": {
+                    "description": "Videos that each get their own, such as the before of an earlier call to undo it.",
+                    "items": {
+                      "properties": {
+                        "on": {
+                          "description": "Empty: as the playlist, the channel or your player settings say.",
+                          "enum": [
+                            "",
+                            "on",
+                            "off"
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sound": {
+                          "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                          "enum": [
+                            "",
+                            "voice",
+                            "silence",
+                            "bleep"
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "video_id": {
+                          "pattern": "^[A-Za-z0-9_-]{11}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "video_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 5000,
+                    "type": "array"
+                  },
+                  "on": {
+                    "description": "Empty: as the playlist, the channel or your player settings say.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sound": {
+                    "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "voice",
+                      "silence",
+                      "bleep"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "videos": {
+                    "description": "The videos that all get what is given here.",
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_-]{11}$",
+                      "type": "string"
+                    },
+                    "maxItems": 5000,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "before": {
+                      "description": "What each was set to, to put it back.",
+                      "items": {
+                        "$ref": "#/components/schemas/CensorBefore"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "before"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set the censoring of many videos",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/videos/{video_id}": {
+      "get": {
+        "description": "Whether bad words are censored in it for you, and where they are, by your own words. The words are found by listening to it, which has to be asked for once: see POST /api/censor/videos/{video_id}/scan.",
+        "operationId": "get_api_censor_videos_video_id",
+        "parameters": [
+          {
+            "description": "The id of a video on YouTube.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id or address of the playlist of yours that it plays in.",
+            "in": "query",
+            "name": "playlist",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoCensor"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show what is censored in a video",
+        "tags": [
+          "Censoring"
+        ]
+      },
+      "post": {
+        "description": "For you, on all your devices. What is left out stays as it was. With on set to on it is also listened to, if nobody asked for that before.",
+        "operationId": "post_api_censor_videos_video_id",
+        "parameters": [
+          {
+            "description": "The id of a video on YouTube.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "Empty: as the playlist, the channel or your player settings say.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sound": {
+                    "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "voice",
+                      "silence",
+                      "bleep"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoCensor"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set the censoring of a video",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/videos/{video_id}/mark": {
+      "post": {
+        "description": "For one place in one video, and for you alone. A word that is never bad to you goes in the allow of POST /api/censor/settings.",
+        "operationId": "post_api_censor_videos_video_id_mark",
+        "parameters": [
+          {
+            "description": "The id of a video on YouTube.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "description": "The start of the cut.",
+                    "maximum": 1000000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "clean": {
+                    "description": "true: it is no bad word, and is played. false: it is censored again.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "clean"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoCensor"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say that something is no bad word",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/videos/{video_id}/scan": {
+      "post": {
+        "description": "Has the server listen to the video and write down every word with its time. It is done once for everyone here, and each person's own words are looked up in that. It comes before what is only looked for ahead of time. Asked again while it is under way, it goes on from the new place.",
+        "operationId": "post_api_censor_videos_video_id_scan",
+        "parameters": [
+          {
+            "description": "The id of a video on YouTube.",
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "again": {
+                    "description": "Forget what was heard and listen to all of it again, for everyone here.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where to begin, such as the place it plays at. The rest follows.",
+                    "maximum": 1000000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoCensor"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Look for bad words in a video",
+        "tags": [
+          "Censoring"
+        ]
+      }
+    },
+    "/api/censor/voice": {
+      "get": {
+        "description": "An MP3 of one of the replacements in your lists, spoken.",
+        "operationId": "get_api_censor_voice",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "voice",
+            "schema": {
+              "default": "woman",
+              "enum": [
+                "woman",
+                "man"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The sound"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Hear a replacement",
+        "tags": [
+          "Censoring"
+        ],
+        "x-mcp-http": "It is a sound, for the player."
+      }
+    },
     "/api/changes": {
       "get": {
         "operationId": "get_api_changes",
@@ -18095,6 +19636,18 @@
                               "null"
                             ]
                           },
+                          "censor": {
+                            "description": "Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off.",
+                            "enum": [
+                              "",
+                              "on",
+                              "off"
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "design": {
                             "description": "How the buttons over the video look. calm: five round ones in the middle. bar: all in one bar at the foot. big: large ones with words. Empty: as usual, which is calm.",
                             "enum": [
@@ -21899,6 +23452,321 @@
         "tags": [
           "Notifications"
         ]
+      }
+    },
+    "/api/owner/censor": {
+      "get": {
+        "description": "Which words are censored for everyone who did not say otherwise, in every instance.",
+        "operationId": "get_api_owner_censor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Show everyone's bad words",
+        "tags": [
+          "Censoring"
+        ],
+        "x-required-role": "owner"
+      },
+      "post": {
+        "description": "What is left out stays. A list or map that is given replaces the one before.",
+        "operationId": "post_api_owner_censor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "add": {
+                    "description": "Words of your own.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "instead": {
+                              "description": "What the voice says. Empty: nothing.",
+                              "maxLength": 60,
+                              "pattern": "^[\\w' ,.!-]*$",
+                              "type": "string"
+                            },
+                            "words": {
+                              "items": {
+                                "maxLength": 60,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 50,
+                              "minItems": 1,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "words"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "allow": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "groups": {
+                    "description": "The groups to switch, by name. All others are as usual.",
+                    "oneOf": [
+                      {
+                        "additionalProperties": {
+                          "type": "boolean"
+                        },
+                        "maxProperties": 20,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "instead": {
+                    "description": "What is said in place of a word, where that is not the usual.",
+                    "oneOf": [
+                      {
+                        "additionalProperties": {
+                          "description": "What the voice says. Empty: nothing.",
+                          "maxLength": 60,
+                          "pattern": "^[\\w' ,.!-]*$",
+                          "type": "string"
+                        },
+                        "maxProperties": 500,
+                        "propertyNames": {
+                          "maxLength": 60,
+                          "minLength": 1
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minutes": {
+                    "description": "How many minutes of video a day it listens to for each person. After that it is done on this server.",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "off": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "share": {
+                    "description": "Whether your Modal token is used for everyone who has none.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "sound": {
+                    "description": "voice: a spoken word in its place, such as darn. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "voice",
+                      "silence",
+                      "bleep"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "voice": {
+                    "description": "Who says it. Empty: as usual.",
+                    "enum": [
+                      "",
+                      "woman",
+                      "man"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change everyone's bad words",
+        "tags": [
+          "Censoring"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/censor/modal": {
+      "post": {
+        "description": "Stored encrypted and never shown again.",
+        "operationId": "post_api_owner_censor_modal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "It starts with ak-. Empty forgets the token.",
+                    "pattern": "^[!-~]{0,200}$",
+                    "type": "string"
+                  },
+                  "secret": {
+                    "description": "It starts with as-.",
+                    "pattern": "^[!-~]{0,200}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "secret"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerCensorSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set the Modal token for everyone",
+        "tags": [
+          "Censoring"
+        ],
+        "x-required-role": "owner"
       }
     },
     "/api/owner/control": {
@@ -27909,6 +29777,18 @@
                   },
                   "captions": {
                     "description": "Whether YouTube's captions show. Empty: as the playlist that plays says, or else the person's player settings, or else YouTube.",
+                    "enum": [
+                      "",
+                      "on",
+                      "off"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "censor": {
+                    "description": "Whether bad words are censored in everything you play, and looked for ahead of time in your playlists. A video, a playlist or a channel can say otherwise. Empty: as usual, which is off.",
                     "enum": [
                       "",
                       "on",
@@ -36417,6 +38297,9 @@
     },
     {
       "name": "Monitoring"
+    },
+    {
+      "name": "Censoring"
     },
     {
       "name": "Find on YouTube"
