@@ -5,7 +5,7 @@ YouTube the first time."""
 from __future__ import annotations
 
 from datetime import datetime , timedelta
-from typing import Any , Callable , Iterable
+from typing import Any , Callable , Iterable , Mapping
 
 from app.core import instances
 from app.core.changes import Notifier
@@ -14,10 +14,12 @@ from app.library import owned , places , watched
 from app.library.catalog import Catalog
 from app.lists import store as lists
 from app.models import from_iso , utc_now
+from app.playlists import order
 
 JOB_NAME = "own-playlists"
 JOB_SECONDS = 60
 TOPIC = "lists"
+SORTED = "sorted"
 
 # The playlist that is brought in, by its title on YouTube.
 FIRST_LIST = "now playing"
@@ -77,6 +79,29 @@ def settle( store: Store , user_id: int , videos: Iterable[ str ] | None = None 
             changed = lists.change( store , user_id , each.id , work )
             count += changed[ 1 ] if changed else 0
     return count
+
+
+def entry_of( item: lists.Item , known: Mapping[ str , Mapping[ str , Any ] ] ) -> order.Entry:
+    """An item for app/playlists/order.py. It carries the facts of a video the
+    catalog does not have."""
+    own = { "title": item[ "title" ] , "channel_title": item[ "channel" ] , "duration": item[ "duration" ] or None }
+    return { "added": item[ "added_at" ] } , { **own , **{ name: value for name , value in known.get( item[ "video" ] , {} ).items() if value is not None } }
+
+
+def add_sorted_tx( tx: Transaction , found: lists.OwnList , items: list[ lists.Item ] , known: Mapping[ str , Mapping[ str , Any ] ] ) -> list[ lists.Item ]:
+    """As add_tx, with each item where it belongs in the order the list is in.
+    What has no such place goes where new ones usually go."""
+    entries = [ entry_of( each , known ) for each in found.items ]
+    sorts = order.find( entries )
+    placed = [ each for each in items if sorts and order.place( entries , sorts , entry_of( each , known ) ) is not None ]
+    others = [ each for each in items if each not in placed ]
+    left = add_tx( tx , found , others ) if others else []
+    for each in placed:
+        left += add_tx( tx , found , [ each ] , "end" )
+        rest = [ one for one in found.items if one[ "id" ] != each[ "id" ] ]
+        at = order.place( [ entry_of( one , known ) for one in rest ] , sorts , entry_of( each , known ) ) if sorts else None
+        found.move( [ each[ "id" ] ] , rest[ at - 1 ][ "id" ] if at else "" )
+    return left
 
 
 def add_tx( tx: Transaction , found: lists.OwnList , items: list[ lists.Item ] , where: str = "" ) -> list[ lists.Item ]:

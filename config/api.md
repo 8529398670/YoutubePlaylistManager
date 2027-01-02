@@ -340,6 +340,7 @@ Read your subscriptions, playlists and new uploads from YouTube now. It happens 
 | GET | [`/api/playlists`](#get-apiplaylists) | List playlists | browser session or API key, anyone signed in |
 | GET | [`/api/playlists/{playlist_id}`](#get-apiplaylistsplaylist_id) | Show a playlist | browser session or API key, anyone signed in |
 | GET | [`/api/subscriptions`](#get-apisubscriptions) | List subscriptions | browser session or API key, anyone signed in |
+| GET | [`/api/videos/{video_id}/playlists`](#get-apivideosvideo_idplaylists) | Show which playlists a video is in | browser session or API key, anyone signed in |
 
 ### GET /api/history
 
@@ -597,6 +598,31 @@ Every channel you subscribe to, a page at a time, with its newest upload and how
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `subscriptions` | array of [`Subscription`](#subscription) | yes |  |  |
 | `total` | integer | yes |  |  |
+
+### GET /api/videos/{video_id}/playlists
+
+Show which playlists a video is in
+
+Every playlist of yours, on YouTube and in the app, with where the video is in it and the order the playlist is in. The video can be any on YouTube, a Short too.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_video_playlists`](mcp.md#list_video_playlists) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `video_id` | path | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlists` | array of [`PlaceForVideo`](#placeforvideo) | yes |  | The app's own first, each kind by name. |
+| `youtube` | boolean | yes |  | Whether YouTube is connected, which changing a playlist there needs. |
 
 ## Account
 
@@ -6409,7 +6435,7 @@ Adds YouTube videos and direct links, in the order given. In a daily playlist th
 | `videos[].channel` | string | no | at most 300 characters |  |
 | `videos[].link` | string | yes | 1 to 2000 characters | A YouTube video's id or link, or a direct https link to a sound or video file. |
 | `videos[].title` | string | no | at most 300 characters | For what is not in the library. Worked out when left out. |
-| `where` | string | no | one of ``, `top`, `next`, `queue`, `end` | next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end. |
+| `where` | string | no | one of ``, `top`, `next`, `queue`, `end`, `sorted` | next: right after the one playing. queue: after the one playing and what is queued behind it. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as empty when it is in none. Empty: today's videos before the keepers in a daily playlist, or else the end. |
 
 **Reply 200**: Success
 
@@ -7961,7 +7987,7 @@ Adds videos to a playlist on YouTube, in the order given.
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `top` | boolean | no |  | Put them at the top, below the pinned ones, rather than at the end. |
 | `videos` | array of string | yes |  | Video ids. One that is in the playlist already is left out. |
-| `where` | string | no | one of ``, `usual`, `top`, `end` | usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says. |
+| `where` | string | no | one of ``, `usual`, `top`, `end`, `sorted` | usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as usual when it is in none. Empty: as top says. |
 
 **Reply 200**: Success
 
@@ -10080,6 +10106,18 @@ One of these:
 | `waiting` | boolean | yes |  | Changes are on their way to YouTube; GET /api/edits has them. |
 | `way` | string | yes | one of `both`, `in`, `out` | both: what changes on either side is made on the other. in: what changes on YouTube is made here, and not the other way. out: what changes here is made on YouTube, and not the other way. |
 
+### PlaceForVideo
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `entries` | array of string | yes |  | The video's entries in it, as the routes that move and remove take them. Empty: it is not in it. |
+| `id` | string | yes |  |  |
+| `last` | string | yes |  | The entry at its end, to move others below. Empty when it holds nothing. |
+| `on` | string | yes | one of `app`, `youtube` | app: one of the app's own playlists, for the routes under /api/lists. youtube: one on YouTube, for those under /api/playlists. |
+| `sorted_by` | [`SortedBy`](#sortedby) or null | yes |  | Worked out from its videos, at least 5 of them, nine in ten of which have to be in order. Null: in no order. |
+| `title` | string | yes |  |  |
+
 ### PlannedVideo
 
 | Field | Type | Required | Limits | Description |
@@ -10319,6 +10357,13 @@ One of these:
 | `url` | string | yes |  |  |
 | `video` | [`Video`](#video) | yes |  |  |
 | `why` | string | yes | one of ``, `not_now`, `mood`, `seen`, `long`, `dull`, `never` | not_now: another time. mood: does not fit here. seen: known already. long: too long. dull: lost interest. never: nothing like this again. |
+
+### SortedBy
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by` | string | yes | one of `published`, `title`, `duration`, `channel`, `added` |  |
+| `dir` | string | yes | one of `asc`, `desc` |  |
 
 ### SoundBefore
 

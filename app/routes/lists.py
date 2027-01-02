@@ -22,7 +22,7 @@ from app.models import to_iso , youtube_accounts
 from app.playlists import apply
 from app.playlists.job import of_person as youtube_of
 from app.routes.admin import OkReply
-from app.routes.editing import connected , start_job
+from app.routes.editing import connected , learn , start_job
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store , run
 from app.routes.library import Video , video_row , with_real_titles
 from app.routes.places import PlayerChanges , PlayerSettings
@@ -447,7 +447,7 @@ class NewItem( msgspec.Struct ):
 class AddItems( RequestType , kw_only=True ):
     name: ListName
     videos: Annotated[ list[ NewItem ] , Meta( min_length=1 , max_length=1000 ) ]
-    where: Annotated[ Literal[ "" , "top" , "next" , "queue" , "end" ] , Meta( description="next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end." ) ] = ""
+    where: Annotated[ Literal[ "" , "top" , "next" , "queue" , "end" , "sorted" ] , Meta( description="next: right after the one playing. queue: after the one playing and what is queued behind it. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as empty when it is in none. Empty: today's videos before the keepers in a daily playlist, or else the end." ) ] = ""
     stays: Stays = ""
     queued: Annotated[ bool , Meta( description="Only to be played soon, with where next or queue: in a daily playlist these do not count as the new day's videos." ) ] = False
 
@@ -481,6 +481,9 @@ def add_items( request: Request , body: AddItems ) -> AddedReply:
         read = [ ( each , *lists.read_link( each.link ) ) for each in body.videos ]
     except lists.ListError as error:
         raise Refused( 409 , str( error ) ) from None
+    by_order = body.where == keeping.SORTED
+    if by_order:
+        learn( request , [ video for _ , video , url , _ in read if not url ] )
     known = Catalog( get_store( request ) ).videos( video for _ , video , _ , _ in read )
     asked = titles( request , [ video for each , video , url , _ in read if not url and not each.title and video not in known ] )
     items = []
@@ -489,7 +492,14 @@ def add_items( request: Request , body: AddItems ) -> AddedReply:
         items.append( lists.new_item( video , url , each.title or ( row[ "title" ] if row else "" ) or said[ 0 ] or guess , each.channel or ( ( row[ "channel_title" ] or "" ) if row else "" ) or said[ 1 ] , ( row[ "duration" ] or 0 ) if row else 0 , body.stays ) )
     for item in items:
         item[ "queued" ] = body.queued
-    found , left = change( request , body.name , lambda tx , one: keeping.add_tx( tx , one , items , body.where ) )
+
+    def work( tx: Transaction , one: lists.OwnList ) -> list[ lists.Item ]:
+        if not by_order:
+            return keeping.add_tx( tx , one , items , body.where )
+        facts = Catalog( get_store( request ) ).videos( [ *known , *( each[ "video" ] for each in one.items ) ] )
+        return keeping.add_sorted_tx( tx , one , items , facts )
+
+    found , left = change( request , body.name , work )
     return AddedReply( playlist=list_row( found , lengths( request , [ found ] ) ) , added=[ each[ "id" ] for each in items ] , left=[ each[ "id" ] for each in left ] )
 
 

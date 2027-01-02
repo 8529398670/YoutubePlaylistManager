@@ -422,16 +422,17 @@ async function connect( code ) {
   if ( !reply.ok ) return "refused";
   await chrome.storage.local.set( { app: app } );
   await note( "" );
+  await tellMenu();
   inTurn( send );
   inTurn( readSometimes );
   return "";
 }
 
 async function state() {
-  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages , gap , noHomepage , homepageAt , homepageProblem } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" , "gap" , "noHomepage" , "homepageAt" , "homepageProblem" ] );
+  const { app , paused , problem , sentAt , noDaily , historyAt , historyProblem , pages , gap , noHomepage , homepageAt , homepageProblem , noMenu } = await chrome.storage.local.get( [ "app" , "paused" , "problem" , "sentAt" , "noDaily" , "historyAt" , "historyProblem" , "pages" , "gap" , "noHomepage" , "homepageAt" , "homepageProblem" , "noMenu" ] );
   return { origin: app ? app.origin : "" , paused: Boolean( paused ) , problem: problem || "" , sentAt: sentAt || 0 , waiting: ( await waiting() ).length + Object.values( pages || {} ).flat().length ,
     daily: !noDaily , historyAt: historyAt || 0 , historyProblem: historyProblem || "" , gap: gap || "" ,
-    homepage: !noHomepage , homepageAt: homepageAt || 0 , homepageProblem: homepageProblem || "" };
+    homepage: !noHomepage , homepageAt: homepageAt || 0 , homepageProblem: homepageProblem || "" , menu: !noMenu };
 }
 
 // Answers whether tracking is paused, so the page forgets what it has so far.
@@ -443,7 +444,159 @@ async function watched( report ) {
   return { paused: false };
 }
 
+// ---- The menu on youtube.com (menu.js) ----
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const PLACES = [ "top" , "sorted" , "end" ];
+// How long the menu waits to say that YouTube has made a change.
+const SETTLE_TRIES = 12;
+const SETTLE_MS = 1000;
+
+class Problem extends Error {}
+
+// The app's answer to one request of the menu, or a Problem in words.
+async function menuAsk( path , body ) {
+  const { app } = await chrome.storage.local.get( "app" );
+  if ( !app ) throw new Problem( "Connect the extension to the app first: click its icon in the toolbar." );
+  const reply = await ask( app , path , body );
+  if ( !reply ) throw new Problem( "The app could not be reached." );
+  const said = await reply.json().catch( () => ( {} ) );
+  if ( reply.ok ) return said;
+  if ( reply.status === 401 ) throw new Problem( "The app did not accept this connection. Connect the extension again." );
+  if ( reply.status === 404 && !said.error ) throw new Problem( "The app is too old for this. Update it first." );
+  throw new Problem( said.error ? "The app said: " + said.error + "." : "The app could not do that." );
+}
+
+const wait = ( ms ) => new Promise( ( done ) => setTimeout( done , ms ) );
+
+// Changes on YouTube are made in the background: waits for one to be over.
+async function settled( edit ) {
+  if ( !edit ) return { same: true };
+  let now = edit;
+  for ( let tries = 0; now.state === "waiting" && !now.error && tries < SETTLE_TRIES; tries += 1 ) {
+    await wait( SETTLE_MS );
+    now = ( await menuAsk( "/api/edits/" + encodeURIComponent( edit.id ) ) ).edit;
+  }
+  if ( now.state === "waiting" ) return { later: true };
+  const refused = now.changes.find( ( each ) => each.state === "refused" );
+  if ( refused ) throw new Problem( "YouTube refused it: " + refused.error + "." );
+  return now.made > 0 ? { undo: now.can_undo ? { edit: now.id } : null } : { same: true };
+}
+
+function checkedVideo( video ) {
+  if ( !video || !VIDEO_ID.test( video.id || "" ) ) throw new Problem( "That is not a video." );
+  return { id: video.id , title: String( video.title || "" ) , channel: String( video.channel || "" ) };
+}
+
+const listPath = ( on , list , act ) => ( on === "app" ? "/api/lists/" : "/api/playlists/" ) + encodeURIComponent( list ) + act;
+
+async function menuOpen( message ) {
+  const { id } = checkedVideo( { id: message.video_id } );
+  const { where } = await chrome.storage.local.get( "where" );
+  return { ...await menuAsk( "/api/videos/" + id + "/playlists" ) , where: PLACES.includes( where ) ? where : "top" };
+}
+
+async function addToOwn( list , video , where ) {
+  // The app asks YouTube for the title, which is surer than the page's; the
+  // page's is for when it cannot.
+  const status = await menuAsk( "/api/videos/" + video.id + "/playlists" );
+  const item = { link: video.id , ...( status.youtube ? {} : { title: video.title.slice( 0 , 300 ) , channel: video.channel.slice( 0 , 300 ) } ) };
+  const made = await menuAsk( listPath( "app" , list , "/items/add" ) , { videos: [ item ] , where: where } );
+  return { undo: { list: list , added: made.added , left: made.left } };
+}
+
+async function menuAdd( message ) {
+  const video = checkedVideo( message.video );
+  const where = PLACES.includes( message.where ) ? message.where : "end";
+  if ( message.on === "app" ) return addToOwn( message.list , video , where );
+  return settled( ( await menuAsk( listPath( "youtube" , message.list , "/videos/add" ) , { videos: [ video.id ] , where: where } ) ).edit );
+}
+
+// Moves the video to either end of a playlist it is in, or takes it out.
+async function menuChange( message ) {
+  const own = message.on === "app";
+  const entries = message.entries;
+  if ( message.what === "remove" ) {
+    if ( !own ) return settled( ( await menuAsk( listPath( "youtube" , message.list , "/videos/remove" ) , { entries: entries } ) ).edit );
+    await menuAsk( listPath( "app" , message.list , "/items/remove" ) , { items: entries } );
+    return { undo: { list: message.list , added: [] , left: entries } };
+  }
+  const after = message.what === "end" ? message.last : "";
+  // It is the last one already.
+  if ( entries.includes( after ) ) return { same: true };
+  if ( !own ) return settled( ( await menuAsk( listPath( "youtube" , message.list , "/videos/move" ) , { entries: entries , after: after } ) ).edit );
+  await menuAsk( listPath( "app" , message.list , "/items/move" ) , { items: entries , after: after } );
+  return {};
+}
+
+async function menuNew( message ) {
+  const video = checkedVideo( message.video );
+  const title = String( message.title || "" ).trim().slice( 0 , 150 );
+  // Undoing this would delete a playlist, which a key may not do on YouTube.
+  if ( message.on !== "app" ) return { ...await settled( ( await menuAsk( "/api/playlists" , { title: title , videos: [ video.id ] } ) ).edit ) , undo: null };
+  const made = await menuAsk( "/api/lists" , { name: title } );
+  await addToOwn( made.playlist.id , video , "end" );
+  return {};
+}
+
+async function menuUndo( { undo } ) {
+  if ( undo.edit ) return settled( ( await menuAsk( "/api/edits/" + encodeURIComponent( undo.edit ) + "/undo" , {} ) ).edit );
+  if ( undo.added.length > 0 ) await menuAsk( listPath( "app" , undo.list , "/items/remove" ) , { items: undo.added } );
+  if ( undo.left.length > 0 ) await menuAsk( listPath( "app" , undo.list , "/items/restore" ) , { items: undo.left } );
+  return {};
+}
+
+async function menuTaste( message ) {
+  const video = checkedVideo( message.video );
+  await menuAsk( "/api/taste/" + video.id , { say: message.say === "less" ? "less" : "more" , title: video.title.slice( 0 , 300 ) , channel: video.channel.slice( 0 , 300 ) } );
+  return {};
+}
+
+async function menuLike( message ) {
+  const video = checkedVideo( message.video );
+  return settled( ( await menuAsk( "/api/youtube/rate" , { videos: [ video.id ] , rating: "like" , title: video.title.slice( 0 , 200 ) } ) ).edit );
+}
+
+async function menuOn() {
+  const { app , noMenu } = await chrome.storage.local.get( [ "app" , "noMenu" ] );
+  return { on: Boolean( app ) && !noMenu };
+}
+
+// Tells the YouTube tabs that are open whether the menu is wanted.
+async function tellMenu() {
+  const now = await menuOn();
+  for ( const tab of await chrome.tabs.query( { url: chrome.runtime.getManifest().content_scripts[ 0 ].matches } ) ) {
+    chrome.tabs.sendMessage( tab.id , { type: "menu" , ...now } ).catch( () => {} );
+  }
+}
+
+// A Problem as words the menu can show.
+const inWords = ( work ) => async ( message ) => {
+  try {
+    return await work( message );
+  } catch ( error ) {
+    return { problem: error instanceof Problem ? error.message : "That did not work. Try again." };
+  }
+};
+
+const MENU_ANSWERS = {
+  menu: menuOn,
+  "menu-open": inWords( menuOpen ),
+  "menu-add": inWords( menuAdd ),
+  "menu-change": inWords( menuChange ),
+  "menu-new": inWords( menuNew ),
+  "menu-undo": inWords( menuUndo ),
+  "menu-taste": inWords( menuTaste ),
+  "menu-like": inWords( menuLike ),
+  "menu-where": ( message ) => PLACES.includes( message.where ) && chrome.storage.local.set( { where: message.where } ),
+};
+
 const ANSWERS = {
+  ...MENU_ANSWERS,
+  "menu-switch": async ( message ) => {
+    await chrome.storage.local.set( { noMenu: !message.on } );
+    await tellMenu();
+  },
   watched: ( message ) => watched( message.report ),
   history: ( message ) => inTurn( () => saveHistory( message.rows , message.openedAt ) ),
   complete: ( message ) => inTurn( () => markComplete( message.openedAt ) ),
@@ -460,20 +613,20 @@ const ANSWERS = {
   },
   state: () => state(),
   connect: ( message ) => connect( message.code ),
-  disconnect: () => inTurn( async () => { await chrome.storage.local.clear(); await note( "" ); } ),
+  disconnect: () => inTurn( async () => { await chrome.storage.local.clear(); await note( "" ); await tellMenu(); } ),
   pause: ( message ) => chrome.storage.local.set( { paused: message.on } ),
 };
 
 chrome.runtime.onMessage.addListener( ( message , sender , answer ) => {
-  // A web page's script may report what it plays and what its history says,
-  // and nothing else.
-  const fromPage = [ "watched" , "history" , "complete" ];
+  // The scripts in a web page may report what it plays and what its history
+  // says, and do what the menu there offers, and nothing else.
+  const fromPage = [ "watched" , "history" , "complete" , ...Object.keys( MENU_ANSWERS ) ];
   const own = ( sender.url || "" ).startsWith( chrome.runtime.getURL( "" ) );
   if ( sender.id !== chrome.runtime.id || !Object.hasOwn( ANSWERS , message.type ) || ( !own && !fromPage.includes( message.type ) ) ) return false;
   Promise.resolve( ANSWERS[ message.type ]( message ) ).then( ( result ) => answer( result ?? null ) , () => answer( null ) );
   return true;
 } );
-// Chrome runs tracker.js only in pages opened after the extension was
+// Chrome runs the scripts for youtube.com only in pages opened after the extension was
 // installed or updated, so the YouTube tabs already open are given it here.
 chrome.runtime.onInstalled.addListener( async () => {
   const [ script ] = chrome.runtime.getManifest().content_scripts;

@@ -192,7 +192,7 @@ const Edits = {
 
   // Where added videos go. Lists.whereField has one place more.
   whereField() {
-    return { name: "where" , type: "select" , label: I18n.get( "lists.where" ) , value: "" , options: [ "" , "top" , "end" ].map( ( each ) => ( { value: each , label: I18n.get( "lists.where_" + ( each || "usual" ) ) } ) ) };
+    return { name: "where" , type: "select" , label: I18n.get( "lists.where" ) , value: "" , options: [ "" , "top" , "end" , "sorted" ].map( ( each ) => ( { value: each , label: I18n.get( "lists.where_" + ( each || "usual" ) ) } ) ) };
   },
 
   // To one playlist, at once. also: see Lists.send.

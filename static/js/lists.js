@@ -420,7 +420,7 @@ const Lists = {
   // ---- Adding ----
 
   whereField() {
-    return { name: "where" , type: "select" , label: I18n.get( "lists.where" ) , value: "" , options: [ "" , "next" , "top" , "end" ].map( ( each ) => ( { value: each , label: I18n.get( "lists.where_" + ( each || "usual" ) ) } ) ) };
+    return { name: "where" , type: "select" , label: I18n.get( "lists.where" ) , value: "" , options: [ "" , "next" , "top" , "end" , "sorted" ].map( ( each ) => ( { value: each , label: I18n.get( "lists.where_" + ( each || "usual" ) ) } ) ) };
   },
 
   addLinks() {

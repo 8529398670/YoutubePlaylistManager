@@ -22,13 +22,15 @@ from app.core.security import actor_from , manager_from , scope_from
 from app.edits import carry_out , plans , queue
 from app.edits.job import JOB_NAME , TOPIC
 from app.library import owned
-from app.library.catalog import Catalog
+from app.library.catalog import DETAIL_PARTS , Catalog
 from app.models import to_iso , youtube_accounts
 from app.playlists import rules
+from app.playlists.job import of_person
 from app.routes.admin import OkReply
 from app.routes.helpers import DateTime , Page , Paged , Refused , cut_page , get_store
 from app.routes.logs import audit
-from app.youtube import quota
+from app.youtube import oauth , quota , web
+from app.youtube.client import ApiError , NotConnectedError
 
 TAG = "Playlist editing"
 # How many of an edit's steps an answer lists.
@@ -194,6 +196,26 @@ def shown_first( request: Request , kind: str , about: str , steps: list[ queue.
     return submit( request , kind , about , steps )
 
 
+def learn( request: Request , videos: Sequence[ str ] ) -> None:
+    """Asks YouTube about the videos the library knows nothing of yet, 1 unit
+    for 50. Without an answer they stay unknown."""
+    store = get_store( request )
+    catalog = Catalog( store )
+    known = catalog.videos( videos )
+    wanted = [ video for video in dict.fromkeys( videos ) if not ( known.get( video ) or {} ).get( "fetched_at" ) ]
+    if not wanted or youtube_accounts.get_account( store , me( request ) ) is None:
+        return
+    try:
+        rows = list( of_person( manager_from( request ).control )( store , me( request ) ).by_id( "videos" , DETAIL_PARTS , wanted ) )
+    except ( ApiError , NotConnectedError , oauth.SignInError , quota.QuotaError , web.WebError ):
+        return
+    named = { row[ "snippet" ][ "channelId" ]: row[ "snippet" ].get( "channelTitle" , "" ) for row in rows if ( row.get( "snippet" ) or {} ).get( "channelId" ) }
+    held = catalog.channels( named )
+    catalog.note_channels( [ ( channel , title , "" ) for channel , title in named.items() if channel not in held ] )
+    # Only those answered for: one that is not YouTube's must not be kept.
+    catalog.save_videos( [ row[ "id" ] for row in rows ] , rows )
+
+
 def playlist_of( request: Request , name: str ) -> owned.Playlist:
     match = owned.playlist_called( get_store( request ) , me( request ) , name )
     if match is None:
@@ -275,7 +297,7 @@ class AddVideos( RequestType , kw_only=True ):
     playlist_id: PlaylistID
     videos: Annotated[ list[ VideoID ] , Meta( min_length=1 , max_length=1000 , description="Video ids. One that is in the playlist already is left out." ) ]
     top: Annotated[ bool , Meta( description="Put them at the top, below the pinned ones, rather than at the end." ) ] = False
-    where: Annotated[ Literal[ "" , "usual" , "top" , "end" ] , Meta( description="usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says." ) ] = ""
+    where: Annotated[ Literal[ "" , "usual" , "top" , "end" , "sorted" ] , Meta( description="usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as usual when it is in none. Empty: as top says." ) ] = ""
 
 
 @route(
@@ -290,7 +312,12 @@ def add_videos( request: Request , body: AddVideos ) -> EditReply:
     if top is None:
         managed = rules.get( store , playlist.user_id , playlist.id )
         top = managed is not None and managed.on
-    return submit( request , "add" , playlist.title , plans.add( store , playlist , body.videos , top ) )
+    steps: list[ queue.Step ] = []
+    videos = body.videos
+    if body.where == "sorted":
+        learn( request , videos )
+        steps , videos = plans.in_order( store , playlist , videos )
+    return submit( request , "add" , playlist.title , [ *steps , *( plans.add( store , playlist , videos , top ) if videos else [] ) ] )
 
 
 class RemoveVideos( RequestType ):

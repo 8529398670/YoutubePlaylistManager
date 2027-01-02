@@ -85,6 +85,8 @@ It records the videos played in that browser. Every half hour it also copies you
 
 From version 1.5.0 it also switches Stable volume and Voice boost in the app's player, for the videos you set. With YouTube's watch history off, that needs version 1.6.0. Safari on iPad can do the same with a userscript: the **Connections** screen has the steps.
 
+From version 1.7.0, a right click on a video or a Short on youtube.com opens a menu that adds it to a playlist, in the app or on YouTube: at the top, at the bottom, or where it fits the order the playlist is in. It also moves or removes a video that is in one already, makes a new playlist, and likes it. Hold Shift for the browser's own menu, or switch this one off in the popup.
+
 Chrome does not update an unpacked extension by itself. For a new version, download it again, replace the folder's contents and press reload on `chrome://extensions`.
 
 ## Run with Docker

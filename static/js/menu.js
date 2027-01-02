@@ -265,7 +265,7 @@ const Menu = {
       const others = youtube.filter( ( each ) => !more.place || each.id !== more.place.id );
       const heading = ( key ) => ( { words: I18n.get( key ) , still: true } );
       const parts = () => [
-        [ heading( "lists.where" ) , ...[ "" , "top" , "end" ].map( ( each ) => ( { key: "lists.where_" + ( each || "usual" ) , icon: each === where ? "check2" : "dot" , now: each === where , write: true , stays: true , run: () => {
+        [ heading( "lists.where" ) , ...[ "" , "top" , "end" , "sorted" ].map( ( each ) => ( { key: "lists.where_" + ( each || "usual" ) , icon: each === where ? "check2" : "dot" , now: each === where , write: true , stays: true , run: () => {
           where = each;
           this.redraw( parts() );
         } } ) ) ],

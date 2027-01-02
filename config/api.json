@@ -2739,6 +2739,59 @@
         ],
         "type": "object"
       },
+      "PlaceForVideo": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "entries": {
+            "description": "The video's entries in it, as the routes that move and remove take them. Empty: it is not in it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last": {
+            "description": "The entry at its end, to move others below. Empty when it holds nothing.",
+            "type": "string"
+          },
+          "on": {
+            "description": "app: one of the app's own playlists, for the routes under /api/lists. youtube: one on YouTube, for those under /api/playlists.",
+            "enum": [
+              "app",
+              "youtube"
+            ],
+            "type": "string"
+          },
+          "sorted_by": {
+            "description": "Worked out from its videos, at least 5 of them, nine in ten of which have to be in order. Null: in no order.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "entries",
+          "id",
+          "last",
+          "on",
+          "sorted_by",
+          "title"
+        ],
+        "type": "object"
+      },
       "PlannedVideo": {
         "properties": {
           "channel_title": {
@@ -3695,6 +3748,32 @@
           "url",
           "video",
           "why"
+        ],
+        "type": "object"
+      },
+      "SortedBy": {
+        "properties": {
+          "by": {
+            "enum": [
+              "published",
+              "title",
+              "duration",
+              "channel",
+              "added"
+            ],
+            "type": "string"
+          },
+          "dir": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "dir"
         ],
         "type": "object"
       },
@@ -18252,13 +18331,14 @@
                     "type": "array"
                   },
                   "where": {
-                    "description": "next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end.",
+                    "description": "next: right after the one playing. queue: after the one playing and what is queued behind it. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as empty when it is in none. Empty: today's videos before the keepers in a daily playlist, or else the end.",
                     "enum": [
                       "",
                       "top",
                       "next",
                       "queue",
-                      "end"
+                      "end",
+                      "sorted"
                     ],
                     "type": "string"
                   }
@@ -30203,12 +30283,13 @@
                     "type": "array"
                   },
                   "where": {
-                    "description": "usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says.",
+                    "description": "usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as usual when it is in none. Empty: as top says.",
                     "enum": [
                       "",
                       "usual",
                       "top",
-                      "end"
+                      "end",
+                      "sorted"
                     ],
                     "type": "string"
                   }
@@ -34392,6 +34473,76 @@
         "summary": "List videos to go on with",
         "tags": [
           "Own playlists"
+        ]
+      }
+    },
+    "/api/videos/{video_id}/playlists": {
+      "get": {
+        "description": "Every playlist of yours, on YouTube and in the app, with where the video is in it and the order the playlist is in. The video can be any on YouTube, a Short too.",
+        "operationId": "get_api_videos_video_id_playlists",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "playlists": {
+                      "description": "The app's own first, each kind by name.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaceForVideo"
+                      },
+                      "type": "array"
+                    },
+                    "youtube": {
+                      "description": "Whether YouTube is connected, which changing a playlist there needs.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "playlists",
+                    "youtube"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show which playlists a video is in",
+        "tags": [
+          "Library"
         ]
       }
     },

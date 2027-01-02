@@ -1386,6 +1386,7 @@ lists:
   where_next: "Right after the one playing"
   where_top: "At the top"
   where_end: "At the bottom"
+  where_sorted: "Where it fits the sorting"
   added: "Added to {name}: {count}."
   made_room: "Removed from an earlier day: {count}."
   removed: "Removed videos: {count}."

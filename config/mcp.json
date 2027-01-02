@@ -234,13 +234,14 @@
             "type": "array"
           },
           "where": {
-            "description": "next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end.",
+            "description": "next: right after the one playing. queue: after the one playing and what is queued behind it. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as empty when it is in none. Empty: today's videos before the keepers in a daily playlist, or else the end.",
             "enum": [
               "",
               "top",
               "next",
               "queue",
-              "end"
+              "end",
+              "sorted"
             ],
             "type": "string"
           }
@@ -286,12 +287,13 @@
             "type": "array"
           },
           "where": {
-            "description": "usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says.",
+            "description": "usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as usual when it is in none. Empty: as top says.",
             "enum": [
               "",
               "usual",
               "top",
-              "end"
+              "end",
+              "sorted"
             ],
             "type": "string"
           }
@@ -4703,6 +4705,32 @@
       "name": "list_uploads",
       "route": "GET /api/channel/uploads",
       "title": "List your uploads"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show which playlists a video is in"
+      },
+      "description": "Every playlist of yours, on YouTube and in the app, with where the video is in it and the order the playlist is in. The video can be any on YouTube, a Short too.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_video_playlists",
+      "route": "GET /api/videos/{video_id}/playlists",
+      "title": "Show which playlists a video is in"
     },
     {
       "adminOnly": false,

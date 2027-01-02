@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YouTube Watch Tracker",
-  "version": "1.6.0",
-  "description": "Sends your YouTube watch history, how much of each video you watch, and your YouTube homepage to your own YouTube Playlist Manager.",
+  "version": "1.7.0",
+  "description": "Sends your YouTube history and homepage to your own YouTube Playlist Manager, and adds videos to playlists by right click.",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
   "action": { "default_popup": "popup.html", "default_icon": "icon.png" },
@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": [ "https://www.youtube.com/*", "https://m.youtube.com/*" ],
-      "js": [ "tracker.js", "history.js" ],
+      "js": [ "tracker.js", "history.js" , "menu.js" ],
       "run_at": "document_start"
     },
     {

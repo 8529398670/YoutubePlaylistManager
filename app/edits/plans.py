@@ -15,7 +15,7 @@ from app.edits.queue import Step
 from app.library import owned , watched
 from app.library.catalog import KIND_SHORT , Catalog
 from app.models import utc_now , youtube_accounts
-from app.playlists import planner , rules
+from app.playlists import order , planner , rules
 from app.playlists.scoring import percent_of
 
 Item = Mapping[ str , Any ]
@@ -62,6 +62,29 @@ def add( store: Store , playlist: owned.Playlist , videos: Sequence[ str ] , top
     at = planner.top( playlist.items , pinned_of( store , playlist ) )
     after = playlist.items[ at - 1 ][ "item" ] if at else ""
     return [ { "do": "add" , "playlist": playlist.id , "video": video , "after": after } for video in reversed( wanted ) ]
+
+
+def in_order( store: Store , playlist: owned.Playlist , videos: Sequence[ str ] ) -> tuple[ list[ Step ] , list[ str ] ]:
+    """Each video where it belongs in the order the playlist is in, and those
+    with no such place. What a refresh keeps on top stays there."""
+    here = { item[ "video" ] for item in playlist.items }
+    wanted = [ video for video in dict.fromkeys( videos ) if video not in here ]
+    start = planner.top( playlist.items , pinned_of( store , playlist ) )
+    known = Catalog( store ).videos( [ *here , *wanted ] )
+    entries = [ ( item , known.get( item[ "video" ] ) or {} ) for item in playlist.items[ start: ] ]
+    found = order.find( entries )
+    if found is None:
+        return [] , wanted
+    now = { "added": utc_now().strftime( "%Y-%m-%dT%H:%M:%SZ" ) }
+    places = { video: order.place( entries , found , ( now , known.get( video ) or {} ) ) for video in wanted }
+    key = order.KEYS[ found.by ]
+    placed = sorted( ( video for video in wanted if places[ video ] is not None ) , key=lambda video: key( now , known[ video ] if video in known else {} ) , reverse=found.descending )
+    steps: list[ Step ] = []
+    # Those for the same spot: the last goes in first, as in add.
+    for video in reversed( placed ):
+        at = start + ( places[ video ] or 0 )
+        steps.append( { "do": "add" , "playlist": playlist.id , "video": video , "after": playlist.items[ at - 1 ][ "item" ] if at else "" } )
+    return steps , [ video for video in wanted if places[ video ] is None ]
 
 
 def remove( playlist: owned.Playlist , entries: Sequence[ str ] ) -> list[ Step ]:
@@ -126,12 +149,7 @@ def sort( store: Store , playlist: owned.Playlist , by: str , descending: bool ,
     known = Catalog( store ).videos( item[ "video" ] for item in items )
     seen = watched.of_videos( store , playlist.user_id , [ item[ "video" ] for item in items ] ) if by == "watched" else {}
     keys: dict[ str , Callable[ [ Item , Mapping[ str , Any ] ] , Any ] ] = {
-        "title": lambda _ , row: ( row.get( "title" ) or "" ).casefold() or None ,
-        "channel": lambda _ , row: ( row.get( "channel_title" ) or "" ).casefold() or None ,
-        "published": lambda _ , row: row.get( "published_at" ) or None ,
-        "added": lambda item , _: item.get( "added" ) or None ,
-        "duration": lambda _ , row: row.get( "duration" ) ,
-        "views": lambda _ , row: row.get( "views" ) ,
+        **order.KEYS ,
         "watched": lambda item , _: percent_of( seen.get( item[ "video" ] ) ) ,
     }
     keyed = [ ( keys[ by ]( item , known.get( item[ "video" ] ) or {} ) , item ) for item in items ]

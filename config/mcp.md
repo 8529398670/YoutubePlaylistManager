@@ -119,6 +119,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_trends`](#list_trends) | [`GET /api/suggestions/trends`](api.md#get-apisuggestionstrends) | any key | What you tend to add |
 | [`list_unfinished`](#list_unfinished) | [`GET /api/unfinished`](api.md#get-apiunfinished) | any key | List videos to go on with |
 | [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
+| [`list_video_playlists`](#list_video_playlists) | [`GET /api/videos/{video_id}/playlists`](api.md#get-apivideosvideo_idplaylists) | any key | Show which playlists a video is in |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
 | [`make_own_playlist_mix`](#make_own_playlist_mix) | [`POST /api/lists/{name}/mix/make`](api.md#post-apilistsnamemixmake) | any key | Make a playlist's mix anew |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
@@ -206,7 +207,7 @@ Adds YouTube videos and direct links, in the order given. In a daily playlist th
 | `videos[].channel` | string | no | at most 300 characters |  |
 | `videos[].link` | string | yes | 1 to 2000 characters | A YouTube video's id or link, or a direct https link to a sound or video file. |
 | `videos[].title` | string | no | at most 300 characters | For what is not in the library. Worked out when left out. |
-| `where` | string | no | one of ``, `top`, `next`, `queue`, `end` | next: right after the one playing. queue: after the one playing and what is queued behind it. Empty: today's videos before the keepers in a daily playlist, or else the end. |
+| `where` | string | no | one of ``, `top`, `next`, `queue`, `end`, `sorted` | next: right after the one playing. queue: after the one playing and what is queued behind it. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as empty when it is in none. Empty: today's videos before the keepers in a daily playlist, or else the end. |
 
 ## add_to_playlist
 
@@ -225,7 +226,7 @@ Adds videos to a playlist on YouTube, in the order given.
 | `playlist_id` | string | yes |  | The playlist's id or slug, from GET /api/playlists (list_playlists over MCP). |
 | `top` | boolean | no |  | Put them at the top, below the pinned ones, rather than at the end. |
 | `videos` | array of string | yes |  | Video ids. One that is in the playlist already is left out. |
-| `where` | string | no | one of ``, `usual`, `top`, `end` | usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. Empty: as top says. |
+| `where` | string | no | one of ``, `usual`, `top`, `end`, `sorted` | usual: where the app itself puts new videos, at the top of a managed playlist below the pinned ones, or else the end. sorted: where it belongs in the order the playlist is in (GET /api/videos/{video_id}/playlists says which), or as usual when it is in none. Empty: as top says. |
 
 ## admin_cancel_login_link
 
@@ -2124,6 +2125,22 @@ The videos on your own channel, newest first, 50 a page, read from YouTube now.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `page` | string | no | at most 500 characters | The next of the previous page. |
+
+## list_video_playlists
+
+Every playlist of yours, on YouTube and in the app, with where the video is in it and the order the playlist is in. The video can be any on YouTube, a Short too.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/videos/{video_id}/playlists`](api.md#get-apivideosvideo_idplaylists) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `video_id` | string | yes |  |  |
 
 ## list_videos
 
