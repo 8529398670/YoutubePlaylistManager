@@ -158,6 +158,16 @@ def covered( record: Mapping[ str , Any ] ) -> list[ list[ int ] ]:
     return out
 
 
+def percent( record: Mapping[ str , Any ] | None ) -> int:
+    """How much of a video was listened to."""
+    if record is None:
+        return 0
+    if record[ "status" ] == DONE:
+        return 100
+    heard = sum( end - start for start , end in covered( record ) )
+    return min( 99 , heard // ( record[ "seconds" ] * 10 ) ) if record[ "seconds" ] else 0
+
+
 def words_of( db: Store , record: Mapping[ str , Any ] ) -> tuple[ list[ list[ Word ] ] , list[ Word ] ]:
     """What each model heard in the whole video, and YouTube's captions."""
     video = record[ "video" ]

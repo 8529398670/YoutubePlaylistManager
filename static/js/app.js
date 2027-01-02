@@ -343,6 +343,7 @@ const App = {
     Live.init( me );
     // Before the screens, which call Changes.watch from their init.
     Changes.init();
+    CensorMarks.init();
     // Side by side: the wait is the slowest screen, not all of them added up.
     const loading = [];
     // Looking through a view link, the server refuses all three (403).

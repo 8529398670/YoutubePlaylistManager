@@ -912,6 +912,12 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .video-got::-webkit-progress-value { background: #f03; }
 .video-got::-moz-progress-bar { background: #f03; }
 /* Links to read about a film or episode, beside its title (Videos.links). */
+/* How far the censoring of a video is (censor_marks.js). */
+.censor-mark { overflow-wrap: normal; display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem; font-size: 0.8125rem; color: var(--bs-secondary-color); }
+.censor-mark:empty { display: none; }
+.censor-mark[data-state="censored"] { color: var(--bs-success-text-emphasis); }
+.censor-mark[data-state="listening"] { color: var(--bs-link-color); }
+.censor-mark[data-state="failed"] { color: var(--bs-danger-text-emphasis); }
 .real-links { display: flex; gap: 0.15rem; margin-left: -0.35rem; }
 #titles-table td:nth-child(2) { min-width: 13rem; }
 #titles-ai-services input { width: 18rem; max-width: 100%; }

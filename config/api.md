@@ -4922,6 +4922,7 @@ Text, as `text/plain`.
 | GET | [`/api/censor/settings`](#get-apicensorsettings) | Show your bad words | browser session or API key, anyone signed in |
 | POST | [`/api/censor/settings`](#post-apicensorsettings) | Change your bad words | browser session or API key, anyone signed in |
 | POST | [`/api/censor/settings/modal`](#post-apicensorsettingsmodal) | Set your Modal token | browser session or API key, anyone signed in |
+| GET | [`/api/censor/videos`](#get-apicensorvideos) | Show how far the censoring of videos is | browser session or API key, anyone signed in |
 | POST | [`/api/censor/videos`](#post-apicensorvideos) | Set the censoring of many videos | browser session or API key, anyone signed in |
 | GET | [`/api/censor/videos/{video_id}`](#get-apicensorvideosvideo_id) | Show what is censored in a video | browser session or API key, anyone signed in |
 | POST | [`/api/censor/videos/{video_id}`](#post-apicensorvideosvideo_id) | Set the censoring of a video | browser session or API key, anyone signed in |
@@ -5058,6 +5059,31 @@ What you ask for is then listened to on modal.com, on your account, which is qui
 **Reply 200**: Success
 
 [`PersonCensorSettings`](#personcensorsettings).
+
+### GET /api/censor/videos
+
+Show how far the censoring of videos is
+
+For many videos at once: whether each is censored for you, and whether it was listened to already. What is censored in one is in GET /api/censor/videos/{video_id} (get_video_censor over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_videos_censor`](mcp.md#list_videos_censor) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `videos` | query | string | no |  | Up to 100 video ids, with commas between them. |
+| `playlist` | query | string | no | at most 100 characters | The id or address of the playlist of yours that they are in. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `videos` | array of [`CensorState`](#censorstate) | yes |  | In the order asked for. |
 
 ### POST /api/censor/videos
 
@@ -9929,6 +9955,16 @@ The shapes the routes above refer to by name.
 | `name` | string | yes |  |  |
 | `on` | boolean | yes |  |  |
 | `usual` | boolean | yes |  | Whether it is on when you do not say otherwise. |
+
+### CensorState
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `on` | boolean | yes |  | Whether this video is censored for you. |
+| `percent` | integer | yes |  | How much of it was listened to. |
+| `status` | string | yes | one of `none`, `waiting`, `listening`, `done`, `failed` | none: nobody asked for it yet. waiting: others are before it. |
+| `video_id` | string | yes |  |  |
+| `why` | string | yes |  | Why it failed: age, private, gone, live, long, blocked, download or error. |
 
 ### CensorWord
 

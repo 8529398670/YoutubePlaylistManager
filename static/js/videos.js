@@ -110,6 +110,7 @@ const Videos = {
         title,
         ...[ this.links( video ) ].filter( Boolean ),
         Dom.el( "div" , { class: "small text-body-secondary" , text: under.filter( Boolean ).join( " · " ) } ),
+        ...( plays ? [ CensorMarks.mark( video.id ) ] : [] ),
       ] } ),
     ] } );
   },

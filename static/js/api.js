@@ -481,6 +481,8 @@ const Api = {
   setVideoCensor( video , values )     { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) , values ); },
   // videos: ids that all get the on and sound beside them. each: videos that
   // get their own.
+  // {videos: [{video_id, on, status, why, percent}]}, for at most 100.
+  videosCensor( videos , playlist )    { return this.request( "/api/censor/videos" + this.query( { videos: videos.join( "," ) , playlist: playlist || undefined } ) ); },
   setVideosCensor( values )            { return this.post( "/api/censor/videos" , values ); },
   scanVideo( video , options )         { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) + "/scan" , options ); },
   markCut( video , at , clean )        { return this.post( "/api/censor/videos/" + encodeURIComponent( video ) + "/mark" , { at: at , clean: clean } ); },

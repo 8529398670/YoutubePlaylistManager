@@ -1068,6 +1068,18 @@ censor:
   status_listening: "Being looked through: {percent}% done."
   status_done: "Found {count}."
   status_clean: "No bad words found."
+  # On a video in a list, and what each means.
+  mark_censored: "Censored"
+  mark_censored_about: "It was listened to, and its bad words are censored when it plays."
+  mark_scanned: "Scanned, not censored"
+  mark_scanned_about: "It was listened to, but censoring is off for it. Its menu switches it on."
+  mark_listening: "Scanning, {percent}%"
+  mark_listening_about: "The server is listening to it for bad words now."
+  mark_waiting: "Waiting to be scanned"
+  mark_waiting_about: "Other videos are first. Play it, and it is next."
+  mark_wanted: "Not scanned yet"
+  mark_wanted_about: "Censoring is on for it, and nobody has listened to it for bad words yet."
+  mark_failed: "Could not be scanned"
   # On the two screens with the words.
   what: "What is censored"
   what_mine: "Whether a video is censored at all is on the Player screen, and in each video's menu."

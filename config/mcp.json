@@ -4923,6 +4923,35 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Show how far the censoring of videos is"
+      },
+      "description": "For many videos at once: whether each is censored for you, and whether it was listened to already. What is censored in one is in GET /api/censor/videos/{video_id} (get_video_censor over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "playlist": {
+            "description": "The id or address of the playlist of yours that they are in.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "videos": {
+            "description": "Up to 100 video ids, with commas between them.",
+            "pattern": "^([A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,99})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_videos_censor",
+      "route": "GET /api/censor/videos",
+      "title": "Show how far the censoring of videos is"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Make a playlist's mix anew"
       },

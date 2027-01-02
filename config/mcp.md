@@ -124,6 +124,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_uploads`](#list_uploads) | [`GET /api/channel/uploads`](api.md#get-apichanneluploads) | any key | List your uploads |
 | [`list_video_playlists`](#list_video_playlists) | [`GET /api/videos/{video_id}/playlists`](api.md#get-apivideosvideo_idplaylists) | any key | Show which playlists a video is in |
 | [`list_videos`](#list_videos) | [`GET /api/library/videos`](api.md#get-apilibraryvideos) | any key | List videos |
+| [`list_videos_censor`](#list_videos_censor) | [`GET /api/censor/videos`](api.md#get-apicensorvideos) | any key | Show how far the censoring of videos is |
 | [`make_own_playlist_mix`](#make_own_playlist_mix) | [`POST /api/lists/{name}/mix/make`](api.md#post-apilistsnamemixmake) | any key | Make a playlist's mix anew |
 | [`managed_log`](#managed_log) | [`GET /api/playlists/{playlist_id}/managed/log`](api.md#get-apiplaylistsplaylist_idmanagedlog) | any key | What was changed |
 | [`mark_cut`](#mark_cut) | [`POST /api/censor/videos/{video_id}/mark`](api.md#post-apicensorvideosvideo_idmark) | any key | Say that something is no bad word |
@@ -2225,6 +2226,23 @@ Videos from every channel you subscribe to, newest first, a page at a time. Sear
 | `since` | string | no |  | Published on or after this date, as 2026-12-31. |
 | `sort` | string | no | one of `published_at`, `duration`, `title`, `views`; default `published_at` |  |
 | `until` | string | no |  | Published on or before this date, as 2026-12-31. |
+
+## list_videos_censor
+
+For many videos at once: whether each is censored for you, and whether it was listened to already. What is censored in one is in GET /api/censor/videos/{video_id} (get_video_censor over MCP).
+
+|  |  |
+|---|---|
+| Route | [`GET /api/censor/videos`](api.md#get-apicensorvideos) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `playlist` | string | no | at most 100 characters | The id or address of the playlist of yours that they are in. |
+| `videos` | string | no |  | Up to 100 video ids, with commas between them. |
 
 ## make_own_playlist_mix
 

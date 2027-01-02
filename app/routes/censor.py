@@ -29,6 +29,8 @@ MAX_VIDEOS = 5000
 VideoPath = Annotated[ str , PATH , Meta( pattern=r"^[A-Za-z0-9_-]{11}$" , description="The id of a video on YouTube." , extra={ "error": "video_id is not a YouTube video id" } ) ]
 VideoID = Annotated[ str , Meta( pattern=r"^[A-Za-z0-9_-]{11}$" , extra={ "error": "that is not a YouTube video id" } ) ]
 Choice = Literal[ "" , "on" , "off" ]
+Status = Annotated[ Literal[ "none" , "waiting" , "listening" , "done" , "failed" ] , Meta( description="none: nobody asked for it yet. waiting: others are before it." ) ]
+Why = Annotated[ str , Meta( description="Why it failed: age, private, gone, live, long, blocked, download or error." ) ]
 On = Annotated[ Choice , Meta( description="Empty: as the playlist, the channel or your player settings say." ) ]
 Sound = Annotated[ Literal[ "" , "voice" , "silence" , "bleep" ] , Meta( description="voice: a spoken word in its place, such as darn. Empty: as usual." ) ]
 Voice = Annotated[ Literal[ "" , "woman" , "man" ] , Meta( description="Who says it. Empty: as usual." ) ]
@@ -111,8 +113,8 @@ class VideoCensor( Reply ):
     set_sound: Annotated[ Sound , Meta( description="The sound you chose for this video alone." ) ]
     sound: Literal[ "voice" , "silence" , "bleep" ]
     voice: Literal[ "woman" , "man" ]
-    status: Annotated[ Literal[ "none" , "waiting" , "listening" , "done" , "failed" ] , Meta( description="none: nobody asked for it yet. waiting: others are before it." ) ]
-    why: Annotated[ str , Meta( description="Why it failed: age, private, gone, live, long, blocked, download or error." ) ]
+    status: Status
+    why: Why
     seconds: Annotated[ int , Meta( description="How long the video is, or 0 while that is not known." ) ]
     covered: Annotated[ list[ list[ int ] ] , Meta( description="The stretches that were listened to, each as its start and end in milliseconds." ) ]
     cuts: list[ Cut ]
@@ -126,6 +128,15 @@ class ShowVideoCensor( RequestType , kw_only=True ):
     playlist: Annotated[ str , QUERY , Meta( max_length=100 , description="The id or address of the playlist of yours that it plays in." ) ] = ""
 
 
+def _status( request: Request , video: str , record: Any ) -> Status:
+    if record is None:
+        return "none"
+    now = _scanner( request ).now
+    if record[ "status" ] == store.WAITING and now is not None and ( now.scope , now.video ) == ( scope_from( request ) or "" , video ):
+        return "listening"
+    return record[ "status" ]  # type: ignore[no-any-return]
+
+
 def _reply( request: Request , video: str , playlist: str = "" ) -> VideoCensor:
     db , user_id = get_store( request ) , _me( request )
     person = store.person( db , user_id )
@@ -133,14 +144,11 @@ def _reply( request: Request , video: str , playlist: str = "" ) -> VideoCensor:
     channel = row.get( "channel_id" ) or ""
     rule = rules.of_person( db , user_id ).of( video , channel , rules.of_playlist( db , user_id , playlist ) )
     said , wanted = person[ "videos" ].get( video , {} ) , _lists( request , person )
-    record , now = store.scan_of( db , video ) , _scanner( request ).now
-    status = "none" if record is None else record[ "status" ]
-    if status == store.WAITING and now is not None and ( now.scope , now.video ) == ( scope_from( request ) or "" , video ):
-        status = "listening"
+    record = store.scan_of( db , video )
     marks = person[ "marks" ].get( video , [] )
     return VideoCensor(
         on=rule.on , because=rule.because , set_on=said.get( "on" , "" ) , set_sound=said.get( "sound" , "" ) , sound=said.get( "sound" ) or wanted.sound , voice=wanted.voice ,  # type: ignore[arg-type]
-        status=status , why=record[ "why" ] if record is not None else "" , seconds=( record[ "seconds" ] if record is not None else 0 ) or row.get( "duration" ) or 0 ,  # type: ignore[arg-type]
+        status=_status( request , video , record ) , why=record[ "why" ] if record is not None else "" , seconds=( record[ "seconds" ] if record is not None else 0 ) or row.get( "duration" ) or 0 ,  # type: ignore[arg-type]
         covered=store.covered( record ) if record is not None else [] , available=_scanner( request ).link.is_up() ,
         channel_id=channel , set_channel=person[ "channels" ].get( channel , "" ) ,
         cuts=[ Cut( start=cut.start , end=cut.end , said=cut.said , instead=cut.instead , group=cut.group , clean=store.is_marked( marks , cut.start ) ) for cut in _cuts( db , record , wanted ) ] ,
@@ -161,6 +169,44 @@ def _cuts( db: Store , record: Any , wanted: lists.Lists ) -> list[ matching.Cut
 )
 def get_video_censor( request: Request , body: ShowVideoCensor ) -> VideoCensor:
     return _reply( request , body.video_id , body.playlist )
+
+
+class ListVideosCensor( RequestType , kw_only=True ):
+    videos: Annotated[ str , QUERY , Meta( pattern=r"^([A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,99})?$" , description="Up to 100 video ids, with commas between them." , extra={ "error": "videos must be at most 100 YouTube video ids with commas between them" } ) ] = ""
+    playlist: Annotated[ str , QUERY , Meta( max_length=100 , description="The id or address of the playlist of yours that they are in." ) ] = ""
+
+
+class CensorState( Reply ):
+    """How far one video is."""
+
+    api_name: ClassVar[ str ] = "CensorState"
+    video_id: str
+    on: Annotated[ bool , Meta( description="Whether this video is censored for you." ) ]
+    status: Status
+    why: Why
+    percent: Annotated[ int , Meta( description="How much of it was listened to." ) ]
+
+
+class VideosCensorStates( Reply ):
+    videos: Annotated[ list[ CensorState ] , Meta( description="In the order asked for." ) ]
+
+
+@route(
+    "GET /api/censor/videos" , summary="Show how far the censoring of videos is" ,
+    tag=TAG , description="For many videos at once: whether each is censored for you, and whether it was listened to already. What is censored in one is in GET /api/censor/videos/{video_id} (get_video_censor over MCP)." ,
+    mcp="list_videos_censor" , read_only=True ,
+)
+def list_videos_censor( request: Request , body: ListVideosCensor ) -> VideosCensorStates:
+    db , user_id = get_store( request ) , _me( request )
+    videos = list( dict.fromkeys( filter( None , body.videos.split( "," ) ) ) )
+    said , playlist = rules.of_person( db , user_id ) , rules.of_playlist( db , user_id , body.playlist )
+    scans , traits = store.scans_of( db , videos ) , Catalog( db ).traits( videos )
+    return VideosCensorStates( videos=[
+        CensorState(
+            video_id=video , on=said.of( video , ( traits.get( video ) or {} ).get( "channel_id" ) or "" , playlist ).on ,
+            status=_status( request , video , scans.get( video ) ) , why=scans[ video ][ "why" ] if video in scans else "" , percent=store.percent( scans.get( video ) ) ,
+        ) for video in videos
+    ] )
 
 
 class SetVideoCensor( RequestType , kw_only=True ):

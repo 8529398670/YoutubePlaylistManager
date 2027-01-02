@@ -13,6 +13,7 @@ from unittest import mock
 from app.censor import lists , matching , modal , rules , store
 from app.censor.link import FILE_NAME , Link
 from app.censor.matching import Word
+from app.censor.scanner import Task
 from app.core.db import BUCKET_CENSOR_PEOPLE , BUCKET_CENSOR_SETTINGS , BUCKET_CENSOR_WORDS
 from app.library import parts
 from app.library import player as player_settings
@@ -303,6 +304,29 @@ class CensorRoutes( RoutesTestCase ):
         # Who asks again does not wait for that.
         self.ask( "POST" , f"/api/censor/videos/{OTHER}/scan" , {} )
         self.assertEqual( len( store.waiting( self.store ) ) , 1 )
+
+    def test_how_far_many_videos_are( self ) -> None:
+        with self.store.transaction() as tx:
+            own = own_lists.create_tx( tx , self.user.id , "Mine" , own_lists.KIND_KEEP , player={ "censor": "on" } )
+        third = "3" * 11
+
+        def states( playlist: str = "" , cookie: str = "" ) -> list[ tuple[ Any , ... ] ]:
+            found = self.ask( "GET" , f"/api/censor/videos?videos={VIDEO},{OTHER},{third},{VIDEO}&playlist={playlist}" , cookie=cookie )
+            return [ ( each[ "video_id" ] , each[ "on" ] , each[ "status" ] , each[ "percent" ] ) for each in found[ "videos" ] ]
+
+        self.assertEqual( states() , [ ( VIDEO , False , "none" , 0 ) , ( OTHER , False , "none" , 0 ) , ( third , False , "none" , 0 ) ] )
+        self.heard( VIDEO )
+        store.note( self.store , VIDEO , seconds=120 )
+        self.heard( OTHER )
+        store.finish( self.store , OTHER , store.DONE )
+        self.assertEqual( states( own.id ) , [ ( VIDEO , True , "waiting" , 25 ) , ( OTHER , True , "done" , 100 ) , ( third , True , "none" , 0 ) ] )
+        self.scanner.now = Task( self.iid , VIDEO , False )
+        self.assertEqual( states( cookie=self.admin_cookie )[ 0 ] , ( VIDEO , False , "listening" , 25 ) )
+        store.finish( self.store , VIDEO , store.FAILED , "age" )
+        self.assertEqual( self.ask( "GET" , f"/api/censor/videos?videos={VIDEO}" )[ "videos" ][ 0 ][ "why" ] , "age" )
+        self.assertEqual( self.ask( "GET" , "/api/censor/videos" )[ "videos" ] , [] )
+        for wrong in ( "short" , ",".join( [ VIDEO ] * 101 ) ):
+            self.ask( "GET" , f"/api/censor/videos?videos={wrong}" , status=400 )
 
     def test_all_over_again( self ) -> None:
         self.heard( VIDEO , ( 1000 , "damn" ) )

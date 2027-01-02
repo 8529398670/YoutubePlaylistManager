@@ -110,7 +110,10 @@ def job( manager: instances.Manager , scanner: Any ) -> Callable[ [] , tuple[ st
         for instance in manager.active():
             try:
                 with manager.borrow( instance.iid ) as db:
-                    asked += ahead( db , lambda video , who , db=db , scope=instance.iid: scanner.ask( scope , db , video , who , ahead=True ) )
+                    more = ahead( db , lambda video , who , db=db , scope=instance.iid: scanner.ask( scope , db , video , who , ahead=True ) )
+                if more:
+                    scanner.tell( instance.iid )
+                asked += more
             except Exception as error:  # noqa: BLE001 -- the other instances still get theirs
                 errors.append( f"{instance.iid}: {error}" )
         return f"{asked} to listen to" , "; ".join( errors )

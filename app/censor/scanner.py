@@ -100,6 +100,7 @@ class Scanner:
 
     def scan( self , task: Task ) -> None:
         self.now = task
+        self.tell( task.scope )
         try:
             with self.instances.borrow( task.scope ) as db:
                 self._scan( db , task )

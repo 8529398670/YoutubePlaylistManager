@@ -402,6 +402,44 @@
         ],
         "type": "object"
       },
+      "CensorState": {
+        "properties": {
+          "on": {
+            "description": "Whether this video is censored for you.",
+            "type": "boolean"
+          },
+          "percent": {
+            "description": "How much of it was listened to.",
+            "type": "integer"
+          },
+          "status": {
+            "description": "none: nobody asked for it yet. waiting: others are before it.",
+            "enum": [
+              "none",
+              "waiting",
+              "listening",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it failed: age, private, gone, live, long, blocked, download or error.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "percent",
+          "status",
+          "video_id",
+          "why"
+        ],
+        "type": "object"
+      },
       "CensorWord": {
         "properties": {
           "group": {
@@ -14209,6 +14247,78 @@
       }
     },
     "/api/censor/videos": {
+      "get": {
+        "description": "For many videos at once: whether each is censored for you, and whether it was listened to already. What is censored in one is in GET /api/censor/videos/{video_id} (get_video_censor over MCP).",
+        "operationId": "get_api_censor_videos",
+        "parameters": [
+          {
+            "description": "Up to 100 video ids, with commas between them.",
+            "in": "query",
+            "name": "videos",
+            "schema": {
+              "pattern": "^([A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,99})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id or address of the playlist of yours that they are in.",
+            "in": "query",
+            "name": "playlist",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "videos": {
+                      "description": "In the order asked for.",
+                      "items": {
+                        "$ref": "#/components/schemas/CensorState"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "videos"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show how far the censoring of videos is",
+        "tags": [
+          "Censoring"
+        ]
+      },
       "post": {
         "description": "Like POST /api/censor/videos/{video_id} (set_video_censor over MCP), for up to 5,000 at once: all of them change, or none.",
         "operationId": "post_api_censor_videos",
