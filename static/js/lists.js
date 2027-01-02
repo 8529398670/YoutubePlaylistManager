@@ -238,6 +238,7 @@ const Lists = {
     const line = this.add( "list-table",
       Dom.el( "td" , { children: [ words ] } ),
       this.cell( Videos.length( video.duration ) ),
+      Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( video.published_at ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , children: Videos.watched( video ) } ),
       Dom.el( "td" , { class: "text-nowrap" , text: I18n.get( "lists.leaves_" + row.leaves ) } ),
       Dom.el( "td" , { class: "text-end" , children: [ Menu.dots( title ) ] } ) );
